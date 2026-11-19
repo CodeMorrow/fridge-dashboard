@@ -9,14 +9,16 @@ const kv = (k, v) => v && h('div', { class: 'kv' }, h('b', null, k), v);
 export function eventSheet(e) {
   const s = evStartKey(e), en = evEndKey(e);
   const when = longDate(s) + (en !== s ? ' to ' + monthDay(en) : '') + (e.allDay ? ' · All day' : ' · ' + fmtTime(new Date(e.start)) + ' to ' + fmtTime(new Date(e.end)));
-  openSheet(h('div', { class: 'sheet' }, h('h2', null, e.title), kv('When', when), kv('Where', e.location), kv('Calendar', e.calendarName), kv('Notes', e.notes), closeBtn()));
+  openSheet(h('div', { class: 'sheet' }, h('h2', null, e.title),
+    h('div', { class: 'sbody vs', style: '--g:14px' }, kv('When', when), kv('Where', e.location), kv('Calendar', e.calendarName), kv('Notes', e.notes)), // scrolls if the notes are long; Close stays put
+    closeBtn()));
 }
 
 export function daySheet(k, events) {
   const evs = eventsOn(events, k);
   openSheet(h('div', { class: 'sheet' },
     h('h2', null, longDate(k)),
-    h('div', { class: 'agenda' }, evs.length
+    h('div', { class: 'agenda sbody' }, evs.length
       ? evs.map((e) => h('button', { class: 'btn nrow', type: 'button', style: 'width:100%', onclick: () => eventSheet(e) }, h('span', { class: 't' }, evTime(e)), h('span', { class: 'n' }, e.title)))
       : h('div', { class: 'empty' }, 'Nothing scheduled')),
     closeBtn()));
@@ -45,12 +47,13 @@ export function editSheet(list, id, draft) {
     return h('div', { class: 'sheet' },
       h('div', { class: 'hs' }, h('h2', { class: 'grow' }, todo ? 'Edit to-do' : 'Edit item'),
         h('button', { class: 'btn round', type: 'button', 'aria-label': 'Close', style: 'border:0;background:none', onclick: closeSheet }, ico('x', 28, 2.4))),
-      h('div', { class: 'lab2' }, 'Name'),
-      h('button', { class: 'btn input', type: 'button', style: 'width:100%', onclick: openKeyboard }, d.name),
-      todo && h('div', { class: 'lab2' }, 'Due'),
-      todo && h('div', { class: 'wrap' }, opts.map((o) => h('button', { class: 'btn chip2' + (o === d.due ? ' sel' : ''), type: 'button', onclick: () => { d.due = o; redraw(); } }, o ? dueLabel(o)[0] : 'None'))),
-      secs.length > 0 && h('div', { class: 'lab2' }, 'Store'),
-      secs.length > 0 && h('div', { class: 'wrap' }, secs.concat([{ id: null, name: 'Other' }]).map((s) => h('button', { class: 'btn chip2' + (s.id === d.sectionId ? ' sel' : ''), type: 'button', onclick: () => { d.sectionId = s.id; redraw(); } }, s.name))),
+      h('div', { class: 'sbody vs', style: '--g:14px' },
+        h('div', { class: 'lab2' }, 'Name'),
+        h('button', { class: 'btn input', type: 'button', style: 'width:100%', onclick: openKeyboard }, d.name),
+        todo && h('div', { class: 'lab2' }, 'Due'),
+        todo && h('div', { class: 'wrap' }, opts.map((o) => h('button', { class: 'btn chip2' + (o === d.due ? ' sel' : ''), type: 'button', onclick: () => { d.due = o; redraw(); } }, o ? dueLabel(o)[0] : 'None'))),
+        secs.length > 0 && h('div', { class: 'lab2' }, 'Store'),
+        secs.length > 0 && h('div', { class: 'wrap' }, secs.concat([{ id: null, name: 'Other' }]).map((s) => h('button', { class: 'btn chip2' + (s.id === d.sectionId ? ' sel' : ''), type: 'button', onclick: () => { d.sectionId = s.id; redraw(); } }, s.name)))),
       h('div', { class: 'hs', style: 'margin-top:18px' },
         h('button', { class: 'btn act dng' + (d.arm ? ' arm' : ''), type: 'button', onclick: () => { if (!d.arm) { d.arm = true; redraw(); } else { remove(list, id); closeSheet(); } } }, ico('trash', 26, 2), d.arm ? 'Tap again to delete' : 'Delete'),
         h('div', { class: 'grow' }),

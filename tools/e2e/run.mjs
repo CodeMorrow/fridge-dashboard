@@ -1,0 +1,135 @@
+// Browser click-through: starts the server on sample data (NODE_ENV=test never reads server/.env), drives headless Chrome over the
+// DevTools protocol, and checks real behavior: taps, sizes, timing, navigation, sections, auto-close. Needs a built web/dist (npm run e2e does that).
+// Chrome: set CHROME=/path/to/chrome (macOS default below).
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const SERVER_PORT = 8199, CDP_PORT = 9399;
+const base = `http://127.0.0.1:${SERVER_PORT}`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const procs = [];
+const profile = mkdtempSync(join(tmpdir(), 'fd-e2e-'));
+let fails = 0;
+const ok = (name, cond, extra = '') => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (extra ? '  (' + extra + ')' : '')); if (!cond) fails++; };
+
+async function until(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = await fn(); if (v) return v; } catch {} await sleep(100); } throw new Error('timed out waiting for ' + what); }
+
+procs.push(spawn('node', ['server/src/index.js'], { env: { ...process.env, NODE_ENV: 'test', PORT: String(SERVER_PORT) }, stdio: 'ignore' }));
+procs.push(spawn(CHROME, ['--headless=new', '--disable-gpu', `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profile}`, '--window-size=1280,720', 'about:blank'], { stdio: 'ignore' }));
+const cleanup = () => { procs.forEach((p) => { try { p.kill(); } catch {} }); try { rmSync(profile, { recursive: true, force: true }); } catch {} };
+process.on('exit', cleanup);
+
+try {
+  await until(async () => (await fetch(base + '/api/health')).ok, 10000, 'server');
+  const tabs = await until(async () => { const t = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json`)).json(); return t.find((x) => x.type === 'page') && t; }, 15000, 'chrome');
+  const ws = new WebSocket(tabs.find((t) => t.type === 'page').webSocketDebuggerUrl);
+  await new Promise((r) => (ws.onopen = r));
+  let id = 0; const waits = {};
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && waits[d.id]) waits[d.id](d); };
+  const send = (method, params) => new Promise((r) => { const i = ++id; waits[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+  const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 400)); return r.result.result.value; };
+  const open = async (path) => { await send('Page.navigate', { url: base + path }); await sleep(1300); };
+  const clickText = (txt, sel = 'button') => ev(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.trim() === ${JSON.stringify(txt)}); if (!b) return false; b.click(); return true; })()`);
+  const state = async () => (await fetch(base + '/api/state')).json();
+  const groceries = async () => (await state()).lists.groceries;
+  const byName = async (n) => (await groceries()).items.find((i) => i.content === n);
+  await send('Page.enable');
+
+  // ---------- home, navigation, theme
+  await open('/?view=home');
+  ok('home: 7 day columns', (await ev(`document.querySelectorAll('.day').length`)) === 7);
+  await ev(`document.querySelector('.lcard .mini button').click()`); await sleep(500);
+  ok('home: tapping Milk checks it on the server', (await byName('Milk')).checked === true);
+
+  // ---------- sizes: every tap target at least 56 px high, list checkboxes at least 44 px (stage px; this window is 1:1)
+  const tooSmall = await ev(`(() => { const bad = []; for (const sel of ['.evb', '.moreln', '.lhead', '.hd', '.pill', '.round', '.lcard .mini .btn', '.cell']) for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.height && r.height < 55.5) bad.push(sel + ' ' + Math.round(r.height)); } return bad; })()`);
+  ok('home: tap targets are at least 56 px high', tooSmall.length === 0, tooSmall.slice(0, 4).join(', '));
+  ok('home: checkboxes are 44 px', (await ev(`[...document.querySelectorAll('.cb')].every((e) => e.getBoundingClientRect().width >= 43.5)`)));
+
+  // ---------- groceries list: grouped by store, instant response, keyboard, edit sheet
+  await open('/?view=list&list=groceries');
+  ok('list: one header per store', (await ev(`[...document.querySelectorAll('.ghead .lab')].map((x) => x.textContent).join('|')`)) === "Hy-Vee|Costco|Trader Joe's");
+  ok('list: store names keep their capitalisation', (await ev(`getComputedStyle(document.querySelector('.ghead .lab')).textTransform`)) === 'none');
+  const t = await ev(`(async () => { const row = [...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')); const t0 = performance.now(); row.click(); while (performance.now() - t0 < 1000) { if ([...document.querySelectorAll('.done')].some((x) => x.textContent === 'Eggs')) return performance.now() - t0; await new Promise((r) => setTimeout(r, 10)); } return -1; })()`);
+  ok('list: a tap shows on screen within 300 ms', t >= 0 && t < 300, Math.round(t) + ' ms');
+  await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')).click()`); await sleep(300); // uncheck again
+  ok('list: a second tap right away toggles back (no stale handler)', (await ev(`[...document.querySelectorAll('.lrow .name')].some((x) => x.textContent === 'Eggs' && !x.classList.contains('done'))`)));
+  const listSmall = await ev(`(() => { const bad = []; for (const sel of ['.lrow .main', '.lrow .edit', '.chip2', '.add', '.ghead .edit']) for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.height && r.height < 55.5) bad.push(sel + ' ' + Math.round(r.height)); } return [...bad, ...[...document.querySelectorAll('.cb.big')].filter((e) => e.getBoundingClientRect().width < 43.5).map(() => 'cb')]; })()`);
+  ok('list: tap targets 56 px, checkboxes 44 px', listSmall.length === 0, listSmall.slice(0, 4).join(', '));
+  await clickText('Costco', '.chip2'); await sleep(300);
+  await clickText('Bread', '.chip2'); await sleep(300);
+  ok('list: quick add goes to the selected store (Costco)', (await byName('Bread')) && (await byName('Bread')).sectionId === 's2');
+  await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await sleep(300);
+  ok('edit sheet: store chips shown, content scrolls, Close/actions pinned', (await ev(`(() => { const s = document.querySelector('.sheet'); const b = s.querySelector('.sbody'); const a = s.querySelector('.act'); return document.querySelectorAll('.sheet .chip2').length >= 4 && getComputedStyle(b).overflowY === 'auto' && a.getBoundingClientRect().bottom <= s.getBoundingClientRect().bottom; })()`)));
+  await clickText("Trader Joe's", '.sheet .chip2'); await sleep(150);
+  await clickText('Save', '.act'); await sleep(500);
+  ok('edit sheet: moving an item to another store saves', (await byName('Bread')).sectionId === 's3');
+  await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await sleep(300);
+  await clickText('Delete', '.act'); await sleep(100);
+  ok('edit sheet: first Delete tap only arms', (await ev(`[...document.querySelectorAll('.act')].some((x) => x.textContent.includes('Tap again'))`)));
+  await clickText('Tap again to delete', '.act'); await sleep(500);
+  ok('edit sheet: second tap deletes on the server', !(await byName('Bread')));
+  await clickText('Add item', 'button'); await sleep(300);
+  ok('keyboard: opens with a store row', (await ev(`!!document.querySelector('.kbd') && [...document.querySelectorAll('.lab2')].some((x) => x.textContent === 'Store')`)));
+  await clickText('Hy-Vee', '.chip2'); await sleep(100);
+  for (const k of ['R', 'i', 'c', 'e']) await clickText(k, '.key');
+  ok('keyboard: typed text shows', (await ev(`document.querySelector('.field .txt').textContent`)) === 'Rice');
+  await clickText('Add', '.key'); await sleep(600);
+  ok('keyboard: Add lands in the chosen store', (await byName('Rice')) && (await byName('Rice')).sectionId === 's1');
+
+  // ---------- layouts
+  await open('/?view=list&list=groceries&layout=columns');
+  ok('columns layout: one column per store', (await ev(`document.querySelectorAll('.col').length`)) === 3);
+  await open('/?view=list&list=todos&layout=agenda');
+  ok('agenda layout groups to-dos by due date', (await ev(`[...document.querySelectorAll('.ghead .lab')].map((x) => x.textContent).slice(0, 2).join('|')`)) === 'Today|Tomorrow');
+
+  // ---------- long lists scroll and keep their place
+  for (let i = 1; i <= 30; i++) await fetch(base + '/api/lists/todos/items', { method: 'POST', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ content: 'Extra to-do ' + i }) });
+  await open('/?view=list&list=todos&layout=grouped');
+  const dims = await ev(`(() => { const s = document.querySelector('.js-scroll'); return [s.scrollHeight, s.clientHeight]; })()`);
+  ok('long list overflows its box and scrolls', dims[0] > dims[1] + 100, dims.join(' > '));
+  await ev(`document.querySelector('.js-scroll').scrollTop = 400`); await sleep(100);
+  await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Extra to-do 25')).click()`); await sleep(1500);
+  ok('scroll position survives a data change', (await ev(`document.querySelector('.js-scroll').scrollTop`)) >= 300);
+
+  // ---------- month, day sheet, event sheet, theme toggle
+  await open('/?view=month');
+  await ev(`document.querySelector('[aria-label="Next month"]').click()`); await sleep(500);
+  ok('month: Next shows November 2026', (await ev(`document.querySelector('h1').textContent`)) === 'November 2026');
+  await open('/?view=month');
+  ok('month: cells have readable labels', (await ev(`[...document.querySelectorAll('.cell')].some((c) => c.getAttribute('aria-label') === 'Thursday, October 22')`)));
+  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label') === 'Thursday, October 22').click()`); await sleep(200);
+  ok('month: day sheet lists 4 events', (await ev(`document.querySelectorAll('.sheet .nrow').length`)) === 4);
+  await ev(`document.querySelector('.sheet .nrow').click()`); await sleep(200);
+  ok('month: event sheet shows Pediatrician', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'Pediatrician');
+  await open('/?view=home');
+  const before = await ev(`document.getElementById('stage').className`);
+  await ev(`document.querySelector('.hdr .round').click()`); await sleep(300);
+  ok('theme toggle flips light/dark at once', (await ev(`document.getElementById('stage').className`)) !== before);
+
+  // ---------- night layout and idle rules
+  await open('/?now=2026-10-21T21:42:00-05:00');
+  ok('evening boots into the dark night layout', (await ev(`document.getElementById('stage').className`)) === 't-dark' && (await ev(`!!document.querySelector('.bigclock')`)));
+  await ev(`document.querySelector('.screen').click()`); await sleep(300);
+  ok('tap on night wakes the full layout, still dark', (await ev(`!!document.querySelector('.week')`)) && (await ev(`document.getElementById('stage').className`)) === 't-dark');
+  await open('/?idle=2&sheet=event');
+  ok('an event sheet opens', (await ev(`!!document.querySelector('.scrim')`)));
+  await sleep(4500);
+  ok('an event sheet closes itself after the idle time', (await ev(`!document.querySelector('.scrim')`)));
+
+  // ---------- failure handling
+  await open('/?view=list&list=nope');
+  ok('a view that cannot be built shows a message, not a blank screen', (await ev(`document.body.textContent.includes('Something went wrong')`)));
+  await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+  await open('/?display=nope');
+  ok('server errors at start show a message that is scaled to the screen', (await ev(`document.body.textContent.includes('Cannot reach')`)) && Math.abs((await ev(`document.getElementById('stage').getBoundingClientRect().width`)) - 1920) < 2);
+  await send('Emulation.clearDeviceMetricsOverride');
+} catch (e) {
+  console.error('e2e could not complete:', e.message);
+  fails++;
+} finally { cleanup(); }
+console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
+process.exit(fails ? 1 : 0);

@@ -16,26 +16,43 @@ import { eventSheet, daySheet, editSheet } from './views/sheets.js';
 
 // Dev/demo flags: ?layout=grouped|columns|agenda  ?display=id  ?now=ISO  ?theme=light|dark  ?game=husker|packer  ?view=home|night|month|forecast|list  ?list=groceries|todos
 const Q = new URLSearchParams(location.search);
-const IDLE_MS = 60000;
+const IDLE_MS = (+Q.get('idle') || 60) * 1000; // ?idle=3 shortens the 60 s auto-return for demos and tests
 const stage = document.getElementById('stage');
 const app = h('div');
 stage.appendChild(app);
 let dark = false, manual = null, dayKey = '';
 
-// The page is laid out on a 1280-wide stage and scaled to the screen, so one design fits 1280x720, 1920x1080, etc.
+// The page is laid out on a stage that is `stageWidth` px wide (1280 unless the display profile says otherwise) and scaled to the
+// screen, so one design fits 1280x720, 1920x1080, etc. A smaller stageWidth makes everything bigger on screen.
 function fit() {
-  const s = window.innerWidth / 1280;
+  const s = window.innerWidth / ((S.profile && S.profile.stageWidth) || 1280);
   stage.style.transform = 'scale(' + s + ')';
+  stage.style.width = window.innerWidth / s + 'px';
   stage.style.height = window.innerHeight / s + 'px';
+}
+
+// A message that stays readable on any screen (the stage is already scaled), then a reload: a blank fridge is the worst outcome.
+function fatal(text, afterMs) {
+  fit();
+  stage.style.color = '#E9F0F4';
+  app.innerHTML = '';
+  app.appendChild(h('div', { style: 'padding:48px;font-size:34px;line-height:1.4' }, text));
+  setTimeout(() => location.reload(), afterMs);
 }
 
 const VIEWS = { home: () => home(dark), night, month, forecast, list, keyboard };
 let shown = { view: null, params: null };
 function render() {
-  const tops = [].map.call(app.querySelectorAll('.js-scroll'), (e) => e.scrollTop);
+  let el;
+  try { el = VIEWS[N.view](); } catch (e) {
+    console.error('render failed', e);
+    if (!app.firstChild) fatal('Something went wrong. Reloading…', 15000); // otherwise keep showing what is already on screen
+    return;
+  }
+  const tops = [].map.call(app.querySelectorAll('.js-scroll'), (x) => x.scrollTop);
   app.innerHTML = '';
-  app.appendChild(VIEWS[N.view]());
-  if (shown.view === N.view && shown.params === N.params) [].forEach.call(app.querySelectorAll('.js-scroll'), (e, i) => { e.scrollTop = tops[i] || 0; }); // a data refresh keeps your place; navigating resets it
+  app.appendChild(el);
+  if (shown.view === N.view && shown.params === N.params) [].forEach.call(app.querySelectorAll('.js-scroll'), (x, i) => { x.scrollTop = tops[i] || 0; }); // a data refresh keeps your place; navigating resets it
   shown = { view: N.view, params: N.params };
   tickClock();
 }
@@ -69,45 +86,67 @@ function themeTick() {
 
 N.toggleTheme = () => { manual = { dark: !dark, was: wantDark(now()) }; setDark(!dark); };
 
+// Game-day colors switch on by date: the display profile lists them, e.g. gameSchedule: [{ "date": "2026-11-28", "team": "husker" }]
+// (?game=husker in the address still forces one for demos).
+function gameToday() {
+  if (Q.get('game')) return Q.get('game');
+  const k = keyOf(now());
+  const g = (S.profile.gameSchedule || []).filter((x) => x.date === k)[0];
+  return g ? g.team : null;
+}
+
 function tick() {
   tickClock();
   const k = keyOf(now());
-  if (k !== dayKey) { dayKey = k; if (N.view === 'home' || N.view === 'night') render(); }
-  if (Q.get('view')) return; // demo mode: stay put
+  if (k !== dayKey) {
+    dayKey = k;
+    S.game = gameToday();
+    applyTheme(stage, dark);
+    if (N.view === 'home' || N.view === 'night') render();
+  }
+  if (Q.get('view') && !Q.get('idle')) return; // demo mode: stay put
+  if (N.sheetEl && idleFor() > IDLE_MS) closeSheet(); // a forgotten detail sheet must not sit over the dashboard
   if (N.view !== 'home' && N.view !== 'night' && idleFor() > IDLE_MS) go(idleView());
   else if (N.view === 'home' && dark && idleFor() > IDLE_MS && !N.sheetEl) go('night');
   themeTick();
 }
 
-// Re-render after a data change, but not under a finger and never while typing.
+// A change the user just made redraws at once (the next tap must see the new state). Background refreshes wait until
+// no finger has touched the screen for 1.5 s, and never redraw while typing.
 let pending = null;
 function softRender() {
   if (N.view === 'keyboard') return;
-  if (Date.now() - N.lastTouch < 1500) { if (!pending) pending = setTimeout(() => { pending = null; softRender(); }, 1500); return; }
+  if (N.touching || Date.now() - N.lastTouch < 1500) { if (!pending) pending = setTimeout(() => { pending = null; softRender(); }, 1500); return; }
   render();
+}
+function onChange(kind) {
+  if (kind === 'local') { if (N.view !== 'keyboard') render(); } else softRender();
 }
 
 async function boot() {
-  try { await init(Q.get('display') || 'fridge', Q.get('now')); } catch (e) { app.textContent = 'Cannot reach the dashboard server.'; setTimeout(boot, 10000); return; }
-  S.game = Q.get('game');
-  if (Q.get('layout')) S.profile.listLayout = { groceries: Q.get('layout'), todos: Q.get('layout') }; // demo: grouped | columns | agenda
-  dark = Q.get('theme') ? Q.get('theme') === 'dark' : wantDark(now());
-  if (Q.get('theme')) manual = { dark, was: wantDark(now()) };
-  applyTheme(stage, dark);
-  N.view = Q.get('view') || idleView();
-  const lname = Q.get('list') || 'groceries';
-  N.params = { list: lname, text: Q.get('text') || '', title: 'Add to ' + (lname === 'todos' ? 'To do' : 'Groceries'), goLabel: 'Add', suggest: lname === 'groceries' };
-  dayKey = keyOf(now());
-  fit();
-  render();
-  const sh = Q.get('sheet'); // demo: ?sheet=event|day|edit
-  if (sh === 'event') eventSheet(S.st.calendar.events.filter((e) => e.id === 'e41')[0]);
-  if (sh === 'day') daySheet('2026-10-22', S.st.calendar.events);
-  if (sh === 'edit') editSheet(lname, S.st.lists[lname].items[2].id);
+  try { await init(Q.get('display') || 'fridge', Q.get('now')); } catch (e) { fatal('Cannot reach the dashboard server. Trying again…', 10000); return; }
+  try {
+    S.game = gameToday();
+    if (Q.get('layout')) S.profile.listLayout = { groceries: Q.get('layout'), todos: Q.get('layout') }; // demo: grouped | columns | agenda
+    dark = Q.get('theme') ? Q.get('theme') === 'dark' : wantDark(now());
+    if (Q.get('theme')) manual = { dark, was: wantDark(now()) };
+    applyTheme(stage, dark);
+    N.view = Q.get('view') || idleView();
+    const lname = Q.get('list') || 'groceries';
+    N.params = { list: lname, text: Q.get('text') || '', title: 'Add to ' + (lname === 'todos' ? 'To do' : 'Groceries'), goLabel: 'Add', suggest: lname === 'groceries' };
+    dayKey = keyOf(now());
+    fit();
+    render();
+    const sh = Q.get('sheet'); // demo: ?sheet=event|day|edit
+    if (sh === 'event') eventSheet(S.st.calendar.events.filter((e) => e.id === 'e41')[0]);
+    if (sh === 'day') daySheet('2026-10-22', S.st.calendar.events);
+    if (sh === 'edit') editSheet(lname, S.st.lists[lname].items[2].id);
+  } catch (e) { console.error('boot failed', e); fatal('Something went wrong. Reloading…', 15000); return; }
   window.addEventListener('resize', fit);
-  ['touchstart', 'mousedown', 'click'].forEach((t) => document.addEventListener(t, () => { N.lastTouch = Date.now(); }, true));
-  subscribe(softRender);
-  setInterval(tick, 1000);
-  setInterval(refresh, 60000);
+  ['touchstart', 'mousedown', 'click'].forEach((t) => document.addEventListener(t, () => { N.lastTouch = Date.now(); N.touching = t !== 'click'; }, true));
+  ['touchend', 'touchcancel', 'mouseup'].forEach((t) => document.addEventListener(t, () => { N.lastTouch = Date.now(); N.touching = false; }, true)); // a finger held down is "in use", however long
+  subscribe(onChange);
+  setInterval(() => { try { tick(); } catch (e) { console.error('tick failed', e); } }, 1000);
+  setInterval(() => { refresh().catch((e) => console.error('refresh failed', e)); }, 60000);
 }
 boot();

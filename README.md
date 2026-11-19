@@ -36,3 +36,22 @@ The page shows open tasks plus today's completed ones (struck through, tappable 
 ## Sections and layouts
 
 Todoist sections show as stores on the Groceries screen. The layout follows the Todoist project's own layout (list -> grouped under headers, board -> side-by-side columns, calendar -> grouped by due date); sub-tasks sit under their parent. Force one per list in `server/displays.json`: `"listLayout": { "groceries": "columns" }` (`grouped`, `columns`, `agenda`, or `auto`). Items added from the fridge go to the store chosen on the screen; the pencil moves an item to another store.
+
+## Tests
+
+`npm test` runs the server tests (the calendar adapter tests run a second time under `TZ=Asia/Tokyo` to prove they don't depend on the server's time zone) and the front-end logic tests. `npm run e2e` builds the page and drives headless Chrome through the real screens (taps, sizes, timing, sections, auto-close); set `CHROME=/path/to/chrome` if it isn't the macOS default.
+
+## Request safety (no login, LAN only)
+
+Writes must send the `x-dashboard: 1` header and a JSON body, so a web page on another site can't change your lists. Requests addressed to an unknown host *name* are refused (`ALLOWED_HOSTS` adds names). Calendar and Todoist secrets never appear in responses, logs or error messages.
+
+## Display profile knobs (`server/displays.json`)
+
+- `stageWidth` (default 1280): the page is laid out this many px wide and scaled to the screen. A smaller number makes everything bigger on screen; tune on the real frame in Phase 5.
+- `gameSchedule`: `[{ "date": "2026-11-28", "team": "husker" }]` switches on the game-day accent for that date.
+- `listLayout`, `quickAdd`, `theme`, `accent`, `gameDay`: see earlier sections.
+- Demo flag `?idle=3` shortens the 60 s auto-return for demos and tests.
+
+## Todoist request budget
+
+The server caches each list for 55 s, so every display polling within the same minute shares one fetch. One display costs about 4 Todoist requests a minute (open + completed-today for each of 2 lists), plus about 1 more every 5 minutes for sections and layout. Made-up item ids can force at most one extra reload per list every 30 s.

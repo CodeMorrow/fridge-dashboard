@@ -59,12 +59,15 @@ export function createTodoist({ token, base = 'https://api.todoist.com/api/v1', 
     close: (taskId) => call('POST', '/tasks/' + id(taskId) + '/close'),
     reopen: (taskId) => call('POST', '/tasks/' + id(taskId) + '/reopen'),
     remove: (taskId) => call('DELETE', '/tasks/' + id(taskId)),
-    // Clearing a due date is not documented for v1's update endpoint. Try "no date", check the result, then try an explicit null.
+    task: (taskId) => call('GET', '/tasks/' + id(taskId)),
+    // Clearing a due date is not documented for v1's update endpoint (verified against a real account: "no date" works). Try it,
+    // READ the task back (an empty answer proves nothing), then try an explicit null; fail loudly if the due date is still there.
     async clearDue(taskId) {
-      let t = await call('POST', '/tasks/' + id(taskId), { due_string: 'no date' });
-      if (t && t.due) { try { t = await call('POST', '/tasks/' + id(taskId), { due: null }); } catch { /* fall through to the check below */ } }
-      if (t && t.due) throw apiError(502, 'todoist would not clear the due date');
-      return t;
+      const cleared = async () => { const t = await call('GET', '/tasks/' + id(taskId)); return !!t && !t.due; };
+      await call('POST', '/tasks/' + id(taskId), { due_string: 'no date' });
+      if (await cleared()) return;
+      try { await call('POST', '/tasks/' + id(taskId), { due: null }); } catch { /* checked below */ }
+      if (!(await cleared())) throw apiError(502, 'todoist would not clear the due date');
     },
   };
 }

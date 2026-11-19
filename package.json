@@ -9,8 +9,9 @@
     "dev": "node --watch server/src/index.js & vite web; kill $! 2>/dev/null",
     "build": "vite build web",
     "start": "node server/src/index.js",
+    "e2e": "npm run build && node tools/e2e/run.mjs",
     "todoist:projects": "node tools/todoist-projects.js",
-    "test": "NODE_ENV=test node --test server/test/*.test.js && NODE_ENV=test TZ=Asia/Tokyo node --test server/test/adapters.test.js"
+    "test": "NODE_ENV=test node --test server/test/*.test.js && NODE_ENV=test TZ=Asia/Tokyo node --test server/test/adapters.test.js && node --test web/test/*.test.js"
   },
   "devDependencies": {
     "@fontsource/dm-sans": "^5.3.0",

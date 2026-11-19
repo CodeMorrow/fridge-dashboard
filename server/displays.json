@@ -51,6 +51,7 @@
     "listLayout": {
       "groceries": "auto",
       "todos": "auto"
-    }
+    },
+    "gameSchedule": []
   }
 }

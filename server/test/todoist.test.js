@@ -24,6 +24,8 @@ function fakeTodoist() {
     const sm = path.match(/^\/sections\/([^/]+)$/);
     if (sm && method === 'POST') { const s = f.sections.find((x) => x.id === sm[1]); s.name = body.name; return json(200, s); }
     if (sm && method === 'DELETE') { f.sections.splice(f.sections.findIndex((x) => x.id === sm[1]), 1); return new Response(null, { status: 204 }); }
+    const gm = path.match(/^\/tasks\/([^/]+)$/);
+    if (gm && method === 'GET') { const g = f.tasks.find((x) => x.id === gm[1]); return g ? json(200, g) : json(404, { error: 'Task not found' }); }
     const pm = path.match(/^\/projects\/([^/]+)$/);
     if (pm && method === 'GET') return json(200, { id: pm[1], name: 'P', view_style: f.viewStyle });
     if (method === 'GET' && path === '/projects') return json(200, { results: [{ id: 'pg', name: 'Groceries' }, { id: 'pt', name: 'To-dos' }], next_cursor: null });
@@ -61,7 +63,7 @@ function fakeTodoist() {
 
 const NOW = () => Date.parse('2026-10-21T12:00:00-05:00');
 function setup(f) {
-  const td = createTodoist({ token: TOKEN, fetchFn: f.fetch });
+  const td = createTodoist({ token: TOKEN, fetchFn: (u, i) => f.fetch(u, i) }); // late-bound: tests may swap f.fetch afterwards
   return { td, lists: createTodoistLists(td, { groceries: 'pg', todos: 'pt' }, NOW) };
 }
 
@@ -219,6 +221,40 @@ test('lists: a task from another project or an unknown id is refused without tou
   assert.ok(!f.calls.some((c) => c.includes('/close') || c.startsWith('DELETE')));
 });
 
+test('lists: checking a repeating task reports that it is still open with its next date', async () => {
+  const f = fakeTodoist();
+  f.seed('r', 'Water plants', 'pt', { due: { date: '2026-10-21', is_recurring: true } });
+  const realFetch = f.fetch;
+  f.fetch = async (url, init) => { // closing a repeating task reschedules it instead of completing it
+    if (init.method === 'POST' && /\/tasks\/r\/close$/.test(url)) { f.calls.push('POST /tasks/r/close'); f.tasks[0].due = { date: '2026-10-28', is_recurring: true }; return new Response(null, { status: 204 }); }
+    return realFetch(url, init);
+  };
+  const { lists } = setup(f);
+  const r = await lists.check('todos', 'r', true);
+  assert.deepEqual(r, { id: 'r', checked: false, due: '2026-10-28' });
+});
+
+test('lists: an add whose answer is lost is found, not duplicated; a refused add (4xx) is not searched for', async () => {
+  const f = fakeTodoist();
+  const { lists } = setup(f);
+  const realFetch = f.fetch;
+  let lose = true;
+  f.fetch = async (url, init) => {
+    const res = await realFetch(url, init); // Todoist creates the task...
+    if (lose && init.method === 'POST' && new URL(url).pathname.endsWith('/tasks')) throw new Error('connection dropped'); // ...but the answer never arrives
+    return res;
+  };
+  const it = await lists.add('groceries', 'Oat milk');
+  assert.equal(it.content, 'Oat milk');
+  assert.equal(f.tasks.filter((t) => t.content === 'Oat milk').length, 1);
+  lose = false;
+  f.fetch = async (url, init) => (init.method === 'POST' && new URL(url).pathname.endsWith('/tasks') ? json(400, { error: 'invalid' }) : realFetch(url, init));
+  await lists.snapshot(); // warm the cache so only the add itself is counted below
+  const before = f.calls.length;
+  await assert.rejects(lists.add('groceries', 'Bad'), (e) => e.status === 502);
+  assert.ok(f.calls.length - before <= 1, 'a 4xx must not trigger a search');
+});
+
 test('lists: rename and due date; clearing a due date tries "no date" then null, and fails loudly if neither works', async () => {
   const f = fakeTodoist();
   f.seed('t1', 'Call plumber', 'pt', { due: { date: '2026-10-22' } });
@@ -235,6 +271,19 @@ test('lists: rename and due date; clearing a due date tries "no date" then null,
   f.tasks[0].due = { date: '2026-10-26' };
   f.clearByNull = false;
   await assert.rejects(lists.patch('todos', 't1', { due: null }), (e) => e.status === 502);
+});
+
+test('lists: clearing a due date is verified by reading the task back; an empty (204) answer is not taken as success', async () => {
+  const f = fakeTodoist();
+  f.seed('t1', 'Call plumber', 'pt', { due: { date: '2026-10-22' } });
+  const { lists } = setup(f);
+  const realFetch = f.fetch;
+  f.fetch = async (url, init) => { // Todoist answers 204 to the update but changes nothing
+    if (init.method === 'POST' && new URL(url).pathname === '/api/v1/tasks/t1') { f.calls.push('POST /tasks/t1'); return new Response(null, { status: 204 }); }
+    return realFetch(url, init);
+  };
+  await assert.rejects(lists.patch('todos', 't1', { due: null }), (e) => e.status === 502);
+  assert.deepEqual(f.tasks[0].due, { date: '2026-10-22' }); // and we did not pretend otherwise
 });
 
 test('lists: upstream down -> last good copy with stale; never reached -> empty with stale; errors never leak the token or URL', async () => {

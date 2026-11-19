@@ -1,7 +1,7 @@
 import { h, keyOf, addKey, toast } from '../util.js';
 import { S, now, setChecked, addItem } from '../store.js';
 import { N, go } from '../nav.js';
-import { ico, clock, pill, box, openItems, sortedOpen, doneItems, sectionsOf, dueLabel } from './shared.js';
+import { ico, clock, pill, box, openItems, sortedOpen, doneItems, sectionsOf, dueLabel, staleNote } from './shared.js';
 import { editSheet } from './sheets.js';
 
 const FILTERS = [['all', 'All'], ['today', 'Today'], ['week', 'This week']];
@@ -127,6 +127,7 @@ export function list() {
       h('h1', { style: 'margin:0 12px 0 14px' }, title),
       h('span', { class: 'mu', style: 'font-size:20px' }, total + (todo ? ' open' : ' left') + ' · ' + done.length + (todo ? ' done today' : ' checked today')),
       h('div', { class: 'grow' }),
+      staleNote(),
       layout === 'columns' && pill('plus', todo ? 'Add to-do' : 'Add item', () => addTo(sec)),
       clock()),
     main);

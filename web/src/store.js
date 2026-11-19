@@ -2,9 +2,11 @@ import { get, req } from './api.js';
 import { toast } from './util.js';
 
 export const S = { st: null, profile: null, skew: 0, offline: false, game: null };
+
+// Subscribers hear 'local' (the user just changed something: redraw at once) or 'bg' (a background refresh: redraw when no finger is down).
 const subs = [];
 export const subscribe = (f) => subs.push(f);
-const emit = () => subs.forEach((f) => f());
+const emit = (kind) => subs.forEach((f) => { try { f(kind); } catch (e) { console.error(e); } }); // one broken view must not stop the store
 export const now = () => new Date(Date.now() + S.skew);
 
 export async function init(display, nowParam) {
@@ -14,62 +16,115 @@ export async function init(display, nowParam) {
   S.skew = (nowParam ? Date.parse(nowParam) : Date.parse(S.st.now)) - Date.now();
 }
 
-let busy = 0;
+// wseq changes whenever a write starts or finishes. A refresh that began before that may carry data older than the write, so it is dropped.
+let busy = 0, wseq = 0, rt = null;
 export async function refresh() {
-  if (busy) return; // don't clobber optimistic edits that are still in flight
-  try { S.st = await get('/api/state'); S.offline = false; } catch (e) { S.offline = true; }
-  emit();
+  if (busy) return; // edits are still in flight
+  const mine = wseq;
+  try {
+    const st = await get('/api/state');
+    if (busy || wseq !== mine) return;
+    S.st = st;
+    S.offline = false;
+  } catch (e) { S.offline = true; }
+  emit('bg');
+}
+// after any write settles, re-read the server's truth (a repeating task, a failed save and so on)
+function refreshSoon() {
+  if (rt) clearTimeout(rt);
+  rt = setTimeout(() => { rt = null; refresh(); }, 900);
+  if (rt && rt.unref) rt.unref(); // Node (tests): don't keep the process alive
 }
 
 const mc = {};
 export function calendar(from, to) {
   const k = from + to;
   if (!mc[k] || Date.now() - mc[k].t > 300000) {
+    const keys = Object.keys(mc);
+    if (keys.length >= 12) delete mc[keys[0]]; // months visited long ago are dropped
     mc[k] = { t: Date.now(), p: get('/api/calendar?from=' + from + '&to=' + to).then((r) => r.events) };
     mc[k].p.catch(() => { delete mc[k]; });
   }
   return mc[k].p;
 }
 
-// Optimistic list edits: update the page now, roll back with a toast if the server call fails.
+// Optimistic list edits: the page changes at once; the server call follows; a failure rolls back with a toast.
+// Writes to one item run in order (a check then an uncheck can't overtake each other), and an item that is still being created
+// waits for its real id before anything is sent for it.
 let seq = 0;
 const items = (l) => S.st.lists[l].items;
-const write = (fn) => { busy++; return fn().then((r) => { busy--; return r; }, (e) => { busy--; throw e; }); };
+const write = (fn) => {
+  busy++; wseq++;
+  const done = () => { busy--; wseq++; refreshSoon(); };
+  return fn().then((r) => { done(); return r; }, (e) => { done(); throw e; });
+};
+const isTemp = (it) => String(it.id).indexOf('tmp') === 0;
 
 export async function addItem(list, content, sectionId) {
   const tmp = { id: 'tmp' + ++seq, content, checked: false, sectionId: sectionId || null, parentId: null };
   if (list === 'todos') tmp.due = null;
   items(list).push(tmp);
-  emit();
+  emit('local');
   tmp.pending = write(() => req('POST', '/api/lists/' + list + '/items', sectionId ? { content, sectionId } : { content }));
-  try { Object.assign(tmp, await tmp.pending); } catch (e) { items(list).splice(items(list).indexOf(tmp), 1); toast("Couldn't add " + content); }
+  try { Object.assign(tmp, await tmp.pending); } catch (e) {
+    const arr = items(list), i = arr.indexOf(tmp);
+    if (i >= 0) arr.splice(i, 1); // never splice(-1): that would remove the last real row
+    toast("Couldn't add " + content);
+  }
   delete tmp.pending;
-  emit();
+  emit('local');
 }
 
 async function change(list, id, patch, call) {
   const it = items(list).find((i) => i.id === id);
-  if (!it) return;
-  if (it.pending) { try { await it.pending; } catch (e) { return; } }
+  if (!it) return null;
   const old = {};
   for (const k in patch) { old[k] = it[k]; it[k] = patch[k]; }
-  emit();
-  try { await write(() => call(it.id)); } catch (e) { Object.assign(it, old); toast("Couldn't save that change"); emit(); }
+  emit('local');
+  const prev = it.chain || it.pending || Promise.resolve();
+  const task = prev.catch(() => {}).then(() => (it.removed || isTemp(it) ? null : write(() => call(it.id)))); // a failed add leaves a temp id: nothing to send
+  it.chain = task.catch(() => {});
+  try { return await task; } catch (e) {
+    for (const k in old) if (it[k] === patch[k]) it[k] = old[k]; // only undo if a later edit hasn't already replaced it
+    toast("Couldn't save that change");
+    emit('local');
+    return null;
+  }
 }
 const url = (l, id, tail) => '/api/lists/' + l + '/items/' + id + (tail || '');
-export const setChecked = (l, id, checked) => change(l, id, { checked }, (i) => req('POST', url(l, i, checked ? '/check' : '/uncheck')));
+
+export async function setChecked(l, id, checked) {
+  const r = await change(l, id, { checked }, (i) => req('POST', url(l, i, checked ? '/check' : '/uncheck')));
+  const it = items(l).find((i) => i.id === id);
+  if (r && it && checked && r.checked === false) { // a repeating task: Todoist rescheduled it instead of completing it
+    it.checked = false;
+    if (r.due !== undefined) it.due = r.due;
+    toast('That one repeats, so it is back on the list with its next date');
+    emit('local');
+  }
+}
 export const rename = (l, id, content) => change(l, id, { content }, (i) => req('PATCH', url(l, i), { content }));
 export const setSection = (l, id, sectionId) => change(l, id, { sectionId }, (i) => req('PATCH', url(l, i), { sectionId }));
 export const setDue = (l, id, due) => change(l, id, { due }, (i) => req('PATCH', url(l, i), { due }));
 
 export async function remove(list, id) {
   const arr = items(list);
-  let it = arr.find((x) => x.id === id);
+  const it = arr.find((x) => x.id === id);
   if (!it) return;
-  if (it.pending) { try { await it.pending; } catch (e) { return; } }
   const at = arr.indexOf(it);
-  if (at < 0) return;
   arr.splice(at, 1);
-  emit();
-  try { await write(() => req('DELETE', url(list, it.id))); } catch (e) { arr.splice(Math.min(at, arr.length), 0, it); toast("Couldn't delete " + it.content); emit(); }
+  it.removed = true; // queued edits for this item are dropped
+  emit('local');
+  const prev = it.chain || it.pending || Promise.resolve();
+  try {
+    await prev.catch(() => {});
+    if (isTemp(it)) return; // its add never succeeded: nothing exists to delete
+    await write(() => req('DELETE', url(list, it.id)));
+  } catch (e) {
+    it.removed = false;
+    const cur = items(list);
+    if (cur.indexOf(it) < 0) cur.splice(Math.min(at, cur.length), 0, it); // put it back where it was
+    toast("Couldn't delete " + it.content);
+    emit('local');
+  }
 }

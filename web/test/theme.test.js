@@ -1,0 +1,27 @@
+import './dom-stub.js';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { S } from '../src/store.js';
+import { wantDark } from '../src/theme.js';
+
+const at = (iso) => new Date(iso);
+const withSun = () => { S.profile = { theme: { source: 'sun', fallback: { darkStart: '21:00', darkEnd: '06:00' } } }; S.st = { weather: { daily: [{ date: '2026-10-21', sunrise: '2026-10-21T07:30', sunset: '2026-10-21T18:15' }] } }; };
+
+test('dark between sunset and sunrise, light in between (times are Chicago times)', () => {
+  withSun();
+  assert.equal(wantDark(at('2026-10-21T11:00:00Z')), true); // 6:00 AM CDT, before 7:30 sunrise
+  assert.equal(wantDark(at('2026-10-21T12:45:00Z')), false); // 7:45 AM
+  assert.equal(wantDark(at('2026-10-21T22:00:00Z')), false); // 5:00 PM
+  assert.equal(wantDark(at('2026-10-21T23:30:00Z')), true); // 6:30 PM, after 6:15 sunset
+});
+
+test('with no sun data for the day, the fallback hours apply, including across midnight', () => {
+  S.profile = { theme: { source: 'sun', fallback: { darkStart: '21:00', darkEnd: '06:00' } } };
+  S.st = { weather: { daily: [] } };
+  assert.equal(wantDark(at('2026-10-22T03:00:00Z')), true); // 10 PM
+  assert.equal(wantDark(at('2026-10-22T09:00:00Z')), true); // 4 AM
+  assert.equal(wantDark(at('2026-10-22T13:00:00Z')), false); // 8 AM
+  assert.equal(wantDark(at('2026-10-22T20:00:00Z')), false); // 3 PM
+  S.profile = { theme: { source: 'clock', fallback: { darkStart: '20:00', darkEnd: '07:00' } } };
+  assert.equal(wantDark(at('2026-10-22T01:30:00Z')), true); // 8:30 PM, clock source ignores sun times
+});

@@ -1,4 +1,4 @@
-import { h, keyOf, addKey, dow, dayNum, eventsOn, evTime, fmtTime, MONTHS_LONG, DAYS, pad } from '../util.js';
+import { h, keyOf, addKey, dow, dayNum, eventsOn, evTime, fmtTime, longDate, MONTHS_LONG, DAYS, pad } from '../util.js';
 import { now, calendar } from '../store.js';
 import { N, go } from '../nav.js';
 import { clock, pill, roundBtn } from './shared.js';
@@ -17,9 +17,12 @@ export function month() {
   const rows = Math.ceil((dow(first) + daysIn) / 7);
   const gridEnd = addKey(gridStart, rows * 7 - 1);
   const params = N.params;
-  if (!params.events) {
-    // fetch once, then re-render this same view
-    calendar(gridStart, gridEnd).then((ev) => { if (N.params === params) { params.events = ev; N.render(); } }, () => { if (N.params === params) { params.events = []; N.render(); } });
+  if ((!params.events || Date.now() - params.at > 300000) && !params.loading) {
+    // fetch, then re-render this same view; if it fails, say so instead of showing an empty month
+    params.loading = true;
+    const done = (ev, failed) => { params.loading = false; params.at = failed ? Date.now() - 270000 : Date.now(); // a failure is retried at the next refresh, not in 5 minutes
+      params.events = ev; params.failed = failed; if (N.params === params) N.render(); };
+    calendar(gridStart, gridEnd).then((ev) => done(ev, false), () => done(params.events || [], true));
   }
   const events = params.events || [];
   const cells = [];
@@ -27,7 +30,7 @@ export function month() {
     const k = addKey(gridStart, i);
     const out = k.slice(0, 7) !== ym;
     const evs = out ? [] : eventsOn(events, k);
-    cells.push(h('button', { class: 'btn cell' + (out ? ' out' : '') + (k === today ? ' today' : ''), type: 'button', 'aria-label': k, onclick: () => daySheet(k, events) },
+    cells.push(h('button', { class: 'btn cell' + (out ? ' out' : '') + (k === today ? ' today' : ''), type: 'button', 'aria-label': longDate(k), onclick: () => daySheet(k, events) },
       h('span', { class: 'num' + (k === today ? ' today' : '') }, dayNum(k)),
       evs.slice(0, 2).map((e) => h('span', { class: 'ev' }, short(e))),
       evs.length > 2 && h('span', { class: 'more' }, '+' + (evs.length - 2) + ' more')));
@@ -41,6 +44,7 @@ export function month() {
       roundBtn('right', 'Next month', go2(1)),
       pill(null, 'Today', () => go('month')),
       h('div', { class: 'grow' }),
+      params.failed && h('span', { class: 'stale' }, "Couldn't load events"),
       clock()),
     h('div', { class: 'wdrow' }, DAYS.map((d) => h('div', { class: 'wd' }, d))),
     h('div', { class: 'mgrid', style: '--rows:' + rows }, cells));

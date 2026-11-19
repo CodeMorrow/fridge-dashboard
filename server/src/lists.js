@@ -58,7 +58,9 @@ export function createTodoistLists(td, projects, now = Date.now) {
     return { projectId: projects[name], viewStyle: m.viewStyle, sections: m.sections, items: open.map(({ order, ...rest }) => rest).concat(closed) };
   }
   const caches = {};
-  names.forEach((n) => { caches[n] = cached(30_000, () => load(n)); });
+  // 55 s: just under the page's 60 s poll, so several displays polling in the same minute share one fetch. Budget: about 4 Todoist
+  // requests a minute per list pair (tasks + completed-today for 2 lists), far below Todoist's published limits.
+  names.forEach((n) => { caches[n] = cached(55_000, () => load(n)); });
 
   // translate upstream failures: a missing task is a 404, anything else is "bad gateway" (the page rolls back and shows a toast)
   const wrap = async (fn) => { try { return await fn(); } catch (e) { throw apiError(e.status === 404 ? 404 : 502, e.status === 404 ? 'no such item' : 'todoist: ' + e.message); } };
@@ -94,8 +96,32 @@ export function createTodoistLists(td, projects, now = Date.now) {
       if (!m.sections.some((s) => s.id === sid) && mayForce('meta:' + name)) { meta[name].reset(); m = await getMeta(name); }
       return m.sections.some((s) => s.id === sid);
     },
-    add: (name, content, sectionId) => wrap(async () => { const t = await td.add(content, projects[name], sectionId); caches[name].reset(); return { id: t.id, content: t.content, checked: false, due: null, sectionId: sectionId || null, parentId: null }; }),
-    check: (name, id, checked) => wrap(async () => { await ensure(name, id); await (checked ? td.close(id) : td.reopen(id)); caches[name].reset(); return { id, checked }; }),
+    // If the request may have reached Todoist even though no answer came back (timeout, dropped connection, 5xx), look for the new task
+    // before reporting failure: a retry would otherwise create a duplicate. A 4xx means Todoist refused it, so there is nothing to find.
+    add: (name, content, sectionId) => wrap(async () => {
+      let known = new Set();
+      try { known = new Set((await caches[name]()).value.items.map((i) => i.id)); } catch { /* no baseline: only matching content is checked */ }
+      let t;
+      try { t = await td.add(content, projects[name], sectionId); } catch (e) {
+        if (e.status >= 400 && e.status < 500) throw e;
+        caches[name].reset();
+        let found;
+        try { found = (await caches[name]()).value.items.find((i) => !i.checked && i.content === content && (i.sectionId || null) === (sectionId || null) && !known.has(i.id)); } catch { /* still unreachable */ }
+        if (!found) throw e;
+        t = { id: found.id, content: found.content };
+      }
+      caches[name].reset();
+      return { id: t.id, content: t.content, checked: false, due: null, sectionId: sectionId || null, parentId: null };
+    }),
+    // Returns what Todoist says afterwards: closing a repeating task reschedules it, so it stays open with its next due date.
+    check: (name, id, checked) => wrap(async () => {
+      await ensure(name, id);
+      await (checked ? td.close(id) : td.reopen(id));
+      caches[name].reset();
+      let it;
+      try { it = (await caches[name]()).value.items.find((i) => i.id === id); } catch { /* answer from what we asked for */ }
+      return { id, checked: it ? it.checked : checked, due: it ? it.due : null };
+    }),
     patch: (name, id, p) => wrap(async () => {
       await ensure(name, id);
       if ('content' in p) await td.update(id, { content: p.content });
