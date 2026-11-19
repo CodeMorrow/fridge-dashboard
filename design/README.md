@@ -12,3 +12,7 @@ Known differences from the current plan (see ../PLAN.md): the plan uses one acce
 ## Combined mockup sheet (Nov 18, 2026)
 
 `sheet-src/` holds the source of the canvas "Fridge Dashboard Mockups" (17 boards, 1280x720): home, month, 10-day forecast, night, groceries and to-do lists, on-screen keyboard, and rename/delete sheets, in light and dark, plus game-day accents. `*.dc.html` files hold the exact colors, sizes and spacing in inline styles and the `<helmet><style>` block (CSS custom-property tokens: `--ac`, `--soft`, `--bg`, `--sf`, ...). They render only inside the design tool (needs its `support.js`), so read them as values, not as a runnable page. This sheet supersedes the two older mockups where they differ (single accent, Next up card, month and 10-day views).
+
+## How the design evolves
+
+New or changed screens are mocked on the canvas first and reviewed before they are built. Existing boards are never edited; each change gets new boards in a new row, so the history stays visible. `phase1/` holds screenshots of the built app (not mockups); `sheet-src/` holds the canvas source as of Nov 18, 2026.
