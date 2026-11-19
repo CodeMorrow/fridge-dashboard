@@ -308,6 +308,23 @@ test('lists: a lost add is not answered with a phone\'s task when the baseline r
   await assert.rejects(lists.add('groceries', 'Milk'), (e) => e.status === 502);
 });
 
+test('lists: an add finishes or fails inside its deadline, and the baseline read never waits out a 429', async () => {
+  const hang = (u, init) => new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(init.signal.reason))); // Todoist never answers
+  const td = createTodoist({ token: TOKEN, fetchFn: hang });
+  const lists = createTodoistLists(td, { groceries: 'pg', todos: 'pt' }, NOW, { addMs: 300, baselineMs: 100 });
+  const t0 = Date.now();
+  await assert.rejects(lists.add('groceries', 'Milk'), (e) => e.status === 502);
+  assert.ok(Date.now() - t0 < 2000, `took ${Date.now() - t0} ms`);
+  const f = fakeTodoist();
+  f.rate429 = 1;
+  f.retryAfter = 2;
+  const lists2 = createTodoistLists(createTodoist({ token: TOKEN, fetchFn: (u, i) => f.fetch(u, i) }), { groceries: 'pg', todos: 'pt' }, NOW);
+  const t1 = Date.now();
+  await lists2.add('groceries', 'Milk');
+  assert.ok(Date.now() - t1 < 1500, 'a 429 on the baseline read is not retried');
+  assert.deepEqual(f.calls.map((c) => c.split('?')[0]), ['GET /tasks', 'POST /tasks']);
+});
+
 test('lists: a multi-step edit that fails halfway still refreshes from Todoist (no stale cache)', async () => {
   const f = fakeTodoist();
   f.sections.push({ id: 'sA', name: 'Hy-Vee', project_id: 'pg', section_order: 1 });
