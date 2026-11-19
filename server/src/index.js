@@ -153,7 +153,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     if (req.method === 'GET') return await sendStatic(res, pathname);
     sendJson(res, 405, { error: 'method not allowed' });
   } catch (err) {
-    if (err.code === 'ECONNRESET' || res.socket.destroyed) return; // the client went away mid-request: nothing to answer, nothing to log
+    if (err.code === 'ECONNRESET' || res.destroyed || (res.socket && res.socket.destroyed)) return; // the client went away mid-request: nothing to answer, nothing to log
     if (err.status === 413) { res.setHeader('connection', 'close'); res.once('finish', () => req.destroy()); } // stop reading the rest of a body we refused
     if (err.status) return sendJson(res, err.status, { error: err.message });
     console.error(err);
