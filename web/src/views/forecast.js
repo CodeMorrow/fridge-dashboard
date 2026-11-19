@@ -1,0 +1,42 @@
+import { h, keyOf, dayLabel, pad } from '../util.js';
+import { wx } from '../icons.js';
+import { S, now } from '../store.js';
+import { go } from '../nav.js';
+import { ico, clock, pill } from './shared.js';
+
+const hourLabel = (t) => { const hr = +t.slice(11, 13); return (hr % 12 || 12) + (hr < 12 ? ' AM' : ' PM'); };
+
+export function forecast() {
+  const w = S.st.weather, d = now(), today = keyOf(d);
+  const lo = Math.min.apply(null, w.daily.map((x) => x.lo));
+  const hi = Math.max.apply(null, w.daily.map((x) => x.hi));
+  const span = Math.max(hi - lo, 1);
+  const cur = today + 'T' + pad(+new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hour12: false }).format(d) % 24) + ':00';
+  const later = w.hourly.filter((x) => x.time >= cur).slice(0, 8);
+  const hours = later.length ? later : w.hourly.slice(0, 8);
+  return h('div', { class: 'screen' },
+    h('div', { class: 'hdr' },
+      pill('left', 'Back', () => go('home')),
+      h('h1', { style: 'margin:0 12px 0 14px' }, w.daily.length + '-day forecast'),
+      h('span', { class: 'mu', style: 'font-size:20px' }, 'Omaha, NE'),
+      h('div', { class: 'grow' }),
+      clock()),
+    h('div', { class: 'hs grow', style: '--g:14px;align-items:stretch;flex:1 1 0;min-height:0' },
+      h('div', { class: 'card grow', style: 'padding:12px 14px' },
+        w.daily.map((x) => h('div', { class: 'frow' + (x.date === today ? ' today' : '') },
+          h('div', { style: 'width:92px;font-size:20px;font-weight:700' }, x.date === today ? 'Today' : dayLabel(x.date)),
+          h('span', { style: 'color:var(--ac)' }, ico(wx(x.code)[0], 30, 1.8)),
+          h('div', { class: 'mu', style: 'width:96px;font-size:18px' }, wx(x.code)[1]),
+          h('div', { class: 'mu hs', style: 'width:64px;font-size:16px;--g:4px' }, ico('drop', 16, 2), x.precipChance + '%'),
+          h('div', { class: 'mu', style: 'width:36px;text-align:right;font-size:20px' }, x.lo + '°'),
+          h('div', { class: 'track' }, h('div', { class: 'fill', style: 'left:' + Math.round((x.lo - lo) / span * 100) + '%;width:' + Math.max(Math.round((x.hi - x.lo) / span * 100), 4) + '%' })),
+          h('div', { style: 'width:36px;font-size:20px;font-weight:700' }, x.hi + '°'))),
+        h('div', { class: 'credit' }, 'Weather data by Open-Meteo.com')),
+      h('div', { class: 'card none', style: 'width:330px;padding:16px 18px' },
+        h('div', { class: 'lab', style: 'height:28px' }, 'Today, hourly'),
+        hours.map((x) => h('div', { class: 'hrow' },
+          h('div', { class: 'mu', style: 'width:76px;font-size:18px' }, hourLabel(x.time)),
+          h('span', { style: 'color:var(--ac)' }, ico(wx(x.code)[0], 28, 1.8)),
+          h('div', { class: 'grow' }),
+          h('div', { style: 'font-size:22px;font-weight:700' }, Math.round(x.temp) + '°'))))));
+}

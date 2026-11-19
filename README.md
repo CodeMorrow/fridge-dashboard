@@ -13,3 +13,9 @@ npm run build && npm start   # production-style: server serves web/dist
 
 Requires Node 24+. Secrets go in `server/.env` (copy `server/.env.example`); never commit it.
 Phase 0 serves mock data from `server/mock/state.json`.
+
+## Demo flags (query string)
+
+`?view=home|night|month|forecast|list|keyboard`, `?list=groceries|todos`, `?theme=light|dark`, `?game=husker|packer`, `?now=2026-10-21T21:42:00-05:00`, `?sheet=event|day|edit`, `?text=Oat` (keyboard). The mock server pins "now" to the sample week (Wed Oct 21 2026, 7:42 AM); set `MOCK_NOW=real` for the live clock. With `?view=` the idle auto-return is off.
+
+The page lays out on a 1280-wide stage and scales to the screen, so 1280x720, 1920x1080 and other 16:9 sizes look the same.

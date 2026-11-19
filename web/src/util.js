@@ -1,0 +1,75 @@
+// Tiny DOM helper plus date helpers. Everything is America/Chicago, via Intl only (Chrome 61 safe).
+export function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  if (props) {
+    for (const k in props) {
+      const v = props[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'style') el.style.cssText = v;
+      else if (k === 'html') el.innerHTML = v;
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+  }
+  add(el, kids);
+  return el;
+}
+function add(el, kids) {
+  for (const c of kids) {
+    if (c == null || c === false) continue;
+    if (Array.isArray(c)) add(el, c);
+    else el.appendChild(c.nodeType ? c : document.createTextNode(c));
+  }
+}
+
+const TZ = 'America/Chicago';
+const dtf = new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hour12: false });
+export const pad = (n) => (n < 10 ? '0' : '') + n;
+export function parts(d) {
+  const o = {};
+  dtf.formatToParts(d).forEach((p) => { o[p.type] = p.value; });
+  return { y: +o.year, m: +o.month, d: +o.day, h: +o.hour % 24, mi: +o.minute };
+}
+export const keyOf = (d) => { const p = parts(d); return p.y + '-' + pad(p.m) + '-' + pad(p.d); };
+const utc = (k) => { const a = k.split('-').map(Number); return new Date(Date.UTC(a[0], a[1] - 1, a[2])); };
+export function addKey(k, n) {
+  const t = utc(k);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.getUTCFullYear() + '-' + pad(t.getUTCMonth() + 1) + '-' + pad(t.getUTCDate());
+}
+export const dow = (k) => utc(k).getUTCDay();
+export const dayNum = (k) => +k.slice(8);
+export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const DAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const dayLabel = (k) => DAYS[dow(k)] + ' ' + dayNum(k);
+export const monthDay = (k) => MONTHS[+k.slice(5, 7) - 1] + ' ' + dayNum(k);
+export const longDate = (k) => DAYS_LONG[dow(k)] + ', ' + MONTHS_LONG[+k.slice(5, 7) - 1] + ' ' + dayNum(k);
+
+export function clockParts(d) {
+  const p = parts(d);
+  return { t: (p.h % 12 || 12) + ':' + pad(p.mi), ap: p.h < 12 ? 'AM' : 'PM' };
+}
+export const fmtTime = (d) => { const c = clockParts(d); return c.t + ' ' + c.ap; };
+export const minutesOf = (d) => { const p = parts(d); return p.h * 60 + p.mi; };
+
+// Calendar events: timed ones carry an offset ISO string; all-day ones are 'YYYY-MM-DD' with an exclusive end.
+export const evStartKey = (e) => (e.allDay ? e.start : keyOf(new Date(e.start)));
+export const evEndKey = (e) => {
+  const k = e.allDay ? addKey(e.end, -1) : keyOf(new Date(new Date(e.end).getTime() - 1));
+  return k < evStartKey(e) ? evStartKey(e) : k;
+};
+export function eventsOn(events, k) {
+  return events
+    .filter((e) => evStartKey(e) <= k && k <= evEndKey(e))
+    .sort((a, b) => (a.allDay === b.allDay ? new Date(a.start) - new Date(b.start) : a.allDay ? -1 : 1));
+}
+export const evTime = (e) => (e.allDay ? 'All day' : fmtTime(new Date(e.start)));
+
+export function toast(msg) {
+  const el = h('div', { class: 'toast' }, msg);
+  document.getElementById('stage').appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}

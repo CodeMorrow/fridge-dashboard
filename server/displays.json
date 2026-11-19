@@ -39,6 +39,14 @@
         "dark": "#FFB612",
         "label": "Packer game day"
       }
-    }
+    },
+    "quickAdd": [
+      "Milk",
+      "Eggs",
+      "Bread",
+      "Bananas",
+      "Coffee",
+      "Butter"
+    ]
   }
 }

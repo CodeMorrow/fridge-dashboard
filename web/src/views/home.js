@@ -1,0 +1,61 @@
+import { h, keyOf, addKey, dayLabel, eventsOn, evTime } from '../util.js';
+import { wx } from '../icons.js';
+import { S, now, setChecked } from '../store.js';
+import { N, go } from '../nav.js';
+import { ico, clock, pill, roundBtn, box, openItems, staleNote } from './shared.js';
+import { gameLabel } from '../theme.js';
+import { eventSheet, daySheet } from './sheets.js';
+
+function chips() {
+  const st = S.st, today = keyOf(now());
+  const out = [];
+  if (gameLabel()) out.push(h('span', { class: 'chip' }, gameLabel()));
+  st.headsUp.forEach((x) => out.push(h('span', { class: 'chip soft' }, x.label)));
+  st.countdowns.forEach((c) => {
+    const n = Math.round((Date.parse(c.date) - Date.parse(today)) / 864e5);
+    if (n >= 0) out.push(h('span', { class: 'chip soft' }, c.label + (n === 0 ? ' today' : n === 1 ? ' tomorrow' : ' in ' + n + ' days')));
+  });
+  return out.slice(0, 2); // header has room for two; a third would be clipped
+}
+
+function dayCard(k, i, w, events) {
+  const evs = eventsOn(events, k);
+  const shown = evs.slice(0, 2);
+  const d = S.st.dinner;
+  const dinner = (d.week && d.week[k]) || (i === 0 ? d.tonight : null);
+  return h('div', { class: 'card day' },
+    h('button', { class: 'btn hd' + (i === 0 ? ' today' : ''), type: 'button', onclick: () => go('forecast') },
+      h('div', { class: 'dn' }, dayLabel(k)),
+      w ? ico(wx(w.code)[0], 30, 1.8) : h('div', { style: 'height:30px' }),
+      h('div', { class: 'tp' }, w ? [w.hi + '° ', h('span', null, w.lo + '°')] : '–')),
+    h('div', { class: 'evs' },
+      shown.map((e) => h('button', { class: 'btn evb', type: 'button', onclick: () => eventSheet(e) }, h('div', { class: 't' }, evTime(e)), h('div', { class: 'n' }, e.title))),
+      evs.length > 2 && h('button', { class: 'btn moreln', type: 'button', onclick: () => daySheet(k, events) }, '+' + (evs.length - 2) + ' more')),
+    h('div', { class: 'dinner' }, dinner && [h('div', { class: 'lab' }, 'Dinner'), h('div', null, dinner)]));
+}
+
+function listCard(list, title) {
+  const open = openItems(list);
+  const more = open.length - 4;
+  return h('div', { class: 'card lcard' },
+    h('button', { class: 'btn lhead', type: 'button', onclick: () => go('list', { list }) }, h('span', { class: 'lab' }, title), h('span', null, more > 0 ? '+' + more + ' more ›' : 'Open ›')),
+    h('div', { class: 'mini' }, open.slice(0, 4).map((it) =>
+      h('button', { class: 'btn', type: 'button', onclick: () => setChecked(list, it.id, true) }, box(false), h('span', { class: 'txt' }, it.content)))));
+}
+
+export function home(dark) {
+  const st = S.st, today = keyOf(now());
+  const w = {};
+  st.weather.daily.forEach((x) => { w[x.date] = x; });
+  const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addKey(today, i));
+  return h('div', { class: 'screen' },
+    h('div', { class: 'hdr' },
+      h('h1', null, 'Next 7 days'),
+      h('div', { class: 'grow hs', style: 'overflow:hidden;margin-left:18px' }, chips(), staleNote()),
+      pill('cal', 'Month', () => go('month')),
+      pill('cloud', '10-day', () => go('forecast')),
+      roundBtn(dark ? 'sun' : 'moon', dark ? 'Switch to light theme' : 'Switch to dark theme', () => N.toggleTheme()),
+      clock()),
+    h('div', { class: 'week' }, days.map((k, i) => dayCard(k, i, w[k], st.calendar.events))),
+    h('div', { class: 'lists' }, listCard('groceries', 'Groceries'), listCard('todos', 'To do')));
+}
