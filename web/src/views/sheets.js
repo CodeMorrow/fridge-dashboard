@@ -42,7 +42,7 @@ export function editSheet(list, id, draft) {
     const openKeyboard = () => go('keyboard', {
       title: 'Rename', text: d.name, goLabel: 'Done',
       onDone: (t) => { go(back.view, back.params); editSheet(list, id, { name: t, due: d.due, sectionId: d.sectionId, arm: false }); },
-      onCancel: () => { go(back.view, back.params); editSheet(list, id, d); },
+      onCancel: () => { d.arm = false; go(back.view, back.params); editSheet(list, id, d); }, // the old sheet's disarm timer can't reach the new one
     });
     return h('div', { class: 'sheet' },
       h('div', { class: 'hs' }, h('h2', { class: 'grow' }, todo ? 'Edit to-do' : 'Edit item'),

@@ -83,6 +83,10 @@ try {
   ok('edit sheet: an immediate second tap does not delete', !!(await byName('Bread')));
   await sleep(3400);
   ok('edit sheet: the armed Delete disarms itself after a few seconds', (await ev(`[...document.querySelectorAll('.act')].some((x) => x.textContent.trim() === 'Delete')`)));
+  await clickText('Delete', '.act'); await sleep(100); // arm, then go rename and cancel: the reopened sheet must not still be armed
+  await ev(`document.querySelector('.sheet .btn.input').click()`); await sleep(300);
+  await clickText('Cancel', '.hdr button'); await sleep(300);
+  ok('edit sheet: an armed Delete is disarmed after a trip to the keyboard', (await ev(`[...document.querySelectorAll('.sheet .act')].some((x) => x.textContent.trim() === 'Delete')`)));
   await clickText('Delete', '.act'); await sleep(600);
   await clickText('Tap again to delete', '.act'); await sleep(500);
   ok('edit sheet: a deliberate second tap deletes on the server', !(await byName('Bread')));
