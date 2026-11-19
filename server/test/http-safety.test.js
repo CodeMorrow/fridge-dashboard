@@ -93,6 +93,29 @@ test('the write budget forgets idle clients without scanning everyone (bounded m
   } finally { mock.restoreAll(); }
 });
 
+test('the write budget also forgets idle clients that sit behind one that came back (a writer moves to the end)', () => {
+  const clock = fakeClock();
+  try {
+    assert.ok(writeAllowed('10.0.3.1')); // first in the map...
+    for (let i = 0; i < 20; i++) assert.ok(writeAllowed('10.0.4.' + i));
+    clock.t += 30_000;
+    assert.ok(writeAllowed('10.0.3.1')); // ...writes again, so it must move behind the 20 that go idle
+    clock.t += 31_000;
+    assert.ok(writeAllowed('10.0.5.1'));
+    assert.equal(writeBudgetSize(), 2); // only the returning client and the new one are left
+  } finally { mock.restoreAll(); }
+});
+
+test('the error handler copes with a response that has no socket (no crash, still answers)', async () => {
+  const req = { method: 'POST', url: '/api/lists/groceries/items', socket: { remoteAddress: '10.0.6.1' }, headers: { host: '127.0.0.1', 'x-dashboard': '1', 'content-length': '5', 'content-type': 'text/plain' } };
+  let done;
+  const ended = new Promise((r) => { done = r; });
+  const res = { socket: null, destroyed: false, writeHead(s) { this.status = s; }, setHeader() {}, once() {}, end() { done(); } };
+  server.emit('request', req, res); // readBody refuses the body (415), so the catch block runs with res.socket === null
+  await Promise.race([ended, new Promise((r) => setTimeout(r, 1000))]);
+  assert.equal(res.status, 415);
+});
+
 test('a wall clock stepped backwards does not lock clients out of the write budget', () => {
   const clock = fakeClock();
   mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-19T12:00:00Z') });
