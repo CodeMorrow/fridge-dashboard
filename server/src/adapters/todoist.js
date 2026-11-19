@@ -3,34 +3,35 @@ export const apiError = (status, message) => Object.assign(new Error(message), {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function createTodoist({ token, base = 'https://api.todoist.com/api/v1', fetchFn = fetch }) {
-  async function call(method, path, body, retried) {
+  // opts.signal: an extra deadline from the caller; opts.retry === false: fail on a 429 instead of waiting it out
+  async function call(method, path, body, opts = {}, retried) {
     let res;
     try {
       res = await fetchFn(base + path, {
         method,
         headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.timeout(10_000),
+        signal: opts.signal ? AbortSignal.any([AbortSignal.timeout(10_000), opts.signal]) : AbortSignal.timeout(10_000),
       });
     } catch { throw apiError(0, 'todoist unreachable'); }
     if (res.status === 204) return null;
     const text = await res.text();
     let json = null;
     try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON error body */ }
-    if (res.status === 429 && !retried) { // shortcut: one short retry; the docs don't specify the 429 shape for REST yet
-      await sleep(Math.min(((json && json.error_extra && json.error_extra.retry_after) || 1) * 1000, 5000));
-      return call(method, path, body, true);
+    if (res.status === 429 && !retried && opts.retry !== false) { // shortcut: one short retry; the docs don't specify the 429 shape for REST yet
+      await sleep(Math.min(((json && json.error_extra && json.error_extra.retry_after) || 1) * 1000, 3000)); // short enough to finish inside the page's own timeout
+      return call(method, path, body, opts, true);
     }
     if (!res.ok) throw apiError(res.status, (json && json.error) || 'HTTP ' + res.status);
     return json;
   }
 
   // cursor pagination: results / next_cursor for active tasks, items / (omitted) next_cursor for completed ones
-  async function pages(path, key) {
+  async function pages(path, key, opts) {
     const out = [];
     let cursor = null;
     for (let i = 0; i < 10; i++) { // 10 x 200 tasks is far beyond the 300-per-project cap
-      const j = await call('GET', path + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+      const j = await call('GET', path + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), null, opts);
       out.push(...(j[key] || []));
       cursor = j.next_cursor;
       if (!cursor) break;
@@ -48,11 +49,11 @@ export function createTodoist({ token, base = 'https://api.todoist.com/api/v1', 
     renameSection: (sectionId, name) => call('POST', '/sections/' + id(sectionId), { name }),
     // WARNING: deleting a section deletes every task in it (Todoist docs). Never wire this to a route; setup scripts only.
     removeSection: (sectionId) => call('DELETE', '/sections/' + id(sectionId)),
-    activeTasks: (projectId) => pages('/tasks?limit=200&project_id=' + id(projectId), 'results'),
+    activeTasks: (projectId, opts) => pages('/tasks?limit=200&project_id=' + id(projectId), 'results', opts),
     // completed between two instants (the API caps this at 3 months; we only ever ask for today)
     completedBetween: (projectId, fromMs, toMs) =>
       pages('/tasks/completed/by_completion_date?limit=200&project_id=' + id(projectId) + '&since=' + id(new Date(fromMs).toISOString()) + '&until=' + id(new Date(toMs).toISOString()), 'items'),
-    add: (content, projectId, sectionId) => call('POST', '/tasks', { content, project_id: projectId, ...(sectionId ? { section_id: sectionId } : {}) }),
+    add: (content, projectId, sectionId, opts) => call('POST', '/tasks', { content, project_id: projectId, ...(sectionId ? { section_id: sectionId } : {}) }, opts),
     // move between sections (target { section_id } or, to leave all sections, { project_id })
     move: (taskId, target) => call('POST', '/tasks/' + id(taskId) + '/move', target),
     update: (taskId, patch) => call('POST', '/tasks/' + id(taskId), patch),

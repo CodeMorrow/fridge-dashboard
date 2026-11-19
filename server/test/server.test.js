@@ -1,12 +1,12 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { server, resetLists } from '../src/index.js';
+import { server, resetLists, resetWriteBudget } from '../src/index.js';
 
 let base;
 before(() => new Promise((r) => server.listen(0, '127.0.0.1', () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
 after(() => server.close());
-beforeEach(() => resetLists());
+beforeEach(() => { resetLists(); resetWriteBudget(); });
 
 test('health', async () => assert.equal((await (await fetch(`${base}/api/health`)).json()).ok, true));
 
@@ -24,7 +24,7 @@ test('display profile found and unknown 404s', async () => {
 
 test('static path traversal is refused', async () => {
   const res = await fetch(`${base}/..%2F..%2Fpackage.json`);
-  assert.ok([403, 404].includes(res.status));
+  assert.equal(res.status, 404); // the handler always answers 404 here; accepting 403 as well would hide a change
 });
 
 test('calendar range filters events and rejects bad ranges', async () => {
