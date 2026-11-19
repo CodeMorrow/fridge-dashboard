@@ -1,8 +1,8 @@
-import { test, before, after, beforeEach } from 'node:test';
+import { test, before, after, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import net from 'node:net';
-import { server, resetLists, resetWriteBudget } from '../src/index.js';
+import { server, resetLists, resetWriteBudget, writeAllowed, writeBudgetSize } from '../src/index.js';
 import { config } from '../src/config.js';
 
 let port;
@@ -75,6 +75,17 @@ test('a client can only make so many changes a minute; reads are not limited', a
     assert.equal((await raw('/api/state')).status, 200);
     assert.equal((await raw('/api/lists/groceries/items/g1/check', { method: 'POST' })).status, 403); // forged requests never reach the budget
   } finally { config.writeLimit = limit; }
+});
+
+test('the write budget forgets idle clients without scanning everyone (bounded memory)', () => {
+  mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  try {
+    for (let i = 0; i < 50; i++) assert.ok(writeAllowed('10.0.0.' + i));
+    assert.equal(writeBudgetSize(), 50);
+    mock.timers.tick(61_000);
+    assert.ok(writeAllowed('10.0.1.1'));
+    assert.equal(writeBudgetSize(), 1); // the 50 idle clients are gone
+  } finally { mock.timers.reset(); }
 });
 
 test('cross-origin preflights are refused and no CORS headers are ever sent', async () => {

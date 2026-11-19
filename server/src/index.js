@@ -63,17 +63,20 @@ const isDate = (v) => v === null || validKey(v); // a real calendar date (2026-0
 
 // Anyone on the LAN can change the lists (no login, by design). A cheap brake: at most config.writeLimit changes a minute per client.
 const writes = new Map();
-function writeAllowed(ip) {
+export function writeAllowed(ip) {
   const t = Date.now();
+  // Map order is the order of each client's latest write, so idle clients sit at the front: drop them from there and stop at the first active one.
+  for (const [k, v] of writes) { if (t - v[v.length - 1] < 60_000) break; writes.delete(k); }
   const recent = (writes.get(ip) || []).filter((x) => t - x < 60_000);
-  if (recent.length >= config.writeLimit) { writes.set(ip, recent); return false; }
+  if (recent.length >= config.writeLimit) { writes.set(ip, recent); return false; } // latest write unchanged: keeps its place
   recent.push(t);
+  writes.delete(ip); // re-insert at the end
   writes.set(ip, recent);
-  if (writes.size > 500) for (const [k, v] of writes) if (!v.some((x) => t - x < 60_000)) writes.delete(k);
   return true;
 }
 
 export const resetWriteBudget = () => writes.clear(); // tests only
+export const writeBudgetSize = () => writes.size; // tests only
 
 const sectionValid = async (name, sid) => sid === null || (typeof sid === 'string' && (await lists.sectionOk(name, sid)));
 
