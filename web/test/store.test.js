@@ -187,3 +187,13 @@ test('the clock follows the server again after a refresh, unless the server pins
   await refresh();
   assert.ok(Math.abs(now().getTime() - Date.parse('2026-10-21T21:42:00-05:00')) < 5000);
 });
+
+test('a write that settles while a slow refresh is out still gets its re-read', async () => {
+  stateDelay = 1200; // outlasts the 900 ms follow-up, which then finds a refresh already running
+  const r = refresh();
+  await setChecked('groceries', 'b', true);
+  db.find((x) => x.id === 'a').content = 'Oat milk'; // changed on the server after the write
+  await r; // the old answer is dropped: it predates the write
+  await sleep(1500); // the re-read queued behind it
+  assert.equal(find('a').content, 'Oat milk');
+});

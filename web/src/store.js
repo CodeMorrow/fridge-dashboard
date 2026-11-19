@@ -31,7 +31,7 @@ export async function init(display, nowParam) {
 }
 
 // wseq changes whenever a write starts or finishes. A refresh that began before that may carry data older than the write, so it is dropped.
-let busy = 0, wseq = 0, rt = null, refreshing = false;
+let busy = 0, wseq = 0, rt = null, refreshing = false, again = false;
 export async function refresh() {
   if (busy || refreshing) return; // edits are still in flight, or the last refresh hasn't answered or timed out yet
   refreshing = true;
@@ -43,13 +43,16 @@ export async function refresh() {
     S.offline = false;
     if (!S.fixedClock && st.now !== S.lastNow) S.skew = Date.parse(st.now) - Date.now(); // a pinned "now" never changes: leave the local clock alone
     S.lastNow = st.now;
-  } catch (e) { S.offline = true; } finally { refreshing = false; }
+  } catch (e) { S.offline = true; } finally {
+    refreshing = false;
+    if (again) { again = false; refresh(); } // a write settled while this one was out, so its answer may predate the write: read again
+  }
   emit('bg');
 }
 // after any write settles, re-read the server's truth (a repeating task, a failed save and so on)
 function refreshSoon() {
   if (rt) clearTimeout(rt);
-  rt = setTimeout(() => { rt = null; refresh(); }, 900);
+  rt = setTimeout(() => { rt = null; if (refreshing) again = true; else refresh(); }, 900);
   if (rt && rt.unref) rt.unref(); // Node (tests): don't keep the process alive
 }
 
