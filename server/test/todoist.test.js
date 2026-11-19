@@ -1,0 +1,197 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createTodoist } from '../src/adapters/todoist.js';
+import { createTodoistLists } from '../src/lists.js';
+import { parseTodoist } from '../src/config.js';
+
+const TOKEN = 'tok_secret_123';
+const json = (status, body) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+// A tiny in-memory stand-in for Todoist API v1 (the shapes follow the official reference: results/next_cursor, items for completed, 204 on close).
+function fakeTodoist() {
+  const f = { tasks: [], completed: [], calls: [], fail: null, clearByString: true, clearByNull: true, rate429: 0, n: 100, pageSize: 2 };
+  const task = (id, content, project, extra = {}) => ({ id, content, project_id: project, child_order: 0, due: null, checked: false, ...extra });
+  f.seed = (id, content, project, extra) => f.tasks.push(task(id, content, project, extra));
+  f.fetch = async (url, init) => {
+    const u = new URL(url), path = u.pathname.replace('/api/v1', ''), method = init.method;
+    f.calls.push(`${method} ${path}${u.search}`);
+    if (f.fail) throw new Error('network down https://secret.example/' + TOKEN);
+    if (init.headers.authorization !== 'Bearer ' + TOKEN) return json(401, { error: 'Unauthorized', http_code: 401 });
+    if (f.rate429 > 0) { f.rate429--; return json(429, { error: 'Rate limit exceeded', error_extra: { retry_after: 0.01 } }); }
+    const body = init.body ? JSON.parse(init.body) : {};
+    if (method === 'GET' && path === '/projects') return json(200, { results: [{ id: 'pg', name: 'Groceries' }, { id: 'pt', name: 'To-dos' }], next_cursor: null });
+    if (method === 'GET' && path === '/tasks') {
+      const all = f.tasks.filter((t) => t.project_id === u.searchParams.get('project_id'));
+      const from = Number(u.searchParams.get('cursor') || 0);
+      const page = all.slice(from, from + f.pageSize);
+      return json(200, { results: page, next_cursor: from + f.pageSize < all.length ? String(from + f.pageSize) : null });
+    }
+    if (method === 'GET' && path === '/tasks/completed/by_completion_date') {
+      f.lastCompletedQuery = Object.fromEntries(u.searchParams);
+      return json(200, { items: f.completed.filter((c) => c.project_id === u.searchParams.get('project_id')) }); // next_cursor omitted at the end
+    }
+    if (method === 'POST' && path === '/tasks') { const t = task('t' + f.n++, body.content, body.project_id); f.tasks.push(t); return json(200, t); }
+    const m = path.match(/^\/tasks\/([^/]+)(?:\/(close|reopen))?$/);
+    if (m) {
+      const t = f.tasks.find((x) => x.id === m[1]);
+      if (method === 'POST' && m[2] === 'close') { f.tasks.splice(f.tasks.indexOf(t), 1); f.completed.push({ task_id: t.id, id: 'completion-' + t.id, content: t.content, project_id: t.project_id }); return new Response(null, { status: 204 }); }
+      if (method === 'POST' && m[2] === 'reopen') { const c = f.completed.find((x) => x.task_id === m[1]); f.completed.splice(f.completed.indexOf(c), 1); f.tasks.push(task(c.task_id, c.content, c.project_id)); return new Response(null, { status: 204 }); }
+      if (method === 'DELETE') { f.tasks.splice(f.tasks.indexOf(t), 1); return new Response(null, { status: 204 }); }
+      if (method === 'POST' && !m[2]) {
+        if (!t) return json(404, { error: 'Task not found', http_code: 404 });
+        if (body.content) t.content = body.content;
+        if (body.due_date) t.due = { date: body.due_date, is_recurring: false };
+        if (body.due_string === 'no date' && f.clearByString) t.due = null;
+        if ('due' in body && body.due === null && f.clearByNull) t.due = null;
+        return json(200, t);
+      }
+    }
+    return json(404, { error: 'unknown route' });
+  };
+  return f;
+}
+
+const NOW = () => Date.parse('2026-10-21T12:00:00-05:00');
+function setup(f) {
+  const td = createTodoist({ token: TOKEN, fetchFn: f.fetch });
+  return { td, lists: createTodoistLists(td, { groceries: 'pg', todos: 'pt' }, NOW) };
+}
+
+test('adapter: Bearer auth, cursor pagination, completed uses since/until and the items key', async () => {
+  const f = fakeTodoist();
+  ['a', 'b', 'c', 'd', 'e'].forEach((id) => f.seed(id, id.toUpperCase(), 'pg'));
+  f.seed('z', 'other project', 'pt');
+  const { td } = setup(f);
+  assert.deepEqual((await td.activeTasks('pg')).map((t) => t.id), ['a', 'b', 'c', 'd', 'e']); // 3 pages of 2
+  assert.equal(f.calls.filter((c) => c.includes('GET /tasks?')).length, 3);
+  await td.completedBetween('pg', Date.parse('2026-10-21T00:00:00-05:00'), Date.parse('2026-10-22T00:00:00-05:00'));
+  assert.equal(f.lastCompletedQuery.since, '2026-10-21T05:00:00.000Z');
+  assert.equal(f.lastCompletedQuery.until, '2026-10-22T05:00:00.000Z');
+  const bad = createTodoist({ token: 'wrong', fetchFn: f.fetch });
+  await assert.rejects(bad.activeTasks('pg'), (e) => e.status === 401 && !e.message.includes('wrong'));
+});
+
+test('adapter: lists projects for the setup helper', async () => {
+  const { td } = setup(fakeTodoist());
+  assert.deepEqual((await td.projects()).map((p) => p.name), ['Groceries', 'To-dos']);
+});
+
+test('adapter: one retry on 429, honoring retry_after', async () => {
+  const f = fakeTodoist();
+  f.seed('a', 'A', 'pg');
+  f.rate429 = 1;
+  const { td } = setup(f);
+  assert.equal((await td.activeTasks('pg')).length, 1);
+  assert.equal(f.calls.length, 2);
+});
+
+test('lists: open tasks in Todoist order, then today\'s completed tasks struck through; due dates trimmed to a date', async () => {
+  const f = fakeTodoist();
+  f.seed('a', 'Eggs', 'pg', { child_order: 2 });
+  f.seed('b', 'Milk', 'pg', { child_order: 1, due: { date: '2026-10-22T09:00:00' } });
+  f.completed.push({ task_id: 'c', id: 'completion-c', content: 'Coffee', project_id: 'pg' });
+  const { lists } = setup(f);
+  const { value, stale } = await lists.snapshot();
+  assert.equal(stale, false);
+  assert.deepEqual(value.groceries.items, [
+    { id: 'b', content: 'Milk', checked: false, due: '2026-10-22' },
+    { id: 'a', content: 'Eggs', checked: false, due: null },
+    { id: 'c', content: 'Coffee', checked: true, due: null }, // task_id wins over the completion record id
+  ]);
+  assert.equal(value.groceries.projectId, 'pg');
+  assert.deepEqual(value.todos.items, []);
+  assert.equal(lists.status(), 'ok');
+});
+
+test('lists: cached for 30 s, refetched after a write', async () => {
+  const f = fakeTodoist();
+  f.seed('a', 'Eggs', 'pg');
+  const { lists } = setup(f);
+  await lists.snapshot();
+  const after1 = f.calls.length;
+  await lists.snapshot();
+  assert.equal(f.calls.length, after1);
+  const added = await lists.add('groceries', 'Oat milk');
+  assert.equal(added.content, 'Oat milk');
+  const { value } = await lists.snapshot();
+  assert.ok(value.groceries.items.some((i) => i.content === 'Oat milk'));
+  assert.ok(f.calls.length > after1);
+});
+
+test('lists: check closes, uncheck reopens, delete removes', async () => {
+  const f = fakeTodoist();
+  f.seed('a', 'Eggs', 'pg');
+  const { lists } = setup(f);
+  await lists.check('groceries', 'a', true);
+  assert.ok(f.calls.includes('POST /tasks/a/close'));
+  let items = (await lists.snapshot()).value.groceries.items;
+  assert.deepEqual(items.map((i) => [i.id, i.checked]), [['a', true]]); // shows as completed today
+  await lists.check('groceries', 'a', false);
+  assert.ok(f.calls.includes('POST /tasks/a/reopen'));
+  await lists.remove('groceries', 'a');
+  assert.ok(f.calls.includes('DELETE /tasks/a'));
+  items = (await lists.snapshot()).value.groceries.items;
+  assert.equal(items.length, 0);
+});
+
+test('lists: a task from another project or an unknown id is refused without touching Todoist', async () => {
+  const f = fakeTodoist();
+  f.seed('a', 'Eggs', 'pg');
+  f.seed('z', 'Private to-do', 'pt');
+  const { lists } = setup(f);
+  await assert.rejects(lists.check('groceries', 'z', true), (e) => e.status === 404);
+  await assert.rejects(lists.remove('groceries', 'nope'), (e) => e.status === 404);
+  assert.ok(!f.calls.some((c) => c.includes('/close') || c.startsWith('DELETE')));
+});
+
+test('lists: rename and due date; clearing a due date tries "no date" then null, and fails loudly if neither works', async () => {
+  const f = fakeTodoist();
+  f.seed('t1', 'Call plumber', 'pt', { due: { date: '2026-10-22' } });
+  const { lists } = setup(f);
+  await lists.patch('todos', 't1', { content: 'Call the plumber', due: '2026-10-25' });
+  assert.equal(f.tasks[0].content, 'Call the plumber');
+  assert.equal(f.tasks[0].due.date, '2026-10-25');
+  await lists.patch('todos', 't1', { due: null });
+  assert.equal(f.tasks[0].due, null);
+  f.tasks[0].due = { date: '2026-10-26' };
+  f.clearByString = false; // pretend "no date" is not honored: the explicit-null fallback must kick in
+  await lists.patch('todos', 't1', { due: null });
+  assert.equal(f.tasks[0].due, null);
+  f.tasks[0].due = { date: '2026-10-26' };
+  f.clearByNull = false;
+  await assert.rejects(lists.patch('todos', 't1', { due: null }), (e) => e.status === 502);
+});
+
+test('lists: upstream down -> last good copy with stale; never reached -> empty with stale; errors never leak the token or URL', async () => {
+  const f = fakeTodoist();
+  f.seed('a', 'Eggs', 'pg');
+  const { lists } = setup(f);
+  await lists.snapshot();
+  f.fail = true;
+  const { lists: fresh } = setup(f);
+  const empty = await fresh.snapshot();
+  assert.equal(empty.stale, true);
+  assert.deepEqual(empty.value.groceries.items, []);
+  assert.equal(fresh.status(), 'down');
+  await assert.rejects(fresh.add('groceries', 'x'), (e) => e.status === 502 && !e.message.includes(TOKEN) && !e.message.includes('secret.example'));
+});
+
+test('lists: stale copy served after a later outage', async () => {
+  const f = fakeTodoist();
+  f.seed('a', 'Eggs', 'pg');
+  const { lists } = setup(f);
+  await lists.snapshot();
+  await lists.add('groceries', 'Milk'); // resets the cache, so the next read hits the network
+  f.fail = true;
+  const r = await lists.snapshot();
+  assert.equal(r.stale, true);
+  assert.deepEqual(r.value.groceries.items.map((i) => i.content), ['Eggs']); // last good copy
+  assert.equal(lists.status(), 'stale');
+});
+
+test('config: Todoist is all or nothing', () => {
+  assert.equal(parseTodoist({}), null);
+  assert.deepEqual(parseTodoist({ TODOIST_TOKEN: 'tok', TODOIST_GROCERIES_ID: '2203306141', TODOIST_TODOS_ID: '6Jf8VQXxpwv56VQ7' }), { token: 'tok', lists: { groceries: '2203306141', todos: '6Jf8VQXxpwv56VQ7' } });
+  assert.throws(() => parseTodoist({ TODOIST_TOKEN: 'tok', TODOIST_GROCERIES_ID: '1' }), /together/);
+  assert.throws(() => parseTodoist({ TODOIST_TOKEN: 'tok', TODOIST_GROCERIES_ID: 'a b', TODOIST_TODOS_ID: '2' }), /look wrong/);
+});

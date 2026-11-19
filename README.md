@@ -23,3 +23,12 @@ The page lays out on a 1280-wide stage and scales to the screen, so 1280x720, 19
 ## Real data (Phase 2)
 
 Set in `server/.env` (see `.env.example`): `WEATHER=live` for Open-Meteo, `ICAL_URLS=Name=url,...` for Google Calendar. Without them the server serves the sample week. With either one set, the real clock is used. `GET /api/health` reports each source as `ok`, `stale`, `down` or `mock`.
+
+## Todoist (Phase 3)
+
+1. Create a Todoist account (free plan is enough), make projects "Groceries" and "To-dos", share both with Mary.
+2. Put the API token in `server/.env` as `TODOIST_TOKEN` (Settings > Integrations > Developer).
+3. `npm run todoist:projects` lists your projects with their IDs; copy the two into `TODOIST_GROCERIES_ID` and `TODOIST_TODOS_ID`.
+4. Restart the server. `GET /api/health` shows `lists: ok`. Without these three settings the page uses sample lists.
+
+The page shows open tasks plus today's completed ones (struck through, tappable to undo), so a check-off on a phone shows up on the fridge within about 30 seconds. Writes from the fridge appear in the Todoist apps right away.

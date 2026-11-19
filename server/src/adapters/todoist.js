@@ -1,0 +1,61 @@
+// Todoist API v1 over raw fetch (REST v2 and Sync v9 are shut down). The token is a credential: never log it or put it in an error.
+export const apiError = (status, message) => Object.assign(new Error(message), { status });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export function createTodoist({ token, base = 'https://api.todoist.com/api/v1', fetchFn = fetch }) {
+  async function call(method, path, body, retried) {
+    let res;
+    try {
+      res = await fetchFn(base + path, {
+        method,
+        headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch { throw apiError(0, 'todoist unreachable'); }
+    if (res.status === 204) return null;
+    const text = await res.text();
+    let json = null;
+    try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON error body */ }
+    if (res.status === 429 && !retried) { // shortcut: one short retry; the docs don't specify the 429 shape for REST yet
+      await sleep(Math.min(((json && json.error_extra && json.error_extra.retry_after) || 1) * 1000, 5000));
+      return call(method, path, body, true);
+    }
+    if (!res.ok) throw apiError(res.status, (json && json.error) || 'HTTP ' + res.status);
+    return json;
+  }
+
+  // cursor pagination: results / next_cursor for active tasks, items / (omitted) next_cursor for completed ones
+  async function pages(path, key) {
+    const out = [];
+    let cursor = null;
+    for (let i = 0; i < 10; i++) { // 10 x 200 tasks is far beyond the 300-per-project cap
+      const j = await call('GET', path + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+      out.push(...(j[key] || []));
+      cursor = j.next_cursor;
+      if (!cursor) break;
+    }
+    return out;
+  }
+
+  const id = encodeURIComponent;
+  return {
+    projects: () => pages('/projects?limit=200', 'results'),
+    activeTasks: (projectId) => pages('/tasks?limit=200&project_id=' + id(projectId), 'results'),
+    // completed between two instants (the API caps this at 3 months; we only ever ask for today)
+    completedBetween: (projectId, fromMs, toMs) =>
+      pages('/tasks/completed/by_completion_date?limit=200&project_id=' + id(projectId) + '&since=' + id(new Date(fromMs).toISOString()) + '&until=' + id(new Date(toMs).toISOString()), 'items'),
+    add: (content, projectId) => call('POST', '/tasks', { content, project_id: projectId }),
+    update: (taskId, patch) => call('POST', '/tasks/' + id(taskId), patch),
+    close: (taskId) => call('POST', '/tasks/' + id(taskId) + '/close'),
+    reopen: (taskId) => call('POST', '/tasks/' + id(taskId) + '/reopen'),
+    remove: (taskId) => call('DELETE', '/tasks/' + id(taskId)),
+    // Clearing a due date is not documented for v1's update endpoint. Try "no date", check the result, then try an explicit null.
+    async clearDue(taskId) {
+      let t = await call('POST', '/tasks/' + id(taskId), { due_string: 'no date' });
+      if (t && t.due) { try { t = await call('POST', '/tasks/' + id(taskId), { due: null }); } catch { /* fall through to the check below */ } }
+      if (t && t.due) throw apiError(502, 'todoist would not clear the due date');
+      return t;
+    },
+  };
+}

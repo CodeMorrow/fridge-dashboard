@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { join, normalize, extname, sep } from 'node:path';
 import { config } from './config.js';
 import { createData } from './data.js';
+import { createMockLists, createTodoistLists } from './lists.js';
+import { createTodoist } from './adapters/todoist.js';
 import { keyOf, addKey } from './tz.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -14,12 +16,10 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const mock = await loadJson('../mock/state.json');
 const data = createData(config, mock);
 // Sample data pins "now" to the sample week; with any live source (or MOCK_NOW=real) the real clock is used.
-const MOCK_NOW = process.env.MOCK_NOW ?? (data.live ? 'real' : '2026-10-21T07:42:00-05:00');
-// Phase 1 mock: lists live in memory (shared by every display, reset on restart). Phase 3 swaps this for Todoist.
-let lists;
-let seq;
-export const resetLists = () => { lists = structuredClone(mock.lists); seq = 1; };
-resetLists();
+const MOCK_NOW = process.env.MOCK_NOW ?? (data.live || config.todoist ? 'real' : '2026-10-21T07:42:00-05:00');
+// Lists: Todoist when configured, otherwise in-memory sample lists (shared by every display, reset on restart).
+const lists = config.todoist ? createTodoistLists(createTodoist(config.todoist), config.todoist.lists) : createMockLists(mock.lists);
+export const resetLists = () => lists.reset && lists.reset();
 
 const sendJson = (res, status, body) => {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -46,24 +46,21 @@ const isDate = (v) => v === null || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2
 
 async function listRoute(req, res, m) {
   const [, name, id, action] = m;
-  const items = lists[name].items;
-  const found = id ? items.find((i) => i.id === id) : null;
-  if (id && !found) return sendJson(res, 404, { error: 'no such item' });
+  if (!lists.names.includes(name)) return sendJson(res, 404, { error: 'no such list' });
   if (!id && req.method === 'POST') {
     const content = cleanText((await readBody(req)).content);
     if (!content) return sendJson(res, 400, { error: 'content required (1-200 chars)' });
-    const item = { id: `${name[0]}n${seq++}`, content, checked: false, ...(name === 'todos' ? { due: null } : {}) };
-    items.push(item);
-    return sendJson(res, 201, item);
+    return sendJson(res, 201, await lists.add(name, content));
   }
-  if (id && req.method === 'POST' && action) { found.checked = action === 'check'; return sendJson(res, 200, found); }
+  if (id && req.method === 'POST' && action) return sendJson(res, 200, await lists.check(name, id, action === 'check'));
   if (id && req.method === 'PATCH') {
     const body = await readBody(req);
-    if ('content' in body) { const c = cleanText(body.content); if (!c) return sendJson(res, 400, { error: 'bad content' }); found.content = c; }
-    if ('due' in body) { if (name !== 'todos' || !isDate(body.due)) return sendJson(res, 400, { error: 'bad due' }); found.due = body.due; }
-    return sendJson(res, 200, found);
+    const p = {};
+    if ('content' in body) { const c = cleanText(body.content); if (!c) return sendJson(res, 400, { error: 'bad content' }); p.content = c; }
+    if ('due' in body) { if (name !== 'todos' || !isDate(body.due)) return sendJson(res, 400, { error: 'bad due' }); p.due = body.due; }
+    return sendJson(res, 200, await lists.patch(name, id, p));
   }
-  if (id && req.method === 'DELETE') { items.splice(items.indexOf(found), 1); return sendJson(res, 200, { ok: true }); }
+  if (id && req.method === 'DELETE') { await lists.remove(name, id); return sendJson(res, 200, { ok: true }); }
   return sendJson(res, 405, { error: 'method not allowed' });
 }
 
@@ -84,15 +81,15 @@ export const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     const { pathname } = url;
-    if (req.method === 'GET' && pathname === '/api/health') return sendJson(res, 200, { ok: true, upstream: data.status });
+    if (req.method === 'GET' && pathname === '/api/health') return sendJson(res, 200, { ok: true, upstream: { ...data.status, lists: lists.status() } });
     if (req.method === 'GET' && pathname === '/api/state') {
       const now = MOCK_NOW === 'real' ? new Date().toISOString() : MOCK_NOW;
       const today = keyOf(Date.parse(now));
-      const [w, c] = await Promise.all([data.weather(), data.events(today, addKey(today, 6))]);
+      const [w, c, l] = await Promise.all([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot()]);
       return sendJson(res, 200, {
-        now, weather: w.value, calendar: { events: c.value }, lists,
+        now, weather: w.value, calendar: { events: c.value }, lists: l.value,
         dinner: mock.dinner, countdowns: mock.countdowns, headsUp: mock.headsUp,
-        stale: { weather: w.stale, calendar: c.stale, lists: false },
+        stale: { weather: w.stale, calendar: c.stale, lists: l.stale },
         updatedAt: new Date().toISOString(),
       });
     }
@@ -107,7 +104,7 @@ export const server = createServer(async (req, res) => {
       const profile = (await loadJson('../displays.json'))[d[1]];
       return profile ? sendJson(res, 200, profile) : sendJson(res, 404, { error: 'unknown display' });
     }
-    const l = pathname.match(/^\/api\/lists\/(groceries|todos)\/items(?:\/([\w-]+)(?:\/(check|uncheck))?)?$/);
+    const l = pathname.match(/^\/api\/lists\/([a-z0-9_-]+)\/items(?:\/([\w-]+)(?:\/(check|uncheck))?)?$/);
     if (l) return await listRoute(req, res, l);
     if (pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'not found' });
     if (req.method === 'GET') return await sendStatic(res, pathname);

@@ -1,0 +1,83 @@
+// The list store behind /api/lists/*: in-memory sample lists, or Todoist. Same interface either way.
+import { cached } from './cache.js';
+import { dayStart, keyOf, addKey } from './tz.js';
+import { apiError } from './adapters/todoist.js';
+
+const notFound = () => apiError(404, 'no such item');
+
+export function createMockLists(seed) {
+  let lists, seq;
+  const reset = () => { lists = structuredClone(seed); seq = 1; };
+  reset();
+  const find = (name, id) => { const it = lists[name].items.find((i) => i.id === id); if (!it) throw notFound(); return it; };
+  return {
+    kind: 'mock',
+    names: Object.keys(seed),
+    status: () => 'mock',
+    reset,
+    async snapshot() { return { value: lists, stale: false }; },
+    async add(name, content) {
+      const item = { id: `${name[0]}n${seq++}`, content, checked: false, ...(name === 'todos' ? { due: null } : {}) };
+      lists[name].items.push(item);
+      return item;
+    },
+    async check(name, id, checked) { const it = find(name, id); it.checked = checked; return it; },
+    async patch(name, id, p) { const it = find(name, id); if ('content' in p) it.content = p.content; if ('due' in p) it.due = p.due; return it; },
+    async remove(name, id) { lists[name].items.splice(lists[name].items.indexOf(find(name, id)), 1); },
+  };
+}
+
+// Todoist: active tasks plus today's completed ones (shown struck through so a mis-tap is easy to undo, even if the
+// check-off happened on a phone). 30 s cache, refetched right after any write, last good copy served if Todoist is down.
+export function createTodoistLists(td, projects, now = Date.now) {
+  const names = Object.keys(projects);
+  let status = 'down';
+  const toItem = (t) => ({ id: t.id, content: t.content, checked: false, due: (t.due && t.due.date && t.due.date.slice(0, 10)) || null, order: t.child_order || 0 });
+  async function load(name) {
+    const today = keyOf(now());
+    const [active, done] = await Promise.all([td.activeTasks(projects[name]), td.completedBetween(projects[name], dayStart(today), dayStart(addKey(today, 1)))]);
+    const open = active.map(toItem).sort((a, b) => a.order - b.order);
+    const seen = new Set(open.map((i) => i.id));
+    // a completed item may carry the task id as task_id (completion record) or id; a recurring task that was closed is open again, so skip it
+    const closed = done.map((c) => ({ id: c.task_id || c.id, content: c.content, checked: true, due: null })).filter((c) => !seen.has(c.id));
+    return { projectId: projects[name], items: open.map(({ order, ...rest }) => rest).concat(closed) };
+  }
+  const caches = {};
+  names.forEach((n) => { caches[n] = cached(30_000, () => load(n)); });
+
+  // translate upstream failures: a missing task is a 404, anything else is "bad gateway" (the page rolls back and shows a toast)
+  const wrap = async (fn) => { try { return await fn(); } catch (e) { throw apiError(e.status === 404 ? 404 : 502, e.status === 404 ? 'no such item' : 'todoist: ' + e.message); } };
+  const has = (r, id) => r.value.items.some((i) => i.id === id);
+  // only touch tasks that belong to the list in the URL (refetch once on a miss: another phone may have just added it)
+  async function ensure(name, id) {
+    let r = await caches[name]();
+    if (!has(r, id)) { caches[name].reset(); r = await caches[name](); }
+    if (!has(r, id)) throw notFound();
+  }
+
+  return {
+    kind: 'todoist',
+    names,
+    status: () => status,
+    async snapshot() {
+      const results = await Promise.allSettled(names.map((n) => caches[n]()));
+      const lists = {};
+      let bad = 0, stale = false;
+      results.forEach((r, i) => {
+        if (r.status === 'fulfilled') { lists[names[i]] = r.value.value; stale = stale || r.value.stale; } else { bad++; lists[names[i]] = { projectId: projects[names[i]], items: [] }; console.error('todoist:', r.reason.message); }
+      });
+      status = bad === names.length ? 'down' : bad || stale ? 'stale' : 'ok';
+      return { value: lists, stale: bad > 0 || stale };
+    },
+    add: (name, content) => wrap(async () => { const t = await td.add(content, projects[name]); caches[name].reset(); return { id: t.id, content: t.content, checked: false, due: null }; }),
+    check: (name, id, checked) => wrap(async () => { await ensure(name, id); await (checked ? td.close(id) : td.reopen(id)); caches[name].reset(); return { id, checked }; }),
+    patch: (name, id, p) => wrap(async () => {
+      await ensure(name, id);
+      if ('content' in p) await td.update(id, { content: p.content });
+      if ('due' in p) await (p.due ? td.update(id, { due_date: p.due }) : td.clearDue(id));
+      caches[name].reset();
+      return { id, ...p };
+    }),
+    remove: (name, id) => wrap(async () => { await ensure(name, id); await td.remove(id); caches[name].reset(); }),
+  };
+}
