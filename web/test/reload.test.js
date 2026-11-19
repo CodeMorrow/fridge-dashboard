@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shouldReload } from '../src/reload.js';
+import { shouldReload, healthRetryMs } from '../src/reload.js';
 
 const base = { upMs: 20 * 3600e3, hour: 3, idleMs: 120_000, idleLimitMs: 60_000, sheetOpen: false, touching: false, offline: false };
 
@@ -24,4 +24,8 @@ test('it never reloads while the server is unreachable (Chrome would show its er
 
 test('a half-typed keyboard draft gets the keyboard idle limit, not the 1 minute one', () => {
   assert.equal(shouldReload({ ...base, idleMs: 120_000, idleLimitMs: 180_000 }), false);
+});
+
+test('a failed health check backs off: 1, 2, 4, 8 minutes, then every 10', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 9].map(healthRetryMs), [60e3, 120e3, 240e3, 480e3, 600e3, 600e3]);
 });

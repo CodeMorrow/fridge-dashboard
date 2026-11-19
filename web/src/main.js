@@ -3,7 +3,7 @@ import '@fontsource/dm-sans/latin-500.css';
 import '@fontsource/dm-sans/latin-700.css';
 import './styles/app.css';
 import { h, keyOf, clockParts, parts } from './util.js';
-import { shouldReload } from './reload.js';
+import { shouldReload, healthRetryMs } from './reload.js';
 import { req } from './api.js';
 import { S, now, init, refresh, subscribe } from './store.js';
 import { N, go, closeSheet } from './nav.js';
@@ -114,12 +114,13 @@ function tick() {
   if (N.view !== 'home' && N.view !== 'night' && idleFor() > idleLimit()) go(idleView());
   else if (N.view === 'home' && dark && idleFor() > IDLE_MS && !N.sheetEl) go('night');
   themeTick();
-  if (!checking && wantReload()) {
-    checking = true; // only reload once the server answers: if it is down, try again next tick
-    req('GET', '/api/health', null, 5000).then(() => { checking = false; if (wantReload()) location.reload(); }, () => { checking = false; });
+  if (!checking && Date.now() >= nextCheck && wantReload()) {
+    checking = true; // only reload once the server answers: if it is down, ask again after a growing wait
+    req('GET', '/api/health', null, 5000).then(() => { checking = false; fails = 0; if (wantReload()) location.reload(); },
+      () => { checking = false; nextCheck = Date.now() + healthRetryMs(++fails); });
   }
 }
-let checking = false;
+let checking = false, fails = 0, nextCheck = 0;
 const wantReload = () => shouldReload({ upMs: Date.now() - bootedAt, hour: parts(now()).h, idleMs: idleFor(), idleLimitMs: idleLimit(), sheetOpen: !!N.sheetEl, touching: !!N.touching, offline: S.offline });
 
 // A change the user just made redraws at once (the next tap must see the new state). Background refreshes wait until
