@@ -17,6 +17,7 @@ export function req(method, url, body, ms) {
     };
     x.onerror = () => reject(new Error('network'));
     x.ontimeout = () => reject(new Error('timeout'));
+    x.onabort = () => reject(new Error('aborted')); // the browser can abort on its own (navigation, network change): settle, or callers stay "busy" forever
     x.send(body ? JSON.stringify(body) : null);
   });
 }

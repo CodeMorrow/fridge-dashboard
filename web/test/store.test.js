@@ -167,6 +167,20 @@ test('only one refresh is outstanding at a time: a slow or hung one is not joine
   assert.equal(stateGets, 2);
 });
 
+test('a request the browser aborts on its own still settles, so refreshing is not stuck', async () => {
+  hang = true;
+  const first = refresh();
+  await sleep(10);
+  XMLHttpRequest.last.abort(); // not our timeout: the browser dropped it (navigation, network change)
+  await first; // would never settle without onabort
+  assert.equal(S.offline, true);
+  hang = false;
+  releaseHang();
+  await refresh();
+  assert.equal(stateGets, 2);
+  assert.equal(S.offline, false);
+});
+
 test('the clock follows the server again after a refresh, unless the server pins "now" or ?now= forces it', async () => {
   await init('fridge');
   const base = Date.now();

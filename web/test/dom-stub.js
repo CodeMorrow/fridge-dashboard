@@ -9,10 +9,11 @@ globalThis.document = {
 
 // The page talks to the server through XMLHttpRequest; in Node, route it to whatever `globalThis.fetch` fake a test installs.
 globalThis.XMLHttpRequest = class {
-  open(method, url) { this.method = method; this.url = url; this.headers = {}; }
+  open(method, url) { this.method = method; this.url = url; this.headers = {}; globalThis.XMLHttpRequest.last = this; }
+  abort() { if (this.done) return; this.done = true; clearTimeout(this.timer); if (this.onabort) this.onabort(); }
   setRequestHeader(k, v) { this.headers[k] = v; }
   send(body) {
-    const timer = this.timeout ? setTimeout(() => { if (!this.done) { this.done = true; if (this.ontimeout) this.ontimeout(); } }, this.timeout) : null;
+    const timer = this.timer = this.timeout ? setTimeout(() => { if (!this.done) { this.done = true; if (this.ontimeout) this.ontimeout(); } }, this.timeout) : null;
     if (timer && timer.unref) timer.unref();
     globalThis.fetch(new URL(this.url, 'http://x').href, { method: this.method, headers: this.headers, body }).then(async (r) => {
       if (this.done) return;
