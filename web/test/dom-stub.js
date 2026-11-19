@@ -6,3 +6,19 @@ globalThis.document = {
   createTextNode: (text) => ({ nodeType: 3, text }),
   getElementById: () => ({ appendChild: (e) => { toasts.push(e.textContent); } }),
 };
+
+// The page talks to the server through XMLHttpRequest; in Node, route it to whatever `globalThis.fetch` fake a test installs.
+globalThis.XMLHttpRequest = class {
+  open(method, url) { this.method = method; this.url = url; this.headers = {}; }
+  setRequestHeader(k, v) { this.headers[k] = v; }
+  send(body) {
+    const timer = this.timeout ? setTimeout(() => { if (!this.done) { this.done = true; if (this.ontimeout) this.ontimeout(); } }, this.timeout) : null;
+    if (timer && timer.unref) timer.unref();
+    globalThis.fetch(new URL(this.url, 'http://x').href, { method: this.method, headers: this.headers, body }).then(async (r) => {
+      if (this.done) return;
+      this.done = true; clearTimeout(timer);
+      this.status = r.status; this.responseText = await r.text();
+      if (this.onload) this.onload();
+    }, () => { if (this.done) return; this.done = true; clearTimeout(timer); if (this.onerror) this.onerror(); });
+  }
+};

@@ -1,16 +1,23 @@
-// fetch with a hard timeout (no AbortController in Chrome 61).
+// JSON over XMLHttpRequest with a real timeout. Unlike a fetch raced against a timer, the browser itself aborts the request when it
+// times out (Chrome 61 has no AbortController for fetch), so a stalled connection is closed instead of piling up: the browser only
+// allows a handful of connections to one host, and leaked ones would eventually block taps.
 // Writes carry x-dashboard (the server refuses writes without it: cross-site request forgery) and wait longer than the
 // server's own 10 s upstream timeout, so the server's error arrives before ours gives up.
 export function req(method, url, body, ms) {
   const write = method !== 'GET';
-  const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms || (write ? 25000 : 10000)));
-  const headers = {};
-  if (write) headers['x-dashboard'] = '1';
-  if (body) headers['content-type'] = 'application/json';
-  const call = fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined }).then((r) => {
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.json();
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open(method, url);
+    x.timeout = ms || (write ? 25000 : 10000);
+    if (write) x.setRequestHeader('x-dashboard', '1');
+    if (body) x.setRequestHeader('content-type', 'application/json');
+    x.onload = () => {
+      if (x.status < 200 || x.status >= 300) return reject(new Error('HTTP ' + x.status));
+      try { resolve(JSON.parse(x.responseText)); } catch (e) { reject(e); }
+    };
+    x.onerror = () => reject(new Error('network'));
+    x.ontimeout = () => reject(new Error('timeout'));
+    x.send(body ? JSON.stringify(body) : null);
   });
-  return Promise.race([call, timeout]);
 }
 export const get = (url) => req('GET', url);
