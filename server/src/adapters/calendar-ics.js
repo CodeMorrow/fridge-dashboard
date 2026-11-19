@@ -100,6 +100,8 @@ function fastStart(ev, fromKey, dur) {
   return t;
 }
 
+// a RECURRENCE-ID may be written in another zone than the series (e.g. UTC); compare occurrences as UTC instants
+const ridKey = (t) => t.convertToZone(ICAL.Timezone.utcTimezone).toString();
 const cancelled = (item) => item.component.getFirstPropertyValue('status') === 'CANCELLED';
 
 // Events overlapping the Chicago dates fromKey..toKey (inclusive), recurring series expanded.
@@ -110,8 +112,9 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
     try {
     if (cancelled(ev)) continue;
     const hits = [];
-    const seenRid = new Set(); // occurrence ids already listed, so a moved instance is never listed twice
     if (ev.isRecurring()) {
+      // edited/moved instances by the UTC instant they replace; ical.js only matches them when written in the series' zone or UTC
+      const moved = new Map(Object.values(ev.exceptions || {}).map((x) => [ridKey(x.recurrenceId), x]));
       const dur = (ev.duration && ev.duration.toSeconds() * 1000) || 0;
       const rr = ev.component.getFirstPropertyValue('rrule');
       const until = rr && rr.until ? rr.until.toJSDate().getTime() : null;
@@ -125,16 +128,13 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
           if (++n > MAX_ITER) { logOnce('iter:' + uidOf(ev.component), `calendar: stopped expanding series ${uidOf(ev.component)} after ${MAX_ITER} occurrences`); break; }
           if (ms < from - dur - 864e5) continue; // long before the window: skip without building the occurrence (cheap)
           if (hits.length >= MAX_HITS) { logOnce('hits:' + uidOf(ev.component), `calendar: series ${uidOf(ev.component)} produced more than ${MAX_HITS} events in one window; the rest were dropped`); break; }
+          if (moved.has(ridKey(next))) continue; // listed below, once
           const d = ev.getOccurrenceDetails(next);
-          seenRid.add(String(d.recurrenceId || next));
           hits.push({ s: d.startDate, e: d.endDate, item: d.item });
         }
       }
       // Edited/moved instances are checked on their own dates: one can land in the window from a slot far outside it.
-      Object.keys(ev.exceptions || {}).forEach((k) => {
-        const x = ev.exceptions[k];
-        if (!seenRid.has(String(x.recurrenceId))) { seenRid.add(String(x.recurrenceId)); hits.push({ s: x.startDate, e: x.endDate, item: x }); }
-      });
+      moved.forEach((x) => hits.push({ s: x.startDate, e: x.endDate, item: x }));
     } else hits.push({ s: ev.startDate, e: ev.endDate, item: ev });
     for (const h of hits) {
       if (cancelled(h.item)) continue; // a single cancelled instance of a series

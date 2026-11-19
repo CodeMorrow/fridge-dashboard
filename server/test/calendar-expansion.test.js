@@ -53,3 +53,18 @@ test('a feed with hundreds of long-running series expands in well under a second
   assert.equal(week.filter((e) => e.title.startsWith('d')).length, 150 * 7);
   assert.ok(ms < 1500, `expanding took ${ms} ms`);
 });
+
+test('a moved instance is listed once whatever zone its RECURRENCE-ID is written in', () => {
+  const ov = (uid, rid) => ['BEGIN:VEVENT', `UID:${uid}`, 'DTSTAMP:20260101T000000Z', `RECURRENCE-ID${rid}`, 'DTSTART;TZID=America/Chicago:20261120T130000', 'DTEND;TZID=America/Chicago:20261120T140000', `SUMMARY:moved ${uid}`, 'END:VEVENT'].join('\n');
+  const chi = [';TZID=America/Chicago:20260101T090000', ';TZID=America/Chicago:20260101T100000'];
+  const utc = [':20260101T150000Z', ':20260101T160000Z'];
+  const parsed = parseIcs(feed(
+    vevent('a@t', ...chi, 'FREQ=DAILY'), ov('a@t', ':20261120T150000Z'), // Chicago series, UTC override
+    vevent('b@t', ...chi, 'FREQ=DAILY'), ov('b@t', ';TZID=America/Chicago:20261120T090000'),
+    vevent('c@t', ...utc, 'FREQ=DAILY'), ov('c@t', ';TZID=America/Chicago:20261120T090000'), // UTC series, Chicago override
+  ));
+  for (const full of [true, false]) {
+    const day = expand(parsed, '2026-11-20', '2026-11-20', 'X', { full });
+    assert.deepEqual(day.map((e) => e.title).sort(), ['moved a@t', 'moved b@t', 'moved c@t'], `full=${full}`);
+  }
+});
