@@ -9,7 +9,7 @@ const json = (status, body) => new Response(body === null ? null : JSON.stringif
 
 // A tiny in-memory stand-in for Todoist API v1 (the shapes follow the official reference: results/next_cursor, items for completed, 204 on close).
 function fakeTodoist() {
-  const f = { tasks: [], completed: [], calls: [], fail: null, clearByString: true, clearByNull: true, rate429: 0, n: 100, pageSize: 2 };
+  const f = { tasks: [], completed: [], sections: [], calls: [], fail: null, clearByString: true, clearByNull: true, rate429: 0, n: 100, pageSize: 2 };
   const task = (id, content, project, extra = {}) => ({ id, content, project_id: project, child_order: 0, due: null, checked: false, ...extra });
   f.seed = (id, content, project, extra) => f.tasks.push(task(id, content, project, extra));
   f.fetch = async (url, init) => {
@@ -19,6 +19,11 @@ function fakeTodoist() {
     if (init.headers.authorization !== 'Bearer ' + TOKEN) return json(401, { error: 'Unauthorized', http_code: 401 });
     if (f.rate429 > 0) { f.rate429--; return json(429, { error: 'Rate limit exceeded', error_extra: { retry_after: 0.01 } }); }
     const body = init.body ? JSON.parse(init.body) : {};
+    if (method === 'GET' && path === '/sections') return json(200, { results: f.sections.filter((s) => s.project_id === u.searchParams.get('project_id')), next_cursor: null });
+    if (method === 'POST' && path === '/sections') { const s = { id: 's' + f.n++, name: body.name, project_id: body.project_id, section_order: f.sections.length + 1 }; f.sections.push(s); return json(200, s); }
+    const sm = path.match(/^\/sections\/([^/]+)$/);
+    if (sm && method === 'POST') { const s = f.sections.find((x) => x.id === sm[1]); s.name = body.name; return json(200, s); }
+    if (sm && method === 'DELETE') { f.sections.splice(f.sections.findIndex((x) => x.id === sm[1]), 1); return new Response(null, { status: 204 }); }
     if (method === 'GET' && path === '/projects') return json(200, { results: [{ id: 'pg', name: 'Groceries' }, { id: 'pt', name: 'To-dos' }], next_cursor: null });
     if (method === 'GET' && path === '/tasks') {
       const all = f.tasks.filter((t) => t.project_id === u.searchParams.get('project_id'));
@@ -74,6 +79,17 @@ test('adapter: Bearer auth, cursor pagination, completed uses since/until and th
 test('adapter: lists projects for the setup helper', async () => {
   const { td } = setup(fakeTodoist());
   assert.deepEqual((await td.projects()).map((p) => p.name), ['Groceries', 'To-dos']);
+});
+
+test('adapter: sections can be listed, created, renamed and removed', async () => {
+  const f = fakeTodoist();
+  const { td } = setup(f);
+  const s = await td.addSection('Hy-vee', 'pg');
+  await td.renameSection(s.id, 'Hy-Vee');
+  assert.deepEqual((await td.sections('pg')).map((x) => x.name), ['Hy-Vee']);
+  assert.deepEqual(await td.sections('pt'), []);
+  await td.removeSection(s.id);
+  assert.deepEqual(await td.sections('pg'), []);
 });
 
 test('adapter: one retry on 429, honoring retry_after', async () => {

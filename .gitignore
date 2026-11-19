@@ -6,3 +6,6 @@ tools/frame/backups/
 tools/frame/*.img
 tools/frame/*.bin
 *.dump
+
+# local backups of personal data (never commit)
+backups/

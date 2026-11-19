@@ -41,6 +41,11 @@ export function createTodoist({ token, base = 'https://api.todoist.com/api/v1', 
   const id = encodeURIComponent;
   return {
     projects: () => pages('/projects?limit=200', 'results'),
+    updateProject: (projectId, patch) => call('POST', '/projects/' + id(projectId), patch),
+    sections: (projectId) => pages('/sections?limit=200&project_id=' + id(projectId), 'results'),
+    addSection: (name, projectId) => call('POST', '/sections', { name, project_id: projectId }),
+    renameSection: (sectionId, name) => call('POST', '/sections/' + id(sectionId), { name }),
+    removeSection: (sectionId) => call('DELETE', '/sections/' + id(sectionId)),
     activeTasks: (projectId) => pages('/tasks?limit=200&project_id=' + id(projectId), 'results'),
     // completed between two instants (the API caps this at 3 months; we only ever ask for today)
     completedBetween: (projectId, fromMs, toMs) =>
