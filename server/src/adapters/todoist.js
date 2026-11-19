@@ -18,7 +18,7 @@ export function createTodoist({ token, base = 'https://api.todoist.com/api/v1', 
     let json = null;
     try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON error body */ }
     if (res.status === 429 && !retried) { // shortcut: one short retry; the docs don't specify the 429 shape for REST yet
-      await sleep(Math.min(((json && json.error_extra && json.error_extra.retry_after) || 1) * 1000, 5000));
+      await sleep(Math.min(((json && json.error_extra && json.error_extra.retry_after) || 1) * 1000, 3000)); // short enough to finish inside the page's own timeout
       return call(method, path, body, true);
     }
     if (!res.ok) throw apiError(res.status, (json && json.error) || 'HTTP ' + res.status);

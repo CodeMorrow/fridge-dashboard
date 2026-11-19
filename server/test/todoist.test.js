@@ -17,7 +17,7 @@ function fakeTodoist() {
     f.calls.push(`${method} ${path}${u.search}`);
     if (f.fail) throw new Error('network down https://secret.example/' + TOKEN);
     if (init.headers.authorization !== 'Bearer ' + TOKEN) return json(401, { error: 'Unauthorized', http_code: 401 });
-    if (f.rate429 > 0) { f.rate429--; return json(429, { error: 'Rate limit exceeded', error_extra: { retry_after: 0.01 } }); }
+    if (f.rate429 > 0) { f.rate429--; return json(429, { error: 'Rate limit exceeded', error_extra: { retry_after: f.retryAfter ?? 0.01 } }); }
     const body = init.body ? JSON.parse(init.body) : {};
     if (method === 'GET' && path === '/sections') return json(200, { results: f.sections.filter((s) => s.project_id === u.searchParams.get('project_id')), next_cursor: null });
     if (method === 'POST' && path === '/sections') { const s = { id: 's' + f.n++, name: body.name, project_id: body.project_id, section_order: f.sections.length + 1 }; f.sections.push(s); return json(200, s); }
@@ -79,6 +79,18 @@ test('adapter: Bearer auth, cursor pagination, completed uses since/until and th
   assert.equal(f.lastCompletedQuery.until, '2026-10-22T05:00:00.000Z');
   const bad = createTodoist({ token: 'wrong', fetchFn: f.fetch });
   await assert.rejects(bad.activeTasks('pg'), (e) => e.status === 401 && !e.message.includes('wrong'));
+});
+
+test('adapter: a rate-limit retry waits at most 3 seconds, however long Todoist asks', async () => {
+  const f = fakeTodoist();
+  f.seed('a', 'A', 'pg');
+  f.rate429 = 1;
+  f.retryAfter = 100; // Todoist says "come back in 100 s"
+  const { td } = setup(f);
+  const t0 = Date.now();
+  assert.equal((await td.activeTasks('pg')).length, 1);
+  const ms = Date.now() - t0;
+  assert.ok(ms >= 2900 && ms < 3800, `waited ${ms} ms`); // inside the page's own 25 s write timeout, with room for the work after it
 });
 
 test('adapter: lists projects for the setup helper', async () => {

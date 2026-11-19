@@ -24,7 +24,7 @@ test('display profile found and unknown 404s', async () => {
 
 test('static path traversal is refused', async () => {
   const res = await fetch(`${base}/..%2F..%2Fpackage.json`);
-  assert.ok([403, 404].includes(res.status));
+  assert.equal(res.status, 404); // the handler always answers 404 here; accepting 403 as well would hide a change
 });
 
 test('calendar range filters events and rejects bad ranges', async () => {

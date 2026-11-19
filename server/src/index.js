@@ -28,14 +28,17 @@ const sendJson = (res, status, body) => {
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
-    if (req.headers['content-length'] && !/^application\/json/i.test(req.headers['content-type'] || '')) return reject(Object.assign(new Error('JSON body required'), { status: 415 }));
-    let size = 0;
+    const declared = Number(req.headers['content-length']) > 0 || !!req.headers['transfer-encoding']; // also chunked bodies
+    if (declared && !/^application\/json/i.test(req.headers['content-type'] || '')) return reject(Object.assign(new Error('JSON body required'), { status: 415 }));
+    let size = 0, over = false;
     const chunks = [];
     req.on('data', (c) => {
+      if (over) return;
       size += c.length;
-      if (size > 10_000) { reject(Object.assign(new Error('too large'), { status: 413 })); req.destroy(); } else chunks.push(c);
+      if (size > 10_000) { over = true; reject(Object.assign(new Error('too large'), { status: 413 })); } else chunks.push(c);
     });
     req.on('end', () => {
+      if (over) return;
       try {
         const j = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {};
         if (typeof j !== 'object' || j === null || Array.isArray(j)) throw new Error('not an object');
@@ -48,14 +51,29 @@ function readBody(req) {
 
 // Host check: a request addressed to a host NAME we don't know is refused (DNS rebinding). IP literals and localhost are fine.
 const allowedHost = (header) => {
-  if (!header) return false;
-  const name = (header.startsWith('[') ? header.slice(0, header.indexOf(']') + 1) : header.split(':')[0]).toLowerCase();
+  const m = header && header.match(/^(\[[0-9a-fA-F:.]+\]|[^\s:/[\]@?#]+)(?::\d{1,5})?$/); // junk such as "[x]evil.com" does not parse
+  if (!m) return false;
+  const name = m[1].toLowerCase();
   return name === 'localhost' || name.startsWith('[') || /^\d{1,3}(\.\d{1,3}){3}$/.test(name) || config.allowedHosts.includes(name);
 };
 const validKey = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? '') && addKey(v, 0) === v; // real calendar dates only
 
 const cleanText = (v) => (typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= 200 ? v.trim() : null);
-const isDate = (v) => v === null || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v));
+const isDate = (v) => v === null || validKey(v); // a real calendar date (2026-02-31 is not)
+
+// Anyone on the LAN can change the lists (no login, by design). A cheap brake: at most config.writeLimit changes a minute per client.
+const writes = new Map();
+function writeAllowed(ip) {
+  const t = Date.now();
+  const recent = (writes.get(ip) || []).filter((x) => t - x < 60_000);
+  if (recent.length >= config.writeLimit) { writes.set(ip, recent); return false; }
+  recent.push(t);
+  writes.set(ip, recent);
+  if (writes.size > 500) for (const [k, v] of writes) if (!v.some((x) => t - x < 60_000)) writes.delete(k);
+  return true;
+}
+
+export const resetWriteBudget = () => writes.clear(); // tests only
 
 const sectionValid = async (name, sid) => sid === null || (typeof sid === 'string' && (await lists.sectionOk(name, sid)));
 
@@ -77,6 +95,7 @@ async function listRoute(req, res, m) {
     if ('content' in body) { const c = cleanText(body.content); if (!c) return sendJson(res, 400, { error: 'bad content' }); p.content = c; }
     if ('due' in body) { if (name !== 'todos' || !isDate(body.due)) return sendJson(res, 400, { error: 'bad due' }); p.due = body.due; }
     if ('sectionId' in body) { if (!(await sectionValid(name, body.sectionId))) return sendJson(res, 400, { error: 'unknown section' }); p.sectionId = body.sectionId; }
+    if (!Object.keys(p).length) return sendJson(res, 400, { error: 'nothing to change' });
     return sendJson(res, 200, await lists.patch(name, id, p));
   }
   if (id && req.method === 'DELETE') { await lists.remove(name, id); return sendJson(res, 200, { ok: true }); }
@@ -97,13 +116,15 @@ async function sendStatic(res, pathname) {
   }
 }
 
-export const server = createServer(async (req, res) => {
+export const server = createServer({ connectionsCheckingInterval: 2000 }, async (req, res) => {
   try {
     if (!allowedHost(req.headers.host)) return sendJson(res, 403, { error: 'bad host' });
     const url = new URL(req.url, 'http://x');
     const { pathname } = url;
     // Writes need a custom header: a web page on another site can't send it without a CORS preflight, which we never grant (CSRF).
-    if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers['x-dashboard'] !== '1') return sendJson(res, 403, { error: 'missing x-dashboard header' });
+    const isWrite = req.method !== 'GET' && req.method !== 'HEAD';
+    if (isWrite && req.headers['x-dashboard'] !== '1') return sendJson(res, 403, { error: 'missing x-dashboard header' });
+    if (isWrite && !writeAllowed(req.socket.remoteAddress)) return sendJson(res, 429, { error: 'too many changes, slow down' });
     if (req.method === 'GET' && pathname === '/api/health') return sendJson(res, 200, { ok: true, upstream: { ...data.status, lists: lists.status() } });
     if (req.method === 'GET' && pathname === '/api/state') {
       const now = MOCK_NOW === 'real' ? new Date().toISOString() : MOCK_NOW;
@@ -132,11 +153,18 @@ export const server = createServer(async (req, res) => {
     if (req.method === 'GET') return await sendStatic(res, pathname);
     sendJson(res, 405, { error: 'method not allowed' });
   } catch (err) {
+    if (err.code === 'ECONNRESET' || res.socket.destroyed) return; // the client went away mid-request: nothing to answer, nothing to log
+    if (err.status === 413) { res.setHeader('connection', 'close'); res.once('finish', () => req.destroy()); } // stop reading the rest of a body we refused
     if (err.status) return sendJson(res, err.status, { error: err.message });
     console.error(err);
     sendJson(res, 500, { error: 'server error' });
   }
 });
+
+// A LAN client that opens a request and never finishes it must not hold a socket for Node's default five minutes.
+server.headersTimeout = 10_000;
+server.requestTimeout = 15_000;
+server.maxConnections = 200;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   server.listen(config.port, config.host, () => console.log(`fridge-dashboard on http://${config.host}:${config.port}`));

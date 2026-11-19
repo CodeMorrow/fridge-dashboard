@@ -1,0 +1,99 @@
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import net from 'node:net';
+import { server, resetLists, resetWriteBudget } from '../src/index.js';
+import { config } from '../src/config.js';
+
+let port;
+before(() => new Promise((r) => server.listen(0, '127.0.0.1', () => { port = server.address().port; r(); })));
+after(() => server.close());
+beforeEach(() => { resetLists(); resetWriteBudget(); });
+
+const H = { 'x-dashboard': '1', 'content-type': 'application/json' };
+const raw = (path, { method = 'GET', headers = {}, body, chunks } = {}) => new Promise((resolve, reject) => {
+  const r = http.request({ host: '127.0.0.1', port, path, method, headers }, (res) => { let d = ''; res.on('data', (c) => (d += c)); res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: d })); });
+  r.on('error', reject);
+  if (chunks) { chunks.forEach((c) => r.write(c)); r.end(); } else r.end(body);
+});
+const state = async () => JSON.parse((await raw('/api/state')).body);
+
+test('Host header must be well formed: junk that merely starts like an IP or a bracket is refused', async () => {
+  for (const host of ['[x]evil.com', 'evil.com@127.0.0.1', '127.0.0.1 evil.com', '127.0.0.1:8080/evil', '[::1]evil.com']) {
+    assert.equal((await raw('/api/state', { headers: { host } })).status, 403, JSON.stringify(host));
+  }
+  assert.equal((await raw('/api/state', { headers: { host: '192.168.50.20:8080' } })).status, 200);
+  assert.equal((await raw('/api/state', { headers: { host: '[::1]:8080' } })).status, 200);
+});
+
+test('a chunked body without a JSON content type is refused like any other', async () => {
+  const r = await raw('/api/lists/groceries/items', { method: 'POST', headers: { 'x-dashboard': '1', 'content-type': 'text/plain', 'transfer-encoding': 'chunked' }, chunks: ['{"content":', '"Chunked"}'] });
+  assert.equal(r.status, 415);
+  assert.equal((await state()).lists.groceries.items.some((i) => i.content === 'Chunked'), false);
+});
+
+test('an oversized body gets a 413 answer (not a dropped connection)', async () => {
+  const r = await raw('/api/lists/groceries/items', { method: 'POST', headers: H, body: JSON.stringify({ content: 'x'.repeat(11_000) }) });
+  assert.equal(r.status, 413);
+});
+
+test('a client that starts a request and never finishes it is cut off', async () => {
+  const [rt, ht] = [server.requestTimeout, server.headersTimeout];
+  // Production: 15 s to receive a whole request, 10 s for its headers (Node needs request >= headers). Shortened so the test is quick.
+  server.headersTimeout = 1000;
+  server.requestTimeout = 1500;
+  try {
+    const closed = await new Promise((resolve) => {
+      const s = net.connect(port, '127.0.0.1', () => s.write('POST /api/lists/groceries/items HTTP/1.1\r\nHost: 127.0.0.1\r\nx-dashboard: 1\r\ncontent-type: application/json\r\ncontent-length: 100\r\n\r\n{"content":'));
+      const t = setTimeout(() => { s.destroy(); resolve(false); }, 7000);
+      s.resume(); // read the server's 408 reply; an unread socket never reports that it was closed
+      s.on('close', () => { clearTimeout(t); resolve(true); });
+      s.on('error', () => {});
+    });
+    assert.equal(closed, true);
+  } finally { server.requestTimeout = rt; server.headersTimeout = ht; }
+  assert.equal(server.requestTimeout, 15_000); // the production values are what the file sets
+  assert.equal(server.headersTimeout, 10_000);
+  assert.equal(server.maxConnections, 200);
+});
+
+test('an empty edit is refused and changes nothing; due dates must be real dates', async () => {
+  assert.equal((await raw('/api/lists/groceries/items/g1', { method: 'PATCH', headers: H, body: '{}' })).status, 400);
+  assert.equal((await raw('/api/lists/groceries/items/g1', { method: 'PATCH', headers: H, body: '{"unknown":1}' })).status, 400);
+  assert.equal((await raw('/api/lists/todos/items/t1', { method: 'PATCH', headers: H, body: '{"due":"2026-02-31"}' })).status, 400);
+  assert.equal((await raw('/api/lists/todos/items/t1', { method: 'PATCH', headers: H, body: '{"due":"2026-10-30"}' })).status, 200);
+});
+
+test('a client can only make so many changes a minute; reads are not limited', async () => {
+  const limit = config.writeLimit;
+  config.writeLimit = 3;
+  try {
+    const codes = [];
+    for (let i = 0; i < 5; i++) codes.push((await raw('/api/lists/groceries/items/g1/check', { method: 'POST', headers: { 'x-dashboard': '1' } })).status);
+    assert.deepEqual(codes, [200, 200, 200, 429, 429]);
+    assert.equal((await raw('/api/state')).status, 200);
+    assert.equal((await raw('/api/lists/groceries/items/g1/check', { method: 'POST' })).status, 403); // forged requests never reach the budget
+  } finally { config.writeLimit = limit; }
+});
+
+test('cross-origin preflights are refused and no CORS headers are ever sent', async () => {
+  const r = await raw('/api/lists/groceries/items', { method: 'OPTIONS', headers: { origin: 'https://evil.example', 'access-control-request-method': 'POST', 'access-control-request-headers': 'x-dashboard,content-type' } });
+  assert.equal(r.status, 403);
+  assert.ok(!Object.keys(r.headers).some((h) => h.startsWith('access-control-')));
+  const ok = await raw('/api/state', { headers: { origin: 'https://evil.example' } });
+  assert.ok(!Object.keys(ok.headers).some((h) => h.startsWith('access-control-'))); // a page elsewhere can't read the answer either
+});
+
+test('static file requests cannot escape web/dist', async () => {
+  for (const p of ['/%2e%2e/%2e%2e/package.json', '/..%5C..%5Cpackage.json', '/%00', '//etc/passwd', '/api/../../package.json', '/%252e%252e/package.json', '/....//package.json']) {
+    const r = await raw(p);
+    assert.ok([400, 404].includes(r.status), `${p} -> ${r.status}`);
+    assert.ok(!/"name": "fridge-dashboard"/.test(r.body));
+  }
+});
+
+test('a body that is a JSON object with dangerous keys cannot pollute anything', async () => {
+  const r = await raw('/api/lists/groceries/items', { method: 'POST', headers: H, body: '{"content":"Safe","__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}}}' });
+  assert.equal(r.status, 201);
+  assert.equal({}.polluted, undefined);
+});
