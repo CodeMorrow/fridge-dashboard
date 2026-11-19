@@ -220,6 +220,19 @@ test('the clock anchors on when the server answered, not on a "now" taken before
   assert.ok(Math.abs(now().getTime() - Date.now()) < 2000); // no step back by the upstream wait
 });
 
+test('boot anchors like a refresh does, and a pinned sample time (even a new one after a restart) is used as is', async () => {
+  stateNow = new Date(Date.now() - 8000).toISOString(); // live server: "now" taken before the upstream fetches
+  stateUpdatedAt = new Date().toISOString();
+  await init('fridge');
+  assert.ok(Math.abs(now().getTime() - Date.now()) < 2000); // updatedAt, not 8 s behind
+  stateNow = '2026-10-21T12:42:00.000Z'; // sample data: pinned "now", updatedAt is real time
+  await init('fridge');
+  assert.ok(Math.abs(now().getTime() - Date.parse(stateNow)) < 2000);
+  stateNow = '2026-10-22T08:00:00.000Z'; // server restarted with another sample time
+  await refresh();
+  assert.ok(Math.abs(now().getTime() - Date.parse(stateNow)) < 2000); // the sample time, not real time
+});
+
 test('a repeating task the server left unchecked is what a later failed check rolls back to', async () => {
   repeating = true;
   await setChecked('groceries', 'a', true); // the server answers checked:false with the next date

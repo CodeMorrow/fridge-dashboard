@@ -20,14 +20,21 @@ const snap = (st) => {
 // Adopt a state from the server: the page shows it, and it becomes the truth that failed saves are undone to.
 export function setState(st) { S.st = st; S.srv = snap(st); }
 
+// The time to set the clock to. "now" is taken before the server's upstream fetches (up to ~10 s), so a live server's updatedAt,
+// stamped as the reply went out, is the better anchor. A pinned sample "now" sits far from updatedAt (real time): use the sample.
+const anchor =(st) => {
+  const n = Date.parse(st.now), u = Date.parse(st.updatedAt);
+  return u && Math.abs(u - n) < 60000 ? u : n;
+};
+
 export async function init(display, nowParam) {
   S.profile = await get('/api/display/' + display);
   setState(await get('/api/state'));
-  // The clock follows the server's "now" and ticks locally in between. It is re-anchored on every refresh (the frame's own clock may be
+  // The clock follows the server and ticks locally in between. It is re-anchored on every refresh (the frame's own clock may be
   // corrected after it boots) unless ?now= forces a time or the server pins "now" (sample data returns the same value every time).
   S.fixedClock = !!nowParam;
   S.lastNow = S.st.now;
-  S.skew = (nowParam ? Date.parse(nowParam) : Date.parse(S.st.now)) - Date.now();
+  S.skew = (nowParam ? Date.parse(nowParam) : anchor(S.st)) - Date.now();
 }
 
 // wseq changes whenever a write starts or finishes. A refresh that began before that may carry data older than the write, so it is dropped.
@@ -41,9 +48,8 @@ export async function refresh() {
     if (busy || wseq !== mine) return;
     setState(st);
     S.offline = false;
-    // a pinned "now" never changes: leave the local clock alone. Otherwise anchor on updatedAt, stamped as the reply went out:
-    // "now" is taken before the server's upstream fetches (up to ~10 s), so it would step the clock backwards.
-    if (!S.fixedClock && st.now !== S.lastNow) S.skew = Date.parse(st.updatedAt || st.now) - Date.now();
+    // a pinned "now" never changes: leave the local clock alone (a restart with another sample time does change it, and re-anchors)
+    if (!S.fixedClock && st.now !== S.lastNow) S.skew = anchor(st) - Date.now();
     S.lastNow = st.now;
   } catch (e) { S.offline = true; } finally {
     refreshing = false;
