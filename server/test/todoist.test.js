@@ -43,9 +43,9 @@ function fakeTodoist() {
     const m = path.match(/^\/tasks\/([^/]+)(?:\/(close|reopen|move))?$/);
     if (m) {
       const t = f.tasks.find((x) => x.id === m[1]);
-      if (method === 'POST' && m[2] === 'close') { f.tasks.splice(f.tasks.indexOf(t), 1); f.completed.push({ task_id: t.id, id: 'completion-' + t.id, content: t.content, project_id: t.project_id }); return new Response(null, { status: 204 }); }
+      if (method === 'POST' && m[2] === 'close') { f.tasks.splice(f.tasks.indexOf(t), 1); f.completed.push({ task_id: t.id, id: 'completion-' + t.id, content: t.content, project_id: t.project_id, section_id: t.section_id || null }); return new Response(null, { status: 204 }); }
       if (method === 'POST' && m[2] === 'move') { t.section_id = body.section_id || null; return json(200, t); }
-      if (method === 'POST' && m[2] === 'reopen') { const c = f.completed.find((x) => x.task_id === m[1]); f.completed.splice(f.completed.indexOf(c), 1); f.tasks.push(task(c.task_id, c.content, c.project_id)); return new Response(null, { status: 204 }); }
+      if (method === 'POST' && m[2] === 'reopen') { const c = f.completed.find((x) => x.task_id === m[1]); f.completed.splice(f.completed.indexOf(c), 1); f.tasks.push(task(c.task_id, c.content, c.project_id, { section_id: c.section_id || null })); return new Response(null, { status: 204 }); }
       if (method === 'DELETE') { f.tasks.splice(f.tasks.indexOf(t), 1); return new Response(null, { status: 204 }); }
       if (method === 'POST' && !m[2]) {
         if (!t) return json(404, { error: 'Task not found', http_code: 404 });
@@ -180,7 +180,7 @@ test('lists: a section created on a phone is picked up without waiting for the 5
   assert.deepEqual(value.groceries.sections.map((s) => s.name), ['Target']);
 });
 
-test('lists: cached for 30 s, refetched after a write', async () => {
+test('lists: cached for 55 s, refetched after a write', async () => {
   const f = fakeTodoist();
   f.seed('a', 'Eggs', 'pg');
   const { lists } = setup(f);
@@ -248,11 +248,91 @@ test('lists: an add whose answer is lost is found, not duplicated; a refused add
   assert.equal(it.content, 'Oat milk');
   assert.equal(f.tasks.filter((t) => t.content === 'Oat milk').length, 1);
   lose = false;
-  f.fetch = async (url, init) => (init.method === 'POST' && new URL(url).pathname.endsWith('/tasks') ? json(400, { error: 'invalid' }) : realFetch(url, init));
-  await lists.snapshot(); // warm the cache so only the add itself is counted below
-  const before = f.calls.length;
+  let refused = false, after = 0;
+  f.fetch = async (url, init) => {
+    if (refused) after++;
+    if (init.method === 'POST' && new URL(url).pathname.endsWith('/tasks')) { refused = true; return json(400, { error: 'invalid' }); }
+    return realFetch(url, init);
+  };
   await assert.rejects(lists.add('groceries', 'Bad'), (e) => e.status === 502);
-  assert.ok(f.calls.length - before <= 1, 'a 4xx must not trigger a search');
+  assert.equal(after, 0, 'a refused add (4xx) must not be followed by a search');
+});
+
+test('lists: a lost add is never answered with a guess (no baseline, or several look-alikes, means failure)', async () => {
+  const losing = (f) => { const real = f.fetch; f.fetch = async (url, init) => { const res = await real(url, init); if (init.method === 'POST' && new URL(url).pathname.endsWith('/tasks')) throw new Error('answer lost'); return res; }; };
+  // 1. an identical task already exists and the list can't be read right before the add: do not hand back the OLD task's id
+  let f = fakeTodoist();
+  f.seed('old', 'Milk', 'pg');
+  let { lists } = setup(f);
+  const real1 = f.fetch;
+  let reads = 0;
+  f.fetch = async (url, init) => { if (init.method === 'GET' && new URL(url).pathname === '/api/v1/tasks' && reads++ < 1) throw new Error('read failed'); return real1(url, init); };
+  losing(f);
+  await assert.rejects(lists.add('groceries', 'Milk'), (e) => e.status === 502);
+  // 2. two new identical tasks appear (the add was applied and someone else added the same thing): ambiguous, so report failure
+  f = fakeTodoist();
+  ({ lists } = setup(f));
+  const real2 = f.fetch;
+  f.fetch = async (url, init) => { const res = await real2(url, init); if (init.method === 'POST' && new URL(url).pathname.endsWith('/tasks')) { f.seed('other', 'Eggs', 'pg'); throw new Error('answer lost'); } return res; };
+  await assert.rejects(lists.add('groceries', 'Eggs'), (e) => e.status === 502);
+  assert.equal(f.tasks.filter((t) => t.content === 'Eggs').length, 2);
+});
+
+test('lists: a multi-step edit that fails halfway still refreshes from Todoist (no stale cache)', async () => {
+  const f = fakeTodoist();
+  f.sections.push({ id: 'sA', name: 'Hy-Vee', project_id: 'pg', section_order: 1 });
+  f.seed('t', 'Milk', 'pg');
+  const { lists } = setup(f);
+  await lists.snapshot();
+  const real = f.fetch;
+  f.fetch = async (url, init) => (new URL(url).pathname.endsWith('/move') ? new Response(JSON.stringify({ error: 'nope' }), { status: 500 }) : real(url, init));
+  await assert.rejects(lists.patch('groceries', 't', { content: 'Oat milk', sectionId: 'sA' }), (e) => e.status === 502);
+  assert.equal(f.tasks[0].content, 'Oat milk'); // the first half did happen
+  f.fetch = real;
+  const items = (await lists.snapshot()).value.groceries.items;
+  assert.equal(items[0].content, 'Oat milk'); // and the page sees it, not a 55-second-old copy
+});
+
+test('lists: an empty edit makes no Todoist calls; sections that never loaded refuse section writes instead of calling them unknown', async () => {
+  const f = fakeTodoist();
+  f.seed('t', 'Milk', 'pg');
+  const { lists } = setup(f);
+  await lists.snapshot();
+  const before = f.calls.length;
+  assert.deepEqual(await lists.patch('groceries', 't', {}), { id: 't' });
+  assert.equal(f.calls.length, before);
+  const g = fakeTodoist();
+  const real = g.fetch;
+  g.fetch = async (url, init) => (/\/(projects|sections)/.test(new URL(url).pathname) ? new Response('{}', { status: 500 }) : real(url, init));
+  const { lists: l2 } = setup(g);
+  await assert.rejects(l2.sectionOk('groceries', 'sA'), (e) => e.status === 502);
+  assert.equal(await l2.sectionOk('groceries', null), true);
+  const snap = (await l2.snapshot()).value.groceries; // the page still gets its items, as one plain list
+  assert.equal(snap.sections.length, 0);
+});
+
+test('lists: a task in an archived or unknown section does not trigger a sections refetch on every load', async () => {
+  const f = fakeTodoist();
+  f.seed('t', 'Old store item', 'pg', { section_id: 'gone' });
+  const { lists } = setup(f);
+  await lists.snapshot();
+  const sectionCalls = () => f.calls.filter((c) => c.includes('/sections')).length;
+  const first = sectionCalls();
+  for (let i = 0; i < 5; i++) { await lists.check('groceries', 't', false).catch(() => {}); await lists.snapshot(); }
+  assert.ok(sectionCalls() - first <= 2, `sections were fetched ${sectionCalls() - first} extra times`);
+});
+
+test('lists: an item checked off in a store keeps that store, also after it is reopened', async () => {
+  const f = fakeTodoist();
+  f.sections.push({ id: 'sA', name: 'Hy-Vee', project_id: 'pg', section_order: 1 });
+  f.seed('t', 'Milk', 'pg', { section_id: 'sA' });
+  const { lists } = setup(f);
+  await lists.check('groceries', 't', true);
+  let it = (await lists.snapshot()).value.groceries.items.find((i) => i.id === 't');
+  assert.deepEqual([it.checked, it.sectionId], [true, 'sA']);
+  await lists.check('groceries', 't', false);
+  it = (await lists.snapshot()).value.groceries.items.find((i) => i.id === 't');
+  assert.deepEqual([it.checked, it.sectionId], [false, 'sA']);
 });
 
 test('lists: rename and due date; clearing a due date tries "no date" then null, and fails loudly if neither works', async () => {

@@ -43,13 +43,19 @@ export function createTodoistLists(td, projects, now = Date.now) {
       return { viewStyle: p.view_style || 'list', sections: secs.filter((x) => !x.is_archived && !x.is_deleted).sort((x, y) => x.section_order - y.section_order).map((x) => ({ id: x.id, name: x.name })) };
     });
   });
-  const getMeta = async (n) => { try { return (await meta[n]()).value; } catch { return { viewStyle: 'list', sections: [] }; } };
+  // throws if the layout/sections have never loaded: display falls back to a plain list, but WRITES that name a section must not be judged against nothing
+  const getMeta = async (n) => (await meta[n]()).value;
 
   async function load(name) {
     const today = keyOf(now());
     const [active, done] = await Promise.all([td.activeTasks(projects[name]), td.completedBetween(projects[name], dayStart(today), dayStart(addKey(today, 1)))]);
-    let m = await getMeta(name);
-    if (active.some((t) => t.section_id && !m.sections.some((s) => s.id === t.section_id))) { meta[name].reset(); m = await getMeta(name); }
+    let m;
+    try { m = await getMeta(name); } catch { m = { viewStyle: 'list', sections: [] }; } // shown as one plain list until the layout loads
+    // a task in a section we don't know (created on a phone): refetch the sections, but at most every 30 s (an archived section would repeat this forever)
+    if (m.sections.length >= 0 && active.some((t) => t.section_id && !m.sections.some((s) => s.id === t.section_id)) && mayForce('meta:' + name)) {
+      meta[name].reset();
+      try { m = await getMeta(name); } catch { /* keep what we had */ }
+    }
     const rank = (sid) => { const i = m.sections.findIndex((s) => s.id === sid); return i < 0 ? 999 : i; };
     const open = active.map(toItem).sort((a, b) => rank(a.sectionId) - rank(b.sectionId) || a.order - b.order);
     const seen = new Set(open.map((i) => i.id));
@@ -92,44 +98,48 @@ export function createTodoistLists(td, projects, now = Date.now) {
     },
     async sectionOk(name, sid) {
       if (sid === null) return true;
-      let m = await getMeta(name);
-      if (!m.sections.some((s) => s.id === sid) && mayForce('meta:' + name)) { meta[name].reset(); m = await getMeta(name); }
+      let m;
+      try { m = await getMeta(name); } catch (e) { throw apiError(502, 'sections unavailable: ' + e.message); } // not "unknown section": we simply can't tell right now
+      if (!m.sections.some((s) => s.id === sid) && mayForce('meta:' + name)) { meta[name].reset(); try { m = await getMeta(name); } catch { /* keep what we had */ } }
       return m.sections.some((s) => s.id === sid);
     },
     // If the request may have reached Todoist even though no answer came back (timeout, dropped connection, 5xx), look for the new task
-    // before reporting failure: a retry would otherwise create a duplicate. A 4xx means Todoist refused it, so there is nothing to find.
+    // before reporting failure: a retry would otherwise create a duplicate. We only ever answer with a task we can tell is NEW (not in a
+    // fresh list taken just before the add) and that is the only match; with no baseline, or several look-alikes, we report failure
+    // rather than guess. A 4xx means Todoist refused it, so there is nothing to find.
     add: (name, content, sectionId) => wrap(async () => {
-      let known = new Set();
-      try { known = new Set((await caches[name]()).value.items.map((i) => i.id)); } catch { /* no baseline: only matching content is checked */ }
+      let known = null;
+      try { caches[name].reset(); known = new Set((await caches[name]()).value.items.map((i) => i.id)); } catch { /* no baseline: no recovery */ }
       let t;
       try { t = await td.add(content, projects[name], sectionId); } catch (e) {
-        if (e.status >= 400 && e.status < 500) throw e;
+        if ((e.status >= 400 && e.status < 500) || !known) throw e;
         caches[name].reset();
-        let found;
-        try { found = (await caches[name]()).value.items.find((i) => !i.checked && i.content === content && (i.sectionId || null) === (sectionId || null) && !known.has(i.id)); } catch { /* still unreachable */ }
-        if (!found) throw e;
-        t = { id: found.id, content: found.content };
-      }
-      caches[name].reset();
+        let mine = [];
+        try { mine = (await caches[name]()).value.items.filter((i) => !i.checked && i.content === content && (i.sectionId || null) === (sectionId || null) && !known.has(i.id)); } catch { /* still unreachable */ }
+        if (mine.length !== 1) throw e;
+        t = { id: mine[0].id, content: mine[0].content };
+      } finally { caches[name].reset(); }
       return { id: t.id, content: t.content, checked: false, due: null, sectionId: sectionId || null, parentId: null };
     }),
     // Returns what Todoist says afterwards: closing a repeating task reschedules it, so it stays open with its next due date.
     check: (name, id, checked) => wrap(async () => {
       await ensure(name, id);
-      await (checked ? td.close(id) : td.reopen(id));
-      caches[name].reset();
+      try { await (checked ? td.close(id) : td.reopen(id)); } finally { caches[name].reset(); } // even a failed call may have taken effect
       let it;
       try { it = (await caches[name]()).value.items.find((i) => i.id === id); } catch { /* answer from what we asked for */ }
       return { id, checked: it ? it.checked : checked, due: it ? it.due : null };
     }),
     patch: (name, id, p) => wrap(async () => {
+      if (!Object.keys(p).length) return { id }; // nothing to change: no Todoist calls, no cache flush
       await ensure(name, id);
-      if ('content' in p) await td.update(id, { content: p.content });
-      if ('due' in p) await (p.due ? td.update(id, { due_date: p.due }) : td.clearDue(id));
-      if ('sectionId' in p) await td.move(id, p.sectionId ? { section_id: p.sectionId } : { project_id: projects[name] });
-      caches[name].reset();
+      // Several Todoist calls, so it can fail halfway (content saved, move failed). Whatever happened, the next read must come from Todoist.
+      try {
+        if ('content' in p) await td.update(id, { content: p.content });
+        if ('due' in p) await (p.due ? td.update(id, { due_date: p.due }) : td.clearDue(id));
+        if ('sectionId' in p) await td.move(id, p.sectionId ? { section_id: p.sectionId } : { project_id: projects[name] });
+      } finally { caches[name].reset(); }
       return { id, ...p };
     }),
-    remove: (name, id) => wrap(async () => { await ensure(name, id); await td.remove(id); caches[name].reset(); }),
+    remove: (name, id) => wrap(async () => { await ensure(name, id); try { await td.remove(id); } finally { caches[name].reset(); } }),
   };
 }
