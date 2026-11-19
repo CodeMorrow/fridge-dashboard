@@ -1,0 +1,55 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseIcs, expand } from '../src/adapters/calendar-ics.js';
+
+const TZ = `BEGIN:VTIMEZONE
+TZID:America/Chicago
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0600
+TZOFFSETTO:-0500
+TZNAME:CDT
+DTSTART:19700308T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0600
+TZNAME:CST
+DTSTART:19701101T020000
+RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU
+END:STANDARD
+END:VTIMEZONE`;
+const feed = (...events) => ['BEGIN:VCALENDAR', 'VERSION:2.0', TZ, ...events, 'END:VCALENDAR'].join('\n');
+const vevent = (uid, start, end, rule, extra = '') => ['BEGIN:VEVENT', `UID:${uid}`, 'DTSTAMP:20260101T000000Z', `DTSTART${start}`, `DTEND${end}`, `RRULE:${rule}`, extra, `SUMMARY:${uid} ${rule}`, 'END:VEVENT'].join('\n');
+
+test('skipping ahead on long daily/weekly series gives exactly the events a full walk from the start gives', () => {
+  const rules = ['FREQ=DAILY', 'FREQ=DAILY;INTERVAL=3', 'FREQ=DAILY;INTERVAL=2;BYDAY=MO,TU,TH', 'FREQ=WEEKLY', 'FREQ=WEEKLY;INTERVAL=3;BYDAY=MO,TH',
+    'FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;WKST=SU', 'FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;WKST=MO', 'FREQ=DAILY;UNTIL=20261125T120000Z', 'FREQ=WEEKLY;BYDAY=TU;UNTIL=20271231T000000Z', 'FREQ=DAILY;BYHOUR=7,19'];
+  const starts = [[';TZID=America/Chicago:20120106T233000', ';TZID=America/Chicago:20120107T003000'], [';VALUE=DATE:20250214', ';VALUE=DATE:20250215'], [':20250301T150000Z', ':20250301T160000Z']];
+  const extras = ['', 'EXDATE;TZID=America/Chicago:20261120T233000\nEXDATE:20261121T150000Z\nRDATE;TZID=America/Chicago:20261124T100000'];
+  const events = [];
+  let n = 0;
+  for (const r of rules) for (const [s, e] of starts) for (const x of extras) events.push(vevent(`s${n++}@t`, s, e, r, x));
+  const parsed = parseIcs(feed(...events));
+  // windows include the March and November DST changes, a week and a multi-week range
+  for (const [from, to] of [['2026-03-05', '2026-03-12'], ['2026-03-13', '2026-03-17'], ['2026-11-01', '2026-11-03'], ['2026-11-18', '2026-12-12']]) {
+    const key = (e) => `${e.title}|${e.start}|${e.end}`;
+    const full = expand(parsed, from, to, 'X', { full: true }).map(key).sort();
+    const fast = expand(parsed, from, to, 'X').map(key).sort();
+    assert.ok(full.length > 100, 'the corpus must produce events in every window');
+    assert.deepEqual(fast, full, `window ${from}..${to}`);
+  }
+});
+
+test('a feed with hundreds of long-running series expands in well under a second (it used to take many seconds)', () => {
+  const events = [];
+  for (let i = 0; i < 150; i++) events.push(vevent(`d${i}@t`, ';TZID=America/Chicago:20100101T070000', ';TZID=America/Chicago:20100101T071500', 'FREQ=DAILY'));
+  for (let i = 0; i < 300; i++) events.push(vevent(`w${i}@t`, ';TZID=America/Chicago:20120102T180000', ';TZID=America/Chicago:20120102T190000', 'FREQ=WEEKLY;BYDAY=MO,WE'));
+  for (let i = 0; i < 200; i++) events.push(['BEGIN:VEVENT', `UID:o${i}@t`, 'DTSTAMP:20260101T000000Z', 'DTSTART:20261120T150000Z', 'DTEND:20261120T160000Z', `SUMMARY:one-off ${i}`, 'END:VEVENT'].join('\n'));
+  const parsed = parseIcs(feed(...events));
+  const t0 = Date.now();
+  const week = expand(parsed, '2026-11-19', '2026-11-25', 'X');
+  const ms = Date.now() - t0;
+  assert.equal(week.filter((e) => e.title.startsWith('d')).length, 150 * 7);
+  assert.ok(ms < 1500, `expanding took ${ms} ms`);
+});

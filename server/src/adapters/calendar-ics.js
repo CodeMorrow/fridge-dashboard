@@ -44,10 +44,28 @@ function shape(h, calName) {
   return out;
 }
 
+// A daily or weekly series that began years ago would be walked occurrence by occurrence from its start (seconds of CPU for a few
+// hundred series). Instead its anchor is moved forward by a whole number of intervals (days or weeks), which keeps the weekday and
+// the INTERVAL alignment, to a week or more before the window. Series with COUNT are small, and monthly/yearly ones are cheap, so they
+// are walked normally. Moved/edited instances and EXDATE/RDATE are unaffected (handled separately). A differential test proves this
+// gives the same events as walking the whole series.
+function fastStart(ev, fromKey, dur) {
+  const rr = ev.component.getFirstPropertyValue('rrule');
+  if (!rr || rr.count || (rr.freq !== 'DAILY' && rr.freq !== 'WEEKLY')) return undefined;
+  const step = (rr.freq === 'DAILY' ? 1 : 7) * (rr.interval || 1);
+  const s = ev.startDate;
+  const [y, m, d] = addKey(fromKey, -(7 + Math.ceil(dur / 864e5))).split('-').map(Number);
+  const k = Math.floor(Math.floor((Date.UTC(y, m - 1, d) - Date.UTC(s.year, s.month - 1, s.day)) / 864e5) / step) - 1;
+  if (k <= 0) return undefined;
+  const t = s.clone();
+  t.adjust(k * step, 0, 0, 0);
+  return t;
+}
+
 const cancelled = (item) => item.component.getFirstPropertyValue('status') === 'CANCELLED';
 
 // Events overlapping the Chicago dates fromKey..toKey (inclusive), recurring series expanded.
-export function expand(events, fromKey, toKey, calName) {
+export function expand(events, fromKey, toKey, calName, opts = {}) {
   const from = dayStart(fromKey), to = dayStart(addKey(toKey, 1));
   const out = [];
   for (const ev of events) {
@@ -60,7 +78,7 @@ export function expand(events, fromKey, toKey, calName) {
       const until = rr && rr.until ? rr.until.toJSDate().getTime() : null;
       // A series that ended before the window has nothing to expand; its moved instances are picked up below.
       if (until === null || until >= from - dur - 864e5) {
-        const it = ev.iterator();
+        const it = ev.iterator(opts.full ? undefined : fastStart(ev, fromKey, dur)); // opts.full: walk from the start (tests compare the two)
         let next, n = 0;
         while ((next = it.next())) {
           const ms = next.toJSDate().getTime();
