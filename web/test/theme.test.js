@@ -25,3 +25,10 @@ test('with no sun data for the day, the fallback hours apply, including across m
   S.profile = { theme: { source: 'clock', fallback: { darkStart: '20:00', darkEnd: '07:00' } } };
   assert.equal(wantDark(at('2026-10-22T01:30:00Z')), true); // 8:30 PM, clock source ignores sun times
 });
+
+test('with no weather section at all, the theme still works from the fallback hours', () => {
+  S.profile = { theme: { source: 'sun', fallback: { darkStart: '21:00', darkEnd: '06:00' } } };
+  S.st = {};
+  assert.equal(wantDark(at('2026-10-22T03:00:00Z')), true);
+  assert.equal(wantDark(at('2026-10-22T20:00:00Z')), false);
+});

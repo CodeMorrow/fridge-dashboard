@@ -7,6 +7,8 @@ export const S = { st: null, profile: null, skew: 0, offline: false, game: null 
 const subs = [];
 export const subscribe = (f) => subs.push(f);
 const emit = (kind) => subs.forEach((f) => { try { f(kind); } catch (e) { console.error(e); } }); // one broken view must not stop the store
+// The weather section with every part present, so a screen never has to ask whether it exists (the server sends an empty one when Open-Meteo is down).
+export const weatherOf = (st) => ({ current: { temp: null, code: 0, text: '', hi: null, lo: null }, daily: [], hourly: [], ...((st && st.weather) || {}) });
 export const now = () => new Date(Date.now() + S.skew);
 
 export async function init(display, nowParam) {

@@ -30,7 +30,8 @@ try {
   const ws = new WebSocket(tabs.find((t) => t.type === 'page').webSocketDebuggerUrl);
   await new Promise((r) => (ws.onopen = r));
   let id = 0; const waits = {};
-  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && waits[d.id]) waits[d.id](d); };
+  let onEvent = null;
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && waits[d.id]) waits[d.id](d); else if (d.method && onEvent) onEvent(d); };
   const send = (method, params) => new Promise((r) => { const i = ++id; waits[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 400)); return r.result.result.value; };
   const open = async (path) => { await send('Page.navigate', { url: base + path }); await sleep(1300); };
@@ -139,6 +140,24 @@ try {
   ok('keyboard: a typed draft survives the normal idle time', (await ev(`!!document.querySelector('.kbd') && document.querySelector('.field .txt').textContent === 'Mil'`)));
   await sleep(4500); // beyond 3x: someone really left
   ok('keyboard: an abandoned draft is dropped after a longer idle time', (await ev(`!document.querySelector('.kbd') && !!document.querySelector('.week')`)));
+
+  // ---------- data the page doesn't expect: the state without any weather section must not blank a screen
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*api/state*', requestStage: 'Response' }] });
+  onEvent = async (d) => {
+    if (d.method !== 'Fetch.requestPaused') return;
+    const id = d.params.requestId;
+    const body = JSON.parse(Buffer.from((await send('Fetch.getResponseBody', { requestId: id })).result.body, 'base64').toString());
+    delete body.weather;
+    await send('Fetch.fulfillRequest', { requestId: id, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify(body)).toString('base64') });
+  };
+  await open('/?view=forecast');
+  ok('forecast: without weather data it shows a page, not a blank screen', (await ev(`!!document.querySelector('h1') && document.querySelector('h1').textContent === 'Forecast' && document.body.textContent.includes('No more hourly data')`)));
+  await open('/?theme=dark&view=night');
+  ok('night: without weather data it shows dashes, not a blank screen', (await ev(`!!document.querySelector('.bigclock') && document.body.textContent.includes('–')`)));
+  await open('/?view=home');
+  ok('home: without weather data the week still shows', (await ev(`document.querySelectorAll('.day').length === 7`)));
+  await send('Fetch.disable');
+  onEvent = null;
 
   // ---------- failure handling
   await open('/?view=list&list=nope');

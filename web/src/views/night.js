@@ -1,6 +1,6 @@
 import { h, keyOf, addKey, parts, eventsOn, evTime, longDate, monthDay, DAYS, dow } from '../util.js';
 import { wx } from '../icons.js';
-import { S, now } from '../store.js';
+import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
 import { ico, openItems, staleNote } from './shared.js';
 
@@ -19,9 +19,10 @@ export function night() {
   const st = S.st, d = now(), p = parts(d), today = keyOf(d);
   const nu = nextUp(d);
   const shown = nu.list.length <= 4 ? nu.list : nu.list.slice(0, 3);
-  const cur = st.weather.current;
+  const wx0 = weatherOf(st);
+  const cur = wx0.current; // missing weather: dashes, not a crash
   const clear = cur.code <= 1;
-  const daily = st.weather.daily;
+  const daily = wx0.daily;
   const dinKey = p.h >= 17 ? addKey(today, 1) : today;
   const dinLabel = p.h >= 17 ? 'Dinner tomorrow' : p.h < 6 ? 'Dinner today' : 'Dinner tonight';
   const left = openItems('groceries').length, todo = openItems('todos').length;

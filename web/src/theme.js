@@ -1,4 +1,4 @@
-import { S } from './store.js';
+import { S, weatherOf } from './store.js';
 import { keyOf, minutesOf } from './util.js';
 
 const sunMin = (s) => +s.slice(11, 13) * 60 + +s.slice(14, 16); // 'YYYY-MM-DDTHH:MM' (no zone, already Omaha time)
@@ -9,7 +9,7 @@ export function wantDark(d) {
   const th = S.profile.theme || {};
   const m = minutesOf(d);
   const today = keyOf(d);
-  const dd = S.st && S.st.weather.daily.filter((x) => x.date === today)[0];
+  const dd = S.st && weatherOf(S.st).daily.filter((x) => x.date === today)[0];
   if (th.source === 'sun' && dd && dd.sunrise && dd.sunset) return m < sunMin(dd.sunrise) || m >= sunMin(dd.sunset);
   const f = th.fallback || { darkStart: '21:00', darkEnd: '06:00' };
   const a = hm(f.darkStart), b = hm(f.darkEnd);
