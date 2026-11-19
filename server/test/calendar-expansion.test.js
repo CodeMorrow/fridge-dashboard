@@ -73,9 +73,13 @@ test('a moved instance is listed once whatever zone its RECURRENCE-ID is written
     vevent('a@t', ...chi, 'FREQ=DAILY'), ov('a@t', ':20261120T150000Z'), // Chicago series, UTC override
     vevent('b@t', ...chi, 'FREQ=DAILY'), ov('b@t', ';TZID=America/Chicago:20261120T090000'),
     vevent('c@t', ...utc, 'FREQ=DAILY'), ov('c@t', ';TZID=America/Chicago:20261120T090000'), // UTC series, Chicago override
+    // ical.js also matches an override by wall-clock time alone, so these must be skipped in the series too
+    vevent('d@t', ...chi, 'FREQ=DAILY'), ov('d@t', ':20261120T090000'), // floating override, same wall time
+    vevent('e@t', ...chi, 'FREQ=DAILY'), ov('e@t', ';TZID=America/New_York:20261120T090000'), // other zone, same wall time
+    vevent('f@t', ...utc, 'FREQ=DAILY'), ov('f@t', ':20261120T150000'), // UTC series, floating override: wall time matches only in UTC
   ));
   for (const full of [true, false]) {
-    const day = expand(parsed, '2026-11-20', '2026-11-20', 'X', { full });
-    assert.deepEqual(day.map((e) => e.title).sort(), ['moved a@t', 'moved b@t', 'moved c@t'], `full=${full}`);
+    const days = expand(parsed, '2026-11-19', '2026-11-20', 'X', { full }).filter((e) => e.start.startsWith('2026-11-20'));
+    assert.deepEqual(days.map((e) => e.title).sort(), ['moved a@t', 'moved b@t', 'moved c@t', 'moved d@t', 'moved e@t', 'moved f@t'], `full=${full}`);
   }
 });

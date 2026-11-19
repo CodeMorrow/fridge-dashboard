@@ -129,7 +129,8 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
           if (++n > MAX_ITER) { logOnce('iter:' + uidOf(ev.component), `calendar: stopped expanding series ${uidOf(ev.component)} after ${MAX_ITER} occurrences`); break; }
           if (ms < from - dur - 864e5) continue; // long before the window: skip without building the occurrence (cheap)
           if (hits.length >= MAX_HITS) { logOnce('hits:' + uidOf(ev.component), `calendar: series ${uidOf(ev.component)} produced more than ${MAX_HITS} events in one window; the rest were dropped`); break; }
-          if (moved.has(ridKey(next))) continue; // listed below, once
+          // listed below, once; ical.js also matches an override by wall-clock time alone (next.toString()), so skip that slot too
+          if (moved.has(ridKey(next)) || next.toString() in ev.exceptions) continue;
           const d = ev.getOccurrenceDetails(next);
           hits.push({ s: d.startDate, e: d.endDate, item: d.item });
         }
