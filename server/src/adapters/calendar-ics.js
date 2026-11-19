@@ -23,7 +23,7 @@ const uidOf = (comp) => short(comp.getFirstPropertyValue('uid') || '?', 60);
 export function parseIcs(text) {
   text = text.replace(/^\uFEFF/, ''); // a UTF-8 byte-order mark would make the parser fail on the first line
   let root;
-  try { root = new ICAL.Component(ICAL.parse(text)); } catch (e) { return parseIcs(dropUnreadable(text)); } // some event has text the parser rejects
+  try { root = new ICAL.Component(ICAL.parse(text)); } catch (e) { root = new ICAL.Component(ICAL.parse(dropUnreadable(text))); } // some block has text the parser rejects; retried once, never recursively
   root.getAllSubcomponents('vtimezone').forEach((z) => { try { ICAL.TimezoneService.register(z); } catch (e) { logOnce('vtz', `calendar: a time zone definition was ignored: ${short(e.message)}`); } });
   const masters = [], byUid = {}, lone = [], exceptions = [];
   root.getAllSubcomponents('vevent').forEach((c) => {
@@ -40,16 +40,17 @@ export function parseIcs(text) {
   return masters.concat(lone);
 }
 
-// The parser rejected the file as a whole. Parse each VEVENT block on its own (with the file's time zones) and keep the ones that read.
+// The parser rejected the file as a whole. Parse each VTIMEZONE block, then each VEVENT block (with the good time zones), on its own
+// and keep the ones that read.
 function dropUnreadable(text) {
-  const zones = (text.match(/BEGIN:VTIMEZONE[\s\S]*?END:VTIMEZONE/g) || []).join('\r\n');
-  const wrap = (body) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${zones}\r\n${body}\r\nEND:VCALENDAR`;
-  let bad = 0;
-  const good = (text.match(/BEGIN:VEVENT[\s\S]*?END:VEVENT/g) || []).filter((block) => {
-    try { ICAL.parse(wrap(block)); return true; } catch (e) { bad++; logOnce('blk' + short(e.message, 60), `calendar: skipped an unreadable event: ${short(e.message)}`); return false; }
-  });
-  if (!good.length && bad) throw new Error('calendar feed could not be read');
-  return wrap(good.join('\r\n'));
+  const reads = (body, what) => {
+    try { ICAL.parse(`BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${body}\r\nEND:VCALENDAR`); return true; } catch (e) { logOnce('blk' + short(e.message, 60), `calendar: skipped an unreadable ${what}: ${short(e.message)}`); return false; }
+  };
+  const zones = (text.match(/BEGIN:VTIMEZONE[\s\S]*?END:VTIMEZONE/g) || []).filter((z) => reads(z, 'time zone definition')).join('\r\n');
+  const blocks = text.match(/BEGIN:VEVENT[\s\S]*?END:VEVENT/g) || [];
+  const good = blocks.filter((block) => reads(zones + '\r\n' + block, 'event'));
+  if (!good.length && blocks.length) throw new Error('calendar feed could not be read');
+  return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${zones}\r\n${good.join('\r\n')}\r\nEND:VCALENDAR`;
 }
 
 // Milliseconds for a parsed time. A time with a VTIMEZONE (or UTC) converts exactly. A "floating" time, or one whose TZID has no
