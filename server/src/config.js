@@ -3,8 +3,9 @@ import { fileURLToPath } from 'node:url';
 
 // Tiny .env reader; real env vars win.
 const envFile = fileURLToPath(new URL('../.env', import.meta.url));
+// Tests must never read the developer's private .env (they would go live and depend on it).
 try {
-  for (const line of readFileSync(envFile, 'utf8').split('\n')) {
+  if (process.env.NODE_ENV !== 'test') for (const line of readFileSync(envFile, 'utf8').split('\n')) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
     if (m && !(m[1] in process.env)) process.env[m[1]] = m[2];
   }
