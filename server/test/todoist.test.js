@@ -348,6 +348,16 @@ test('lists: a POST cut off at its deadline is still found (the recovery read ha
   assert.equal(f.tasks.filter((t) => t.content === 'Eggs').length, 0);
 });
 
+test('lists: a slow sections refresh cannot eat the add\'s time (the section check has its own short budget)', async () => {
+  const f = fakeTodoist();
+  const real = f.fetch;
+  f.fetch = async (url, init) => (/\/sections/.test(url) ? new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(init.signal.reason))) : real(url, init));
+  const lists = createTodoistLists(createTodoist({ token: TOKEN, fetchFn: (u, i) => f.fetch(u, i) }), { groceries: 'pg', todos: 'pt' }, NOW, { sectionMs: 100 });
+  const t0 = Date.now();
+  await assert.rejects(lists.sectionOk('groceries', 'sA'), (e) => e.status === 502);
+  assert.ok(Date.now() - t0 < 1000, `took ${Date.now() - t0} ms`);
+});
+
 test('lists: a multi-step edit that fails halfway still refreshes from Todoist (no stale cache)', async () => {
   const f = fakeTodoist();
   f.sections.push({ id: 'sA', name: 'Hy-Vee', project_id: 'pg', section_order: 1 });

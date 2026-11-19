@@ -31,7 +31,7 @@ export function createMockLists(seed) {
 // Todoist: active tasks plus today's completed ones (shown struck through so a mis-tap is easy to undo, even if the
 // check-off happened on a phone). 30 s cache, refetched right after any write, last good copy served if Todoist is down.
 export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) {
-  const limits = { addMs: 20_000, baselineMs: 4_000, recoverMs: 4_000, ...limitsIn };
+  const limits = { addMs: 19_000, baselineMs: 4_000, recoverMs: 4_000, sectionMs: 2_000, ...limitsIn };
   const names = Object.keys(projects);
   let status = 'down';
   const toItem = (t) => ({ id: t.id, content: t.content, checked: false, due: (t.due && t.due.date && t.due.date.slice(0, 10)) || null, sectionId: t.section_id || null, parentId: t.parent_id || null, order: t.child_order || 0 });
@@ -97,11 +97,15 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
       status = bad === names.length ? 'down' : bad || stale ? 'stale' : 'ok';
       return { value: lists, stale: bad > 0 || stale };
     },
+    // Runs before an add or move, so it gets its own short budget (sectionMs + addMs stays well inside the page's 25 s). A slow refresh
+    // carries on in the background and fills the cache for the next try.
     async sectionOk(name, sid) {
       if (sid === null) return true;
+      const late = AbortSignal.timeout(limits.sectionMs);
+      const inTime = (p) => Promise.race([p, new Promise((_, rej) => { late.throwIfAborted(); late.addEventListener('abort', () => rej(late.reason)); })]);
       let m;
-      try { m = await getMeta(name); } catch (e) { throw apiError(502, 'sections unavailable: ' + e.message); } // not "unknown section": we simply can't tell right now
-      if (!m.sections.some((s) => s.id === sid) && mayForce('meta:' + name)) { meta[name].reset(); try { m = await getMeta(name); } catch { /* keep what we had */ } }
+      try { m = await inTime(getMeta(name)); } catch (e) { throw apiError(502, 'sections unavailable: ' + e.message); } // not "unknown section": we simply can't tell right now
+      if (!m.sections.some((s) => s.id === sid) && mayForce('meta:' + name)) { meta[name].reset(); try { m = await inTime(getMeta(name)); } catch { /* keep what we had */ } }
       return m.sections.some((s) => s.id === sid);
     },
     // If the request may have reached Todoist even though no answer came back (timeout, dropped connection, 5xx), look for the new task
@@ -110,9 +114,9 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
     // rather than guess. A 4xx means Todoist refused it, so there is nothing to find.
     // Both reads go straight to Todoist: the cache would hand back an old copy when Todoist is unreachable, and an old copy as the
     // baseline would make a task a phone added meanwhile look like ours.
-    // The page gives up after 25 s, so the whole add fits in addMs: baseline and POST share a deadline that keeps recoverMs back for the
-    // recovery read (which gets its own clock, so a POST cut off at its deadline can still be found). Nothing waits out a 429: on the POST
-    // it means nothing was created, so failing fast is safe.
+    // The page gives up after 25 s, so the whole add fits in addMs (plus sectionMs for the section check before it): baseline and POST
+    // share a deadline that keeps recoverMs back for the recovery read (which gets its own clock, so a POST cut off at its deadline can
+    // still be found). Nothing waits out a 429: on the POST it means nothing was created, so failing fast is safe.
     add: (name, content, sectionId) => wrap(async () => {
       const deadline = AbortSignal.timeout(limits.addMs - limits.recoverMs);
       let known = null;
