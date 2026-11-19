@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fridge dashboard, evening glance view</title>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&amp;display=swap">
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; padding: 40px; display: flex; flex-direction: column; gap: 28px; background: #0F1619; color: #EAF1F2; font-family: 'DM Sans', system-ui, sans-serif">
+
+  <div style="flex: 1; min-height: 0; display: flex; gap: 28px">
+
+    <div style="flex: 1.4; min-width: 0; display: flex; flex-direction: column; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <p style="margin: 0; font-size: 168px; line-height: 0.9; font-weight: 700; letter-spacing: -0.03em">7:42<span style="font-size: 44px; font-weight: 500; letter-spacing: 0; margin-left: 12px; color: #A3B4B8">AM</span></p>
+        <p style="margin: 0; font-size: 30px; font-weight: 500; color: #A3B4B8">Wednesday, October 21</p>
+      </div>
+      <div style="box-sizing: border-box; padding: 32px; background: #182227; border: 1px solid #26343A; border-radius: 24px; display: flex; flex-direction: column; gap: 10px">
+        <p style="margin: 0; font-size: 16px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: {{accent}}">Next up</p>
+        <p style="margin: 0; font-size: 48px; line-height: 1.1; font-weight: 700">Dentist appointment</p>
+        <p style="margin: 0; font-size: 26px; color: #A3B4B8">12:15 PM</p>
+        <p style="margin: 8px 0 0; font-size: 22px; color: #A3B4B8">Then soccer practice at 5:30 PM</p>
+      </div>
+    </div>
+
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+      <div style="flex: 1; box-sizing: border-box; padding: 28px; background: #182227; border: 1px solid #26343A; border-radius: 24px; display: flex; flex-direction: column; justify-content: space-between">
+        <p style="margin: 0; font-size: 16px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: {{accent}}">Right now</p>
+        <div style="display: flex; align-items: center; gap: 20px">
+          <svg width="96" height="96" viewBox="0 0 40 40" fill="none" stroke="{{accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="20" cy="20" r="7"></circle><path d="M20 5v4M20 31v4M5 20h4M31 20h4M9.4 9.4l2.8 2.8M27.8 27.8l2.8 2.8M9.4 30.6l2.8-2.8M27.8 12.2l2.8-2.8"></path></svg>
+          <p style="margin: 0; font-size: 120px; line-height: 1; font-weight: 700; letter-spacing: -0.02em">52°</p>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <p style="margin: 0; font-size: 32px; font-weight: 700">Sunny</p>
+          <p style="margin: 0; font-size: 22px; color: #A3B4B8">High 68° and low 47°</p>
+        </div>
+      </div>
+      <div style="display: flex; gap: 16px">
+        <sc-for list="{{outlook}}" as="day" hint-placeholder-count="3">
+          <div style="flex: 1; box-sizing: border-box; padding: 16px 8px; background: #182227; border: 1px solid #26343A; border-radius: 20px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+            <span style="font-size: 18px; font-weight: 700">{{day.day}}</span>
+            <sc-if value="{{day.isSun}}" hint-placeholder-val="{{ true }}">
+              <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="{{accent}}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="20" cy="20" r="7"></circle><path d="M20 5v4M20 31v4M5 20h4M31 20h4M9.4 9.4l2.8 2.8M27.8 27.8l2.8 2.8M9.4 30.6l2.8-2.8M27.8 12.2l2.8-2.8"></path></svg>
+            </sc-if>
+            <sc-if value="{{day.isCloud}}" hint-placeholder-val="{{ false }}">
+              <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="{{accent}}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 29h16a6 6 0 0 0 .8-11.9A8.5 8.5 0 0 0 12.6 15.6 6.7 6.7 0 0 0 12 29z"></path></svg>
+            </sc-if>
+            <sc-if value="{{day.isRain}}" hint-placeholder-val="{{ false }}">
+              <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="{{accent}}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 24h16a6 6 0 0 0 .8-11.9A8.5 8.5 0 0 0 12.6 10.6 6.7 6.7 0 0 0 12 24z"></path><path d="M14 29l-2 5M21 29l-2 5M28 29l-2 5"></path></svg>
+            </sc-if>
+            <span style="font-size: 24px; font-weight: 700">{{day.hi}}</span>
+            <span style="font-size: 18px; color: #A3B4B8">{{day.lo}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+  </div>
+
+  <div style="height: 84px; display: flex; gap: 16px">
+    <div style="flex: 1.6; box-sizing: border-box; padding: 0 28px; background: #182227; border: 1px solid #26343A; border-radius: 20px; display: flex; flex-direction: column; justify-content: center; gap: 2px">
+      <p style="margin: 0; font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: #A3B4B8">Dinner tonight</p>
+      <p style="margin: 0; font-size: 26px; font-weight: 700">Sheet-pan chicken and veggies</p>
+    </div>
+    <div style="flex: 1; box-sizing: border-box; padding: 0 28px; background: #182227; border: 1px solid #26343A; border-radius: 20px; display: flex; flex-direction: column; justify-content: center; gap: 2px">
+      <p style="margin: 0; font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: #A3B4B8">Groceries</p>
+      <p style="margin: 0; font-size: 26px; font-weight: 700">5 items left</p>
+    </div>
+    <div style="flex: 1; box-sizing: border-box; padding: 0 28px; background: #182227; border: 1px solid #26343A; border-radius: 20px; display: flex; flex-direction: column; justify-content: center; gap: 2px">
+      <p style="margin: 0; font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: #A3B4B8">To do</p>
+      <p style="margin: 0; font-size: 26px; font-weight: 700">4 open</p>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#F2B35E","options":["#F2B35E","#7CC4CC","#9ED08A","#F08F7A"]},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#F2B35E'
+    const wx = (day, kind, hi, lo) => ({
+      day: day,
+      hi: hi + '\u00B0',
+      lo: lo + '\u00B0',
+      isSun: kind === 'sun',
+      isCloud: kind === 'cloud',
+      isRain: kind === 'rain'
+    })
+    return {
+      accent: accent,
+      outlook: [
+        wx('Thu', 'cloud', 64, 45),
+        wx('Fri', 'rain', 58, 44),
+        wx('Sat', 'cloud', 61, 42)
+      ]
+    }
+  }
+}
+</script>
+</body>
+</html>
