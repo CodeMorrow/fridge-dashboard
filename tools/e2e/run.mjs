@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const SERVER_PORT = 8199, CDP_PORT = 9399;
+const SERVER_PORT = +process.env.E2E_PORT || 8199, CDP_PORT = +process.env.E2E_CDP_PORT || 9399; // overridable; defaults unchanged
 const base = `http://127.0.0.1:${SERVER_PORT}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const procs = [];
@@ -15,24 +15,27 @@ const profile = mkdtempSync(join(tmpdir(), 'fd-e2e-'));
 let fails = 0;
 const ok = (name, cond, extra = '') => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (extra ? '  (' + extra + ')' : '')); if (!cond) fails++; };
 
-async function until(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = await fn(); if (v) return v; } catch {} await sleep(100); } throw new Error('timed out waiting for ' + what); }
+let died = ''; // set when the server or Chrome exits early, so waits fail fast
+async function until(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (died) throw new Error(died); try { const v = await fn(); if (v) return v; } catch {} await sleep(100); } throw new Error('timed out waiting for ' + what); }
 
 procs.push(spawn('node', ['server/src/index.js'], { env: { ...process.env, NODE_ENV: 'test', PORT: String(SERVER_PORT) }, stdio: 'ignore' }));
 // CHROME_ARGS adds flags (CI uses --no-sandbox, which Chrome needs when it can't create its sandbox).
 const extra = (process.env.CHROME_ARGS || '').split(' ').filter(Boolean);
 procs.push(spawn(CHROME, ['--headless=new', '--disable-gpu', ...extra, `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profile}`, '--window-size=1280,720', 'about:blank'], { stdio: 'ignore' }));
+procs.forEach((p, i) => p.on('exit', (c) => { died = (i ? 'chrome' : 'server') + ' exited early (code ' + c + ')'; }));
 const cleanup = () => { procs.forEach((p) => { try { p.kill(); } catch {} }); try { rmSync(profile, { recursive: true, force: true }); } catch {} };
 process.on('exit', cleanup);
 
 try {
-  await until(async () => (await fetch(base + '/api/health')).ok, 10000, 'server');
-  const tabs = await until(async () => { const t = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json`)).json(); return t.find((x) => x.type === 'page') && t; }, 15000, 'chrome');
+  await until(async () => (await fetch(base + '/api/health', { signal: AbortSignal.timeout(2000) })).ok, 30000, 'server');
+  const tabs = await until(async () => { const t = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json`, { signal: AbortSignal.timeout(2000) })).json(); return t.find((x) => x.type === 'page') && t; }, 60000, 'chrome'); // a cold CI runner can take a while to start Chrome (one run timed out at 15 s)
   const ws = new WebSocket(tabs.find((t) => t.type === 'page').webSocketDebuggerUrl);
-  await new Promise((r) => (ws.onopen = r));
+  await new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('CDP websocket open timed out')), 10000); ws.onopen = () => { clearTimeout(t); res(); }; ws.onerror = ws.onclose = () => { clearTimeout(t); rej(new Error('CDP websocket failed to open')); }; });
   let id = 0; const waits = {};
   let onEvent = null;
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && waits[d.id]) waits[d.id](d); else if (d.method && onEvent) onEvent(d); };
-  const send = (method, params) => new Promise((r) => { const i = ++id; waits[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+  await sleep(500); if (died) throw new Error(died + ' (ports in use?)'); // if we lost the port race, the checks above hit someone else's server/Chrome
+  const send = (method, params) => new Promise((r, rej) => { const i = ++id; const t = setTimeout(() => rej(new Error('CDP ' + method + ' timed out (chrome gone?)')), 30000); waits[i] = (d) => { clearTimeout(t); r(d); }; ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 400)); return r.result.result.value; };
   const open = async (path) => { await send('Page.navigate', { url: base + path }); await sleep(1300); };
   const clickText = (txt, sel = 'button') => ev(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.trim() === ${JSON.stringify(txt)}); if (!b) return false; b.click(); return true; })()`);
@@ -170,6 +173,7 @@ try {
   await open('/?display=nope');
   ok('server errors at start show a message that is scaled to the screen', (await ev(`document.body.textContent.includes('Cannot reach')`)) && Math.abs((await ev(`document.getElementById('stage').getBoundingClientRect().width`)) - 1920) < 2);
   await send('Emulation.clearDeviceMetricsOverride');
+  if (died) throw new Error(died + ' (ports in use?)'); // results above are not trustworthy
 } catch (e) {
   console.error('e2e could not complete:', e.message);
   fails++;

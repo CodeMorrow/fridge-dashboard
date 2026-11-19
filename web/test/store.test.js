@@ -1,15 +1,15 @@
 import { toasts } from './dom-stub.js';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { S, addItem, setChecked, rename, remove, refresh, subscribe } from '../src/store.js';
+import { S, setState, init, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue } from '../src/store.js';
 
 // A small fake of the dashboard server, with delays and failures we control.
-let db, log, fail, failOnce, delay, stateDelay, repeating, n;
+let db, log, fail, failOnce, delay, stateDelay, repeating, n, stateNow, stateUpdatedAt, hang, releaseHang, stateGets, completedDueNull;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 beforeEach(() => {
   db = [{ id: 'a', content: 'Milk', checked: false, sectionId: null }, { id: 'b', content: 'Eggs', checked: false, sectionId: null }];
-  log = []; fail = null; failOnce = null; delay = {}; stateDelay = 0; repeating = false; n = 0;
-  S.st = { lists: { groceries: { items: JSON.parse(JSON.stringify(db)) } } };
+  log = []; fail = null; failOnce = null; stateNow = null; stateUpdatedAt = null; hang = false; stateGets = 0; completedDueNull = false; delay = {}; stateDelay = 0; repeating = false; n = 0;
+  setState({ lists: { groceries: { items: JSON.parse(JSON.stringify(db)) } } });
   toasts.length = 0;
 });
 globalThis.fetch = async (url, init = {}) => {
@@ -18,8 +18,12 @@ globalThis.fetch = async (url, init = {}) => {
   const key = method + ' ' + path.replace(/\/[ab]\//, '/ID/').replace(/\/tmp\d+/, '/TMP');
   const ok = (body, status = 200) => new Response(JSON.stringify(body), { status });
   if (method === 'GET') {
-    const snapshot = JSON.stringify({ lists: { groceries: { items: db } } });
+    if (path === '/api/display/fridge') return new Response('{"id":"fridge"}');
+    const snapshot = JSON.stringify({ now: stateNow || new Date().toISOString(), updatedAt: stateUpdatedAt || undefined, lists: { groceries: { items: db } } });
+    if (path === '/api/state') stateGets++;
+    if (hang) await new Promise((r) => { releaseHang = r; }); // holds the answer until the test lets go
     if (stateDelay) await sleep(stateDelay);
+    log.push('GET ' + path);
     return new Response(snapshot);
   }
   await sleep(delay[method + ' ' + path.split('/').pop()] || delay[method] || 5);
@@ -29,7 +33,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (method === 'POST' && path.endsWith('/items')) { const it = { id: 'real' + ++n, content: JSON.parse(init.body).content, checked: false, sectionId: JSON.parse(init.body).sectionId || null }; db.push(it); return ok(it, 201); }
   const id = path.split('/')[5];
   const it = db.find((x) => x.id === id);
-  if (method === 'POST' && /\/(check|uncheck)$/.test(path)) { const c = path.endsWith('/check'); if (repeating && c) return ok({ id, checked: false, due: '2026-10-28' }); it.checked = c; return ok({ id, checked: c }); }
+  if (method === 'POST' && /\/(check|uncheck)$/.test(path)) { const c = path.endsWith('/check'); if (repeating && c) return ok({ id, checked: false, due: '2026-10-28' }); it.checked = c; return ok(completedDueNull && c ? { id, checked: true, due: null } : { id, checked: c }); }
   if (method === 'PATCH') { Object.assign(it, JSON.parse(init.body)); return ok(it); }
   if (method === 'DELETE') { db.splice(db.indexOf(it), 1); return ok({ ok: true }); }
   return ok({}, 404);
@@ -133,4 +137,128 @@ test('subscribers hear background refreshes as "bg" and a throwing subscriber do
   await refresh();
   assert.ok(kinds.includes('bg'));
   assert.equal(S.offline, false);
+});
+
+test('failed saves are undone to what the server has: check then uncheck, both failing, leaves the screen unchecked', async () => {
+  fail = 'POST';
+  await Promise.all([setChecked('groceries', 'a', true), setChecked('groceries', 'a', false)]);
+  assert.equal(find('a').checked, false); // the server never changed; the screen must not claim otherwise
+  assert.equal(db.find((x) => x.id === 'a').checked, false);
+});
+
+test('an edit the server accepted becomes the new truth for later rollbacks', async () => {
+  await rename('groceries', 'b', 'Large eggs'); // saved
+  fail = 'PATCH';
+  await rename('groceries', 'b', 'Free-range eggs'); // fails: back to the saved name, not the original
+  assert.equal(find('b').content, 'Large eggs');
+});
+
+test('only one refresh is outstanding at a time: a slow or hung one is not joined by more', async () => {
+  hang = true;
+  const first = refresh();
+  await sleep(10);
+  await refresh(); // ignored: the first has not answered (in the browser it ends at its 10 s timeout, which also closes the connection)
+  await refresh();
+  assert.equal(stateGets, 1);
+  hang = false;
+  releaseHang();
+  await first;
+  await refresh(); // and once it has finished, refreshing works again
+  assert.equal(stateGets, 2);
+});
+
+test('a request the browser aborts on its own still settles, so refreshing is not stuck', async () => {
+  hang = true;
+  const first = refresh();
+  await sleep(10);
+  XMLHttpRequest.last.abort(); // not our timeout: the browser dropped it (navigation, network change)
+  await first; // would never settle without onabort
+  assert.equal(S.offline, true);
+  hang = false;
+  releaseHang();
+  await refresh();
+  assert.equal(stateGets, 2);
+  assert.equal(S.offline, false);
+});
+
+test('the clock follows the server again after a refresh, unless the server pins "now" or ?now= forces it', async () => {
+  await init('fridge');
+  const base = Date.now();
+  stateNow = new Date(base + 5 * 60_000).toISOString(); // the frame's clock was 5 minutes slow and got corrected on the server's side
+  await refresh();
+  assert.ok(Math.abs(now().getTime() - (base + 5 * 60_000)) < 2000);
+  // a pinned "now" (sample data) returns the same string every time: the local clock keeps ticking
+  stateNow = '2026-10-21T12:42:00.000Z';
+  await refresh();
+  const anchored = now().getTime();
+  await sleep(50);
+  stateNow = '2026-10-21T12:42:00.000Z';
+  await refresh();
+  assert.ok(now().getTime() >= anchored + 40); // not reset back to 12:42:00
+  // ?now= wins over everything
+  await init('fridge', '2026-10-21T21:42:00-05:00');
+  stateNow = new Date().toISOString();
+  await refresh();
+  assert.ok(Math.abs(now().getTime() - Date.parse('2026-10-21T21:42:00-05:00')) < 5000);
+});
+
+test('a write that settles while a slow refresh is out still gets its re-read', async () => {
+  stateDelay = 1200; // outlasts the 900 ms follow-up, which then finds a refresh already running
+  const r = refresh();
+  await setChecked('groceries', 'b', true);
+  db.find((x) => x.id === 'a').content = 'Oat milk'; // changed on the server after the write
+  await r; // the old answer is dropped: it predates the write
+  await sleep(1500); // the re-read queued behind it
+  assert.equal(find('a').content, 'Oat milk');
+});
+
+test('the clock anchors on when the server answered, not on a "now" taken before its slow upstream fetches', async () => {
+  await init('fridge');
+  stateNow = new Date(Date.now() - 8000).toISOString(); // "now" was read 8 s before the reply went out
+  stateUpdatedAt = new Date().toISOString();
+  await refresh();
+  assert.ok(Math.abs(now().getTime() - Date.now()) < 2000); // no step back by the upstream wait
+});
+
+test('boot anchors like a refresh does, and a pinned sample time (even a new one after a restart) is used as is', async () => {
+  stateNow = new Date(Date.now() - 8000).toISOString(); // live server: "now" taken before the upstream fetches
+  stateUpdatedAt = new Date().toISOString();
+  await init('fridge');
+  assert.ok(Math.abs(now().getTime() - Date.now()) < 2000); // updatedAt, not 8 s behind
+  stateNow = '2026-10-21T12:42:00.000Z'; // sample data: pinned "now", updatedAt is real time
+  await init('fridge');
+  assert.ok(Math.abs(now().getTime() - Date.parse(stateNow)) < 2000);
+  stateNow = '2026-10-22T08:00:00.000Z'; // server restarted with another sample time
+  await refresh();
+  assert.ok(Math.abs(now().getTime() - Date.parse(stateNow)) < 2000); // the sample time, not real time
+});
+
+test('a repeating task the server left unchecked is what a later failed check rolls back to', async () => {
+  repeating = true;
+  await setChecked('groceries', 'a', true); // the server answers checked:false with the next date
+  fail = 'POST';
+  await setChecked('groceries', 'a', true);
+  assert.equal(find('a').checked, false); // not the checked:true that was sent the first time
+  assert.equal(find('a').due, '2026-10-28');
+});
+
+test('checking a dated to-do (the reply says due:null) keeps its date as the truth a later failed date change rolls back to', async () => {
+  setState({ lists: { groceries: { items: [{ id: 'a', content: 'Milk', checked: false, due: '2026-11-20', sectionId: null }] } } });
+  completedDueNull = true;
+  await setChecked('groceries', 'a', true);
+  fail = 'PATCH';
+  await setDue('groceries', 'a', '2026-11-25');
+  assert.equal(find('a').due, '2026-11-20'); // not null
+});
+
+test('renaming a row while its add is still out: the new name stays on screen when the add answers', async () => {
+  delay['POST items'] = 40;
+  const p = addItem('groceries', 'Bread');
+  const tmp = items()[2];
+  const q = rename('groceries', tmp.id, 'Rye bread');
+  await p; // the add's reply still says "Bread"
+  assert.equal(tmp.id, 'real1');
+  assert.equal(tmp.content, 'Rye bread'); // no flash back to the original text
+  await q;
+  assert.equal(tmp.content, 'Rye bread');
 });
