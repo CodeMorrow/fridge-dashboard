@@ -8,6 +8,8 @@ export function wmoText(code) {
   return code >= 80 ? 'Showers' : 'Rain';
 }
 
+const rnd = (x) => (x == null ? null : Math.round(x)); // a missing value stays missing; Math.round(null) would be 0 degrees
+
 export const EMPTY_WEATHER = { current: { temp: null, code: 0, text: '', hi: null, lo: null }, daily: [], hourly: [] };
 
 export function weatherUrl({ lat, lon }) {
@@ -24,8 +26,8 @@ export function normalize(j) {
   const daily = d.time.map((date, i) => ({
     date,
     code: d.weather_code[i] ?? 0,
-    hi: Math.round(d.temperature_2m_max[i]),
-    lo: Math.round(d.temperature_2m_min[i]),
+    hi: rnd(d.temperature_2m_max[i]),
+    lo: rnd(d.temperature_2m_min[i]),
     precipChance: Math.round(d.precipitation_probability_max[i] || 0),
     sunrise: d.sunrise[i],
     sunset: d.sunset[i],
@@ -35,10 +37,10 @@ export function normalize(j) {
   let n = 0;
   for (let i = 0; i < hr.time.length && hourly.length < 12; i++) {
     if (hr.time[i] < thisHour) continue;
-    if (n++ % 2 === 0) hourly.push({ time: hr.time[i], temp: Math.round(hr.temperature_2m[i]), code: hr.weather_code[i] ?? 0 });
+    if (n++ % 2 === 0) hourly.push({ time: hr.time[i], temp: rnd(hr.temperature_2m[i]), code: hr.weather_code[i] ?? 0 });
   }
   const code = c.weather_code ?? 0;
-  return { current: { temp: Math.round(c.temperature_2m), code, text: wmoText(code), hi: daily[0].hi, lo: daily[0].lo }, daily, hourly };
+  return { current: { temp: rnd(c.temperature_2m), code, text: wmoText(code), hi: daily[0].hi, lo: daily[0].lo }, daily, hourly };
 }
 
 export async function fetchWeather(cfg) {

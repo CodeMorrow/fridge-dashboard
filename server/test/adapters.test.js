@@ -5,7 +5,8 @@ import { parseIcs, expand, calendarSource } from '../src/adapters/calendar-ics.j
 import { normalize, wmoText } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
 import { parseIcalUrls } from '../src/config.js';
-import { dayStart, keyOf, addKey } from '../src/tz.js';
+import { dayStart, keyOf, addKey, wallToUtc } from '../src/tz.js';
+import { createData } from '../src/data.js';
 
 const fixture = (n) => readFileSync(new URL(`./fixtures/${n}.ics`, import.meta.url), 'utf8');
 const run = (n, from, to) => expand(parseIcs(fixture(n)), from, to, 'Family');
@@ -123,6 +124,117 @@ test('weather: Open-Meteo response maps to the contract', () => {
   assert.equal(w.hourly.length, 9); // 07:00..23:00 is all that's left of this one-day fixture; real data has days of hours, capped at 12
   assert.throws(() => normalize({ current: {}, daily: {} }), /unexpected/);
   assert.equal(wmoText(80), 'Showers');
+});
+
+test('floating times and unknown zone names are read in their own zone (or Chicago), never the server\'s zone', () => {
+  // These expectations hold whatever TZ the server runs in; `npm test` also runs this file under TZ=Asia/Tokyo.
+  const evs = run('tz-unknown', '2026-10-22', '2026-10-22');
+  const at = (title) => evs.find((e) => e.title === title).start;
+  assert.equal(at('Floating 10am'), '2026-10-22T15:00:00.000Z'); // Chicago, CDT
+  assert.equal(at('Windows Central 11am'), '2026-10-22T16:00:00.000Z');
+  assert.equal(at('New York noon, no VTIMEZONE'), '2026-10-22T16:00:00.000Z'); // IANA name without a VTIMEZONE block
+  assert.equal(at('Windows Eastern 1pm'), '2026-10-22T17:00:00.000Z');
+  const weekly = run('tz-unknown', '2026-10-30', '2026-11-13').filter((e) => e.title === 'Floating weekly 8am').map((e) => e.start);
+  assert.deepEqual(weekly, ['2026-10-30T13:00:00.000Z', '2026-11-06T14:00:00.000Z', '2026-11-13T14:00:00.000Z']); // DST applied to wall-clock series
+  assert.equal(new Date(wallToUtc(2026, 11, 1, 1, 30, 0, 'America/Chicago')).toISOString().slice(0, 13), '2026-11-01T06'); // ambiguous hour: resolves, does not throw
+});
+
+test('a cancelled single instance of a series is hidden; the rest of the series stays', () => {
+  const titles = (from, to) => run('edge', from, to).filter((e) => e.title.startsWith('Weekly dinner')).map((e) => e.start.slice(0, 10) + ' ' + e.title);
+  assert.deepEqual(titles('2026-11-04', '2026-11-04'), ['2026-11-05 Weekly dinner']); // 18:00 CST is 00:00Z the next day
+  assert.deepEqual(titles('2026-11-11', '2026-11-11'), []);
+  assert.deepEqual(titles('2026-11-18', '2026-11-18'), ['2026-11-19 Weekly dinner']); // 18:00 CST on the 18th is 00:00Z on the 19th
+});
+
+test('a daily series from 2012 still shows today (no occurrence cap from the start date); an ended series does not', () => {
+  const evs = run('edge', '2026-11-19', '2026-11-22');
+  assert.equal(evs.filter((e) => e.title === 'Daily since 2012').length, 4);
+  assert.equal(evs.filter((e) => e.title === 'Ended in 2015').length, 0);
+  assert.ok(evs.some((e) => e.title === 'Daily since 2012' && e.start === '2026-11-19T13:00:00.000Z')); // 07:00 CST
+});
+
+test('a moved instance belongs only to its own series, even when another series has an occurrence at the same time', () => {
+  const evs = run('uid-isolation', '2026-11-02', '2026-11-02');
+  assert.deepEqual(evs.map((e) => [e.title, e.start]).sort(), [['Series A (moved later)', '2026-11-02T19:00:00.000Z'], ['Series B', '2026-11-02T15:00:00.000Z']]);
+  assert.equal(run('uid-isolation', '2026-10-26', '2026-11-23').filter((e) => e.title === 'Series B').length, 4); // untouched
+  assert.equal(run('uid-isolation', '2026-10-26', '2026-11-23').filter((e) => e.title.startsWith('Series A')).length, 4);
+});
+
+test('two events that share a UID are both kept', () => {
+  const t = run('edge', '2026-11-20', '2026-11-20').map((e) => e.title);
+  assert.ok(t.includes('First copy') && t.includes('Second copy'));
+});
+
+test('an instance moved in from a slot far outside the window is found', () => {
+  const evs = run('edge', '2026-11-19', '2026-11-22').filter((e) => e.title.startsWith('Far move'));
+  assert.deepEqual(evs.map((e) => e.title), ['Far move (pulled in from January)']);
+  assert.equal(run('edge', '2026-12-30', '2026-12-30').filter((e) => e.title === 'Far move series').length, 1);
+  assert.equal(run('edge', '2027-01-06', '2027-01-06').filter((e) => e.title.startsWith('Far move')).length, 0); // its January slot is now empty
+});
+
+test('expanding a big feed is quick and repeated windows are served from memory', async () => {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0'];
+  for (let i = 0; i < 400; i++) lines.push('BEGIN:VEVENT', `UID:e${i}@t`, 'DTSTAMP:20260101T000000Z', `DTSTART:2026${String(1 + (i % 12)).padStart(2, '0')}15T100000Z`, `DTEND:2026${String(1 + (i % 12)).padStart(2, '0')}15T110000Z`, `SUMMARY:E${i}`, 'END:VEVENT');
+  for (let i = 0; i < 3; i++) lines.push('BEGIN:VEVENT', `UID:d${i}@t`, 'DTSTAMP:20130101T000000Z', 'DTSTART:20130101T120000Z', 'DTEND:20130101T123000Z', 'RRULE:FREQ=DAILY', `SUMMARY:Daily ${i}`, 'END:VEVENT');
+  lines.push('END:VCALENDAR');
+  const real = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response(lines.join('\n')); };
+  try {
+    const src = calendarSource({ name: 'Big', url: 'https://x.test/big.ics' });
+    const t0 = Date.now();
+    const first = await src('2026-11-19', '2026-11-25');
+    const cold = Date.now() - t0;
+    assert.equal(first.events.filter((e) => e.title.startsWith('Daily')).length, 21); // 3 series x 7 days
+    assert.ok(cold < 1500, `first expansion took ${cold} ms`);
+    const t1 = Date.now();
+    const again = await src('2026-11-19', '2026-11-25');
+    assert.ok(Date.now() - t1 < 50);
+    assert.strictEqual(again.events, first.events); // same array: served from memory
+    assert.equal(calls, 1);
+  } finally { globalThis.fetch = real; }
+});
+
+test('calendarSource: a feed larger than the cap is refused while streaming', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response('BEGIN:VCALENDAR\n' + 'x'.repeat(5000));
+  try {
+    await assert.rejects(calendarSource({ name: 'Big', url: 'https://x.test/a', maxBytes: 1000 })('2026-10-01', '2026-10-02'), /too large/);
+  } finally { globalThis.fetch = real; }
+});
+
+test('data: one calendar failing keeps the others and marks the result stale; weather that never loads is an empty, stale placeholder', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('open-meteo')) throw new Error('offline');
+    if (String(url).includes('bad')) throw new Error('boom');
+    return new Response(fixture('allday'));
+  };
+  try {
+    const cfg = { weatherLive: true, lat: 41, lon: -96, ical: [{ name: 'Good', url: 'https://x.test/good.ics' }, { name: 'Bad', url: 'https://x.test/bad.ics' }] };
+    const data = createData(cfg, { weather: { sample: true }, calendar: { events: [] } });
+    const w = await data.weather();
+    assert.equal(w.stale, true);
+    assert.equal(w.value.daily.length, 0);
+    assert.equal(w.value.current.temp, null);
+    assert.equal(data.status.weather, 'down');
+    const c = await data.events('2026-10-01', '2026-10-31');
+    assert.equal(c.stale, true);
+    assert.deepEqual(c.value.map((e) => e.calendarName), ['Good', 'Good']);
+    assert.equal(data.status.calendar, 'stale');
+  } finally { globalThis.fetch = real; }
+});
+
+test('weather: a missing temperature stays missing instead of becoming 0 degrees', () => {
+  const w = normalize({
+    current: { time: '2026-10-21T07:15', temperature_2m: null, weather_code: 0 },
+    hourly: { time: ['2026-10-21T07:00', '2026-10-21T08:00'], temperature_2m: [null, 50], weather_code: [0, 0] },
+    daily: { time: ['2026-10-21'], weather_code: [0], temperature_2m_max: [null], temperature_2m_min: [40.4], precipitation_probability_max: [0], sunrise: ['2026-10-21T07:30'], sunset: ['2026-10-21T18:15'] },
+  });
+  assert.equal(w.current.temp, null);
+  assert.equal(w.daily[0].hi, null);
+  assert.equal(w.daily[0].lo, 40);
+  assert.equal(w.hourly[0].temp, null);
 });
 
 test('config: a URL\'s own "=" is not taken for the name separator, and errors never echo the value (it is a credential)', () => {

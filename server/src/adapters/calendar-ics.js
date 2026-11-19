@@ -1,53 +1,85 @@
 // Google Calendar "secret address in iCal format" (read only). The URL is a credential: never log it or put it in an error message.
 import ICAL from 'ical.js';
-import { addKey, dayStart } from '../tz.js';
+import { addKey, dayStart, wallToUtc, zoneFor, knownZone } from '../tz.js';
 import { cached } from '../cache.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const dateStr = (t) => `${t.year}-${pad(t.month)}-${pad(t.day)}`;
+const MAX_ITER = 200_000; // a daily series for 500 years; far beyond real data, only stops a runaway rule
+const warned = new Set();
 
-// shortcut: a TZID with no VTIMEZONE block in the feed is read as floating time (UTC here). Google feeds include the
-// VTIMEZONE blocks, so this is fine until a real feed proves otherwise.
 export function parseIcs(text) {
   const root = new ICAL.Component(ICAL.parse(text));
   root.getAllSubcomponents('vtimezone').forEach((z) => ICAL.TimezoneService.register(z));
-  const masters = {}, lone = [], exceptions = [];
+  const masters = [], byUid = {}, lone = [], exceptions = [];
   root.getAllSubcomponents('vevent').forEach((c) => {
-    const ev = new ICAL.Event(c);
-    if (ev.isRecurrenceException()) exceptions.push(ev); else masters[ev.uid] = ev;
+    // ical.js would otherwise attach EVERY moved/edited instance in the file to EVERY series (ignoring UID); an empty list switches that off
+    const ev = new ICAL.Event(c, { exceptions: [] });
+    if (ev.isRecurrenceException()) exceptions.push(ev);
+    else { masters.push(ev); if (!byUid[ev.uid]) byUid[ev.uid] = ev; } // two events sharing a UID are both kept
   });
-  // moved / edited single instances attach to their series; an orphan exception is shown on its own
-  exceptions.forEach((ex) => { if (masters[ex.uid]) masters[ex.uid].relateException(ex); else lone.push(ex); });
-  return Object.keys(masters).map((k) => masters[k]).concat(lone);
+  // moved / edited single instances attach to their own series (same UID); an orphan exception is shown on its own
+  exceptions.forEach((ex) => { if (byUid[ex.uid]) byUid[ex.uid].relateException(ex); else lone.push(ex); });
+  return masters.concat(lone);
+}
+
+// Milliseconds for a parsed time. A time with a VTIMEZONE (or UTC) converts exactly. A "floating" time, or one whose TZID has no
+// VTIMEZONE block in the feed, comes back from the parser as floating wall-clock time; it is read in its TZID if that is a known
+// IANA/Windows zone name, otherwise in America/Chicago, never in the server's own zone.
+function instant(t, comp, prop) {
+  if (t.zone !== ICAL.Timezone.localTimezone) return t.toJSDate().getTime();
+  const p = comp.getFirstProperty(prop) || comp.getFirstProperty('dtstart');
+  const tzid = p && p.getParameter('tzid');
+  if (tzid && !knownZone(tzid) && !warned.has(tzid)) { warned.add(tzid); console.warn(`calendar: unknown time zone "${tzid}" read as America/Chicago`); }
+  return wallToUtc(t.year, t.month, t.day, t.hour, t.minute, t.second, zoneFor(tzid));
 }
 
 function shape(h, calName) {
   const allDay = h.s.isDate;
-  const start = allDay ? dateStr(h.s) : h.s.toJSDate().toISOString();
-  const end = allDay ? dateStr(h.e) : h.e.toJSDate().toISOString(); // all-day end is exclusive, as in the iCal file
-  const out = { id: h.item.uid + '@' + start, title: h.item.summary || '(No title)', start, end, allDay, location: h.item.location || '', calendarName: calName };
+  const start = allDay ? dateStr(h.s) : new Date(instant(h.s, h.item.component, 'dtstart')).toISOString();
+  const end = allDay ? dateStr(h.e) : new Date(instant(h.e, h.item.component, 'dtend')).toISOString(); // all-day end is exclusive, as in the iCal file
+  const out = { id: `${calName}:${h.item.uid}@${start}`, title: h.item.summary || '(No title)', start, end, allDay, location: h.item.location || '', calendarName: calName };
   const notes = (h.item.description || '').trim();
   if (notes) out.notes = notes.slice(0, 500);
   return out;
 }
+
+const cancelled = (item) => item.component.getFirstPropertyValue('status') === 'CANCELLED';
 
 // Events overlapping the Chicago dates fromKey..toKey (inclusive), recurring series expanded.
 export function expand(events, fromKey, toKey, calName) {
   const from = dayStart(fromKey), to = dayStart(addKey(toKey, 1));
   const out = [];
   for (const ev of events) {
-    if (ev.component.getFirstPropertyValue('status') === 'CANCELLED') continue;
+    if (cancelled(ev)) continue;
     const hits = [];
+    const seenExc = new Set(); // moved/edited instances, so one is never listed twice (normal occurrences all share the master object)
     if (ev.isRecurring()) {
-      const it = ev.iterator();
-      let next, n = 0;
-      // walk the series from its start; a moved instance can land up to 30 days from its original slot
-      while ((next = it.next()) && n++ < 5000 && next.toJSDate().getTime() <= to + 30 * 864e5) {
-        const d = ev.getOccurrenceDetails(next);
-        hits.push({ s: d.startDate, e: d.endDate, item: d.item });
+      const dur = (ev.duration && ev.duration.toSeconds() * 1000) || 0;
+      const rr = ev.component.getFirstPropertyValue('rrule');
+      const until = rr && rr.until ? rr.until.toJSDate().getTime() : null;
+      // A series that ended before the window has nothing to expand; its moved instances are picked up below.
+      if (until === null || until >= from - dur - 864e5) {
+        const it = ev.iterator();
+        let next, n = 0;
+        while ((next = it.next())) {
+          const ms = next.toJSDate().getTime();
+          if (ms > to + 30 * 864e5) break;
+          if (++n > MAX_ITER) { console.warn(`calendar: stopped expanding "${calName}" series after ${MAX_ITER} occurrences`); break; }
+          if (ms < from - dur - 864e5) continue; // long before the window: skip without building the occurrence (cheap)
+          const d = ev.getOccurrenceDetails(next);
+          if (d.item !== ev) { if (seenExc.has(d.item)) continue; seenExc.add(d.item); }
+          hits.push({ s: d.startDate, e: d.endDate, item: d.item });
+        }
       }
+      // Edited/moved instances are checked on their own dates: one can land in the window from a slot far outside it.
+      Object.keys(ev.exceptions || {}).forEach((k) => {
+        const x = ev.exceptions[k];
+        if (!seenExc.has(x)) { seenExc.add(x); hits.push({ s: x.startDate, e: x.endDate, item: x }); }
+      });
     } else hits.push({ s: ev.startDate, e: ev.endDate, item: ev });
     for (const h of hits) {
+      if (cancelled(h.item)) continue; // a single cancelled instance of a series
       const o = shape(h, calName);
       const hit = o.allDay ? o.start <= toKey && o.end > fromKey : Date.parse(o.start) < to && (Date.parse(o.end) > from || Date.parse(o.start) >= from);
       if (hit) out.push(o);
@@ -56,20 +88,45 @@ export function expand(events, fromKey, toKey, calName) {
   return out.sort((a, b) => (a.allDay === b.allDay ? Date.parse(a.start) - Date.parse(b.start) : a.allDay ? -1 : 1));
 }
 
+// Reads a response body but stops (and cancels the download) once it passes maxBytes, so a huge or endless feed can't fill memory.
+async function readCapped(res, maxBytes) {
+  const tooBig = () => new Error('calendar feed too large');
+  if (Number(res.headers.get('content-length')) > maxBytes) throw tooBig();
+  const reader = res.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > maxBytes) { await reader.cancel(); throw tooBig(); }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 // One configured calendar: fetched every 5 minutes, last good copy served if Google is unreachable.
-export function calendarSource({ name, url }) {
+// Expanded windows are remembered until the feed is refetched, so repeated requests don't re-expand every series.
+export function calendarSource({ name, url, maxBytes = 5_000_000 }) {
   const feed = cached(5 * 60_000, async () => {
     let res;
     try { res = await fetch(url, { signal: AbortSignal.timeout(10_000) }); } catch { throw new Error('calendar fetch failed'); }
     if (!res.ok) throw new Error('calendar HTTP ' + res.status);
-    const text = await res.text();
-    if (text.length > 5_000_000) throw new Error('calendar feed too large');
+    const text = await readCapped(res, maxBytes);
     // a web page here means the wrong link was copied (e.g. the "add calendar" link instead of the secret iCal address)
     if (!text.trimStart().startsWith('BEGIN:VCALENDAR')) throw new Error(`calendar "${name}" did not return iCal data (is ICAL_URLS the "Secret address in iCal format", ending in basic.ics?)`);
     return parseIcs(text);
   });
+  let parsed = null;
+  const memo = new Map();
   return async (fromKey, toKey) => {
     const r = await feed();
-    return { events: expand(r.value, fromKey, toKey, name), stale: r.stale };
+    if (r.value !== parsed) { parsed = r.value; memo.clear(); }
+    const k = fromKey + '|' + toKey;
+    if (!memo.has(k)) {
+      if (memo.size >= 20) memo.delete(memo.keys().next().value);
+      memo.set(k, expand(r.value, fromKey, toKey, name));
+    }
+    return { events: memo.get(k), stale: r.stale };
   };
 }
