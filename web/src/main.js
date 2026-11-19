@@ -3,7 +3,7 @@ import '@fontsource/dm-sans/latin-500.css';
 import '@fontsource/dm-sans/latin-700.css';
 import './styles/app.css';
 import { h, keyOf, clockParts, parts } from './util.js';
-import { shouldReload, healthRetryMs } from './reload.js';
+import { shouldReload, healthRetryMs, idleLimitMs } from './reload.js';
 import { req } from './api.js';
 import { S, now, init, refresh, subscribe } from './store.js';
 import { N, go, closeSheet } from './nav.js';
@@ -71,8 +71,7 @@ function tickClock() {
 
 const idleView = () => (dark ? 'night' : 'home');
 const idleFor = () => Date.now() - N.lastTouch;
-// Typing a grocery takes seconds; someone who typed "Mil" and went to answer the door should not lose it after one minute.
-const idleLimit = () => (N.view === 'keyboard' ? 3 : 1) * IDLE_MS;
+const idleLimit = () => idleLimitMs(N.view, IDLE_MS);
 const bootedAt = Date.now();
 
 function setDark(v) {
@@ -121,7 +120,7 @@ function tick() {
   }
 }
 let checking = false, fails = 0, nextCheck = 0;
-const wantReload = () => shouldReload({ upMs: Date.now() - bootedAt, hour: parts(now()).h, idleMs: idleFor(), idleLimitMs: idleLimit(), sheetOpen: !!N.sheetEl, touching: !!N.touching, offline: S.offline });
+const wantReload = () => shouldReload({ upMs: Date.now() - bootedAt, hour: parts(now()).h, idleMs: idleFor(), baseIdleMs: IDLE_MS, nav: N, store: S });
 
 // A change the user just made redraws at once (the next tap must see the new state). Background refreshes wait until
 // no finger has touched the screen for 1.5 s, and never redraw while typing.
