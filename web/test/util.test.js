@@ -1,7 +1,7 @@
 import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow } from '../src/util.js';
+import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow } from '../src/util.js';
 
 test('Chicago dates: the date changes at Chicago midnight, not UTC midnight', () => {
   assert.equal(keyOf(Date.parse('2026-10-22T04:30:00Z')), '2026-10-21'); // 11:30 PM CDT
@@ -41,4 +41,11 @@ test('events on a day: all-day first, then by start time', () => {
   const b = { id: 'b', allDay: false, start: '2026-10-21T09:00:00-05:00', end: '2026-10-21T10:00:00-05:00' };
   const c = { id: 'c', allDay: true, start: '2026-10-21', end: '2026-10-22' };
   assert.deepEqual(eventsOn([a, b, c], '2026-10-21').map((e) => e.id), ['c', 'b', 'a']);
+});
+
+test('out-of-date note: the real age of the data, not the time of the page', () => {
+  const now = new Date('2026-10-21T17:00:00Z'); // noon Chicago
+  assert.equal(ageText('2026-10-21T15:30:00Z', now), '10:30 AM');
+  assert.equal(ageText('2026-10-19T14:05:00Z', now), 'Oct 19 9:05 AM');
+  assert.equal(ageText(null, now), 'no data yet');
 });

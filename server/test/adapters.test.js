@@ -105,10 +105,10 @@ test('cached: a fetcher that throws synchronously does not wedge the cache', asy
 test('cached: serves stale on upstream failure and does not retry right away', async () => {
   let n = 0, fail = false;
   const get = cached(1, async () => { n++; if (fail) throw new Error('down'); return 'good'; });
-  assert.deepEqual(await get(), { value: 'good', stale: false });
+  { const r = await get(); assert.equal(r.value, 'good'); assert.equal(r.stale, false); }
   await new Promise((r) => setTimeout(r, 5));
   fail = true;
-  assert.deepEqual(await get(), { value: 'good', stale: true });
+  { const r = await get(); assert.equal(r.value, 'good'); assert.equal(r.stale, true); }
   await get();
   assert.equal(n, 2); // second stale read did not call upstream again
   const never = cached(1, async () => { throw new Error('down'); });
@@ -208,6 +208,24 @@ test('calendarSource: a feed larger than the cap is refused while streaming', as
   globalThis.fetch = async () => new Response('BEGIN:VCALENDAR\n' + 'x'.repeat(5000));
   try {
     await assert.rejects(calendarSource({ name: 'Big', url: 'https://x.test/a', maxBytes: 1000 })('2026-10-01', '2026-10-02'), /too large/);
+  } finally { globalThis.fetch = real; }
+});
+
+test('stale data carries the time it was really fetched', async () => {
+  const real = globalThis.fetch; let fail = false;
+  globalThis.fetch = async () => { if (fail) throw new Error('down'); return new Response(fixture('allday')); };
+  try {
+    const src = calendarSource({ name: 'F', url: 'https://x.test/a.ics', maxBytes: 5_000_000 });
+    const t0 = Date.now();
+    const fresh = await src('2026-10-01', '2026-10-31');
+    assert.ok(fresh.at >= t0 && fresh.at <= Date.now());
+    const c = cached(1, async () => { if (fail) throw new Error('down'); return 'v'; });
+    const first = await c();
+    await new Promise((r) => setTimeout(r, 5));
+    fail = true;
+    const stale = await c();
+    assert.equal(stale.stale, true);
+    assert.equal(stale.at, first.at); // the age of the data, not of the failed attempt
   } finally { globalThis.fetch = real; }
 });
 

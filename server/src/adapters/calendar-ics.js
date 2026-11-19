@@ -170,6 +170,6 @@ export function calendarSource({ name, url, maxBytes = 5_000_000 }) {
       if (memo.size >= 20) memo.delete(memo.keys().next().value);
       memo.set(k, expand(r.value, fromKey, toKey, name));
     }
-    return { events: memo.get(k), stale: r.stale };
+    return { events: memo.get(k), stale: r.stale, at: r.at };
   };
 }

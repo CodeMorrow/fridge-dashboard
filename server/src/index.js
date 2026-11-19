@@ -54,6 +54,7 @@ const allowedHost = (header) => {
 };
 const validKey = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? '') && addKey(v, 0) === v; // real calendar dates only
 
+const iso = (ms) => (ms ? new Date(ms).toISOString() : null);
 const cleanText = (v) => (typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= 200 ? v.trim() : null);
 const isDate = (v) => v === null || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v));
 
@@ -113,6 +114,8 @@ export const server = createServer(async (req, res) => {
         now, weather: w.value, calendar: { events: c.value }, lists: l.value,
         dinner: mock.dinner, countdowns: mock.countdowns, headsUp: mock.headsUp,
         stale: { weather: w.stale, calendar: c.stale, lists: l.stale },
+        // when each source's data was really fetched (null: never) so an out-of-date note can show its true age
+        asOf: { weather: iso(w.at), calendar: iso(c.at), lists: iso(l.at) },
         updatedAt: new Date().toISOString(),
       });
     }
