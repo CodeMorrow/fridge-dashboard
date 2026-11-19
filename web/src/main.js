@@ -2,7 +2,8 @@ import '@fontsource/dm-sans/latin-400.css';
 import '@fontsource/dm-sans/latin-500.css';
 import '@fontsource/dm-sans/latin-700.css';
 import './styles/app.css';
-import { h, keyOf, clockParts } from './util.js';
+import { h, keyOf, clockParts, parts } from './util.js';
+import { shouldReload } from './reload.js';
 import { S, now, init, refresh, subscribe } from './store.js';
 import { N, go, closeSheet } from './nav.js';
 import { wantDark, applyTheme } from './theme.js';
@@ -69,6 +70,9 @@ function tickClock() {
 
 const idleView = () => (dark ? 'night' : 'home');
 const idleFor = () => Date.now() - N.lastTouch;
+// Typing a grocery takes seconds; someone who typed "Mil" and went to answer the door should not lose it after one minute.
+const idleLimit = () => (N.view === 'keyboard' ? 3 : 1) * IDLE_MS;
+const bootedAt = Date.now();
 
 function setDark(v) {
   dark = v;
@@ -106,9 +110,10 @@ function tick() {
   }
   if (Q.get('view') && !Q.get('idle')) return; // demo mode: stay put
   if (N.sheetEl && idleFor() > IDLE_MS) closeSheet(); // a forgotten detail sheet must not sit over the dashboard
-  if (N.view !== 'home' && N.view !== 'night' && idleFor() > IDLE_MS) go(idleView());
+  if (N.view !== 'home' && N.view !== 'night' && idleFor() > idleLimit()) go(idleView());
   else if (N.view === 'home' && dark && idleFor() > IDLE_MS && !N.sheetEl) go('night');
   themeTick();
+  if (shouldReload({ upMs: Date.now() - bootedAt, hour: parts(now()).h, idleMs: idleFor(), idleLimitMs: IDLE_MS, sheetOpen: !!N.sheetEl, touching: !!N.touching })) location.reload();
 }
 
 // A change the user just made redraws at once (the next tap must see the new state). Background refreshes wait until

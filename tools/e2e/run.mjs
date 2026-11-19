@@ -122,6 +122,13 @@ try {
   await sleep(4500);
   ok('an event sheet closes itself after the idle time', (await ev(`!document.querySelector('.scrim')`)));
 
+  // ---------- typing is not thrown away after the normal idle time
+  await open('/?idle=2&view=keyboard&list=groceries&text=Mil');
+  await sleep(3500); // past the 2 s idle limit of other views, inside the keyboard's 3x
+  ok('keyboard: a typed draft survives the normal idle time', (await ev(`!!document.querySelector('.kbd') && document.querySelector('.field .txt').textContent === 'Mil'`)));
+  await sleep(4500); // beyond 3x: someone really left
+  ok('keyboard: an abandoned draft is dropped after a longer idle time', (await ev(`!document.querySelector('.kbd') && !!document.querySelector('.week')`)));
+
   // ---------- failure handling
   await open('/?view=list&list=nope');
   ok('a view that cannot be built shows a message, not a blank screen', (await ev(`document.body.textContent.includes('Something went wrong')`)));
