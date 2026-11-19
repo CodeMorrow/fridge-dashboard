@@ -205,3 +205,12 @@ test('the clock anchors on when the server answered, not on a "now" taken before
   await refresh();
   assert.ok(Math.abs(now().getTime() - Date.now()) < 2000); // no step back by the upstream wait
 });
+
+test('a repeating task the server left unchecked is what a later failed check rolls back to', async () => {
+  repeating = true;
+  await setChecked('groceries', 'a', true); // the server answers checked:false with the next date
+  fail = 'POST';
+  await setChecked('groceries', 'a', true);
+  assert.equal(find('a').checked, false); // not the checked:true that was sent the first time
+  assert.equal(find('a').due, '2026-10-28');
+});

@@ -111,7 +111,11 @@ async function change(list, id, patch, call) {
   it.chain = task.catch(() => {});
   try {
     const r = await task;
-    if (r !== null && S.srv && S.srv[list] && S.srv[list][it.id]) Object.assign(S.srv[list][it.id], patch); // the server has it now
+    const s = r !== null && S.srv && S.srv[list] && S.srv[list][it.id];
+    if (s) { // the server has it now, as it answered (a repeating task comes back unchecked with a new date)
+      Object.assign(s, patch);
+      ['checked', 'due', 'content'].forEach((k) => { if (r && r[k] !== undefined) s[k] = r[k]; });
+    }
     return r;
   } catch (e) {
     const truth = (S.srv && S.srv[list] && S.srv[list][it.id]) || old;
