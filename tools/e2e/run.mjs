@@ -25,8 +25,8 @@ const cleanup = () => { procs.forEach((p) => { try { p.kill(); } catch {} }); tr
 process.on('exit', cleanup);
 
 try {
-  await until(async () => (await fetch(base + '/api/health')).ok, 10000, 'server');
-  const tabs = await until(async () => { const t = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json`)).json(); return t.find((x) => x.type === 'page') && t; }, 15000, 'chrome');
+  await until(async () => (await fetch(base + '/api/health')).ok, 30000, 'server');
+  const tabs = await until(async () => { const t = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json`)).json(); return t.find((x) => x.type === 'page') && t; }, 60000, 'chrome'); // a cold CI runner can take a while to start Chrome (one run timed out at 15 s)
   const ws = new WebSocket(tabs.find((t) => t.type === 'page').webSocketDebuggerUrl);
   await new Promise((r) => (ws.onopen = r));
   let id = 0; const waits = {};
