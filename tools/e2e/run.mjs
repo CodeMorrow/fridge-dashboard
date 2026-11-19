@@ -78,8 +78,13 @@ try {
   await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await sleep(300);
   await clickText('Delete', '.act'); await sleep(100);
   ok('edit sheet: first Delete tap only arms', (await ev(`[...document.querySelectorAll('.act')].some((x) => x.textContent.includes('Tap again'))`)));
+  await clickText('Tap again to delete', '.act'); await sleep(150); // too quick: a double-tap by accident
+  ok('edit sheet: an immediate second tap does not delete', !!(await byName('Bread')));
+  await sleep(3400);
+  ok('edit sheet: the armed Delete disarms itself after a few seconds', (await ev(`[...document.querySelectorAll('.act')].some((x) => x.textContent.trim() === 'Delete')`)));
+  await clickText('Delete', '.act'); await sleep(600);
   await clickText('Tap again to delete', '.act'); await sleep(500);
-  ok('edit sheet: second tap deletes on the server', !(await byName('Bread')));
+  ok('edit sheet: a deliberate second tap deletes on the server', !(await byName('Bread')));
   await clickText('Add item', 'button'); await sleep(300);
   ok('keyboard: opens with a store row', (await ev(`!!document.querySelector('.kbd') && [...document.querySelectorAll('.lab2')].some((x) => x.textContent === 'Store')`)));
   await clickText('Hy-Vee', '.chip2'); await sleep(100);
