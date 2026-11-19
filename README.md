@@ -1,6 +1,6 @@
 # Fridge Dashboard
 
-Touchscreen family dashboard for a 10.1" Android photo frame, served by a small home server. See PLAN.md.
+Touchscreen family dashboard for a 15.6" Android photo frame, served by a small home server. See PLAN.md.
 
 ## Run
 

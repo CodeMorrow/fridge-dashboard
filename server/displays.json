@@ -1,8 +1,8 @@
 {
   "fridge": {
     "id": "fridge",
-    "name": "Fridge frame",
-    "size": { "width": 1280, "height": 800 },
+    "name": "Fridge frame (15.6" Pastigio, CSS px size to confirm)",
+    "size": { "width": 1920, "height": 1080 },
     "rootFontPx": 16,
     "layout": "A",
     "nightLayout": "B",

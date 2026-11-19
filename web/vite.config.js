@@ -1,5 +1,5 @@
 export default {
   server: { proxy: { '/api': 'http://127.0.0.1:8080' } },
-  // Old-engine default; Phase 5 may tighten this to ES5 if we fall back to WebView 44.
-  build: { outDir: 'dist', emptyOutDir: true, target: 'es2015' },
+  // Floor is WebView 61 (Pastigio M15R5 family); confirm with the Phase 5 probe.
+  build: { outDir: 'dist', emptyOutDir: true, target: ['chrome61', 'safari11'] },
 };
