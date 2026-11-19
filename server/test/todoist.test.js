@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTodoist } from '../src/adapters/todoist.js';
 import { createTodoistLists } from '../src/lists.js';
@@ -88,10 +88,11 @@ test('adapter: a rate-limit retry waits at most 3 seconds, however long Todoist 
   f.rate429 = 1;
   f.retryAfter = 100; // Todoist says "come back in 100 s"
   const { td } = setup(f);
-  const t0 = Date.now();
-  assert.equal((await td.activeTasks('pg')).length, 1);
-  const ms = Date.now() - t0;
-  assert.ok(ms >= 2900 && ms < 30_000, `waited ${ms} ms`); // capped near 3 s, not the 100 s asked for; generous upper bound so a loaded runner does not flake
+  const waits = [];
+  const real = globalThis.setTimeout;
+  mock.method(globalThis, 'setTimeout', (fn, ms, ...a) => { waits.push(ms); return real(fn, 0, ...a); }); // record the wait, don't sit through it
+  try { assert.equal((await td.activeTasks('pg')).length, 1); } finally { mock.restoreAll(); }
+  assert.deepEqual(waits, [3000]); // capped at 3 s, not the 100 s asked for (and well inside the page's own timeout)
 });
 
 test('adapter: lists projects for the setup helper', async () => {
