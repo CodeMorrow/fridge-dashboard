@@ -107,15 +107,16 @@ export function createTodoistLists(td, projects, now = Date.now) {
     // before reporting failure: a retry would otherwise create a duplicate. We only ever answer with a task we can tell is NEW (not in a
     // fresh list taken just before the add) and that is the only match; with no baseline, or several look-alikes, we report failure
     // rather than guess. A 4xx means Todoist refused it, so there is nothing to find.
+    // Both reads go straight to Todoist: the cache would hand back an old copy when Todoist is unreachable, and an old copy as the
+    // baseline would make a task a phone added meanwhile look like ours.
     add: (name, content, sectionId) => wrap(async () => {
       let known = null;
-      try { caches[name].reset(); known = new Set((await caches[name]()).value.items.map((i) => i.id)); } catch { /* no baseline: no recovery */ }
+      try { known = new Set((await td.activeTasks(projects[name])).map((t) => t.id)); } catch { /* no baseline: no recovery */ }
       let t;
       try { t = await td.add(content, projects[name], sectionId); } catch (e) {
         if ((e.status >= 400 && e.status < 500) || !known) throw e;
-        caches[name].reset();
         let mine = [];
-        try { mine = (await caches[name]()).value.items.filter((i) => !i.checked && i.content === content && (i.sectionId || null) === (sectionId || null) && !known.has(i.id)); } catch { /* still unreachable */ }
+        try { mine = (await td.activeTasks(projects[name])).filter((x) => x.content === content && (x.section_id || null) === (sectionId || null) && !known.has(x.id)); } catch { /* still unreachable */ }
         if (mine.length !== 1) throw e;
         t = { id: mine[0].id, content: mine[0].content };
       } finally { caches[name].reset(); }

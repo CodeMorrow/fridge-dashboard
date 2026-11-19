@@ -290,6 +290,22 @@ test('lists: a lost add is never answered with a guess (no baseline, or several 
   assert.equal(f.tasks.filter((t) => t.content === 'Eggs').length, 2);
 });
 
+test('lists: a lost add is not answered with a phone\'s task when the baseline read fails (the stale cache is no baseline)', async () => {
+  const f = fakeTodoist();
+  const { lists } = setup(f);
+  await lists.snapshot(); // warm cache: no Milk yet
+  f.seed('phone1', 'Milk', 'pg'); // a phone adds Milk
+  const real = f.fetch;
+  let reads = 0;
+  f.fetch = async (url, init) => {
+    const p = new URL(url).pathname;
+    if (init.method === 'GET' && p === '/api/v1/tasks' && reads++ < 1) throw new Error('read failed'); // the baseline read
+    if (init.method === 'POST' && p === '/api/v1/tasks') throw new Error('answer lost'); // our add never got through
+    return real(url, init);
+  };
+  await assert.rejects(lists.add('groceries', 'Milk'), (e) => e.status === 502);
+});
+
 test('lists: a multi-step edit that fails halfway still refreshes from Todoist (no stale cache)', async () => {
   const f = fakeTodoist();
   f.sections.push({ id: 'sA', name: 'Hy-Vee', project_id: 'pg', section_order: 1 });
