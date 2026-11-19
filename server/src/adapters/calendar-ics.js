@@ -145,8 +145,9 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
     }
     } catch (e) { logOnce('exp:' + uidOf(ev.component) + e.message, `calendar: skipped event ${uidOf(ev.component)} while expanding: ${short(e.message)}`); }
   }
-  if (out.length > MAX_OUT) { logOnce('out:' + calName, `calendar: "${short(calName, 40)}" has more than ${MAX_OUT} events in one window; the rest were dropped`); out.length = MAX_OUT; }
-  return out.sort((a, b) => (a.allDay === b.allDay ? Date.parse(a.start) - Date.parse(b.start) : a.allDay ? -1 : 1));
+  out.sort((a, b) => (a.allDay === b.allDay ? Date.parse(a.start) - Date.parse(b.start) : a.allDay ? -1 : 1)); // before cutting, so the earliest are kept
+  if (out.length > MAX_OUT) { logOnce('out:' + calName, `calendar: "${short(calName, 40)}" has more than ${MAX_OUT} events in one window; the latest were dropped`); out.length = MAX_OUT; }
+  return out;
 }
 
 // One configured calendar: fetched every 5 minutes, last good copy served if Google is unreachable.

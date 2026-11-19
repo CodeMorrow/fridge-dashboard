@@ -54,6 +54,17 @@ test('a feed with hundreds of long-running series expands in well under a second
   assert.ok(ms < 1500, `expanding took ${ms} ms`);
 });
 
+test('when a window has too many events, the earliest are kept whatever order the feed lists them in', () => {
+  const quiet = console.warn; console.warn = () => {};
+  try {
+    const busy = Array.from({ length: 6 }, (_, i) => vevent(`h${i}@t`, ':20261101T060000Z', ':20261101T061500Z', 'FREQ=HOURLY')); // ~980 each in the window
+    const early = ['BEGIN:VEVENT', 'UID:early@t', 'DTSTAMP:20260101T000000Z', 'DTSTART:20261031T150000Z', 'DTEND:20261031T160000Z', 'SUMMARY:early', 'END:VEVENT'].join('\n');
+    const out = expand(parseIcs(feed(...busy, early)), '2026-10-31', '2026-12-11', 'X');
+    assert.equal(out.length, 5000);
+    assert.equal(out[0].title, 'early');
+  } finally { console.warn = quiet; }
+});
+
 test('a moved instance is listed once whatever zone its RECURRENCE-ID is written in', () => {
   const ov = (uid, rid) => ['BEGIN:VEVENT', `UID:${uid}`, 'DTSTAMP:20260101T000000Z', `RECURRENCE-ID${rid}`, 'DTSTART;TZID=America/Chicago:20261120T130000', 'DTEND;TZID=America/Chicago:20261120T140000', `SUMMARY:moved ${uid}`, 'END:VEVENT'].join('\n');
   const chi = [';TZID=America/Chicago:20260101T090000', ';TZID=America/Chicago:20260101T100000'];
