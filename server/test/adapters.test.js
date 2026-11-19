@@ -74,6 +74,25 @@ test('calendarSource: an HTML page (wrong link) gives a clear error, not a parse
   } finally { globalThis.fetch = real; }
 });
 
+test('cached: concurrent callers share one fetch; a down upstream is not hammered even with no good value yet; reset() discards a fetch that was already running', async () => {
+  let n = 0;
+  const slow = cached(1000, async () => { n++; await new Promise((r) => setTimeout(r, 20)); return 'v'; });
+  await Promise.all([slow(), slow(), slow(), slow(), slow()]);
+  assert.equal(n, 1);
+  let m = 0;
+  const down = cached(1000, async () => { m++; throw new Error('down'); });
+  for (let i = 0; i < 5; i++) await assert.rejects(down(), /down/);
+  assert.equal(m, 1); // backoff applies even before the first success
+  let version = 'before-write', calls = 0;
+  const c = cached(1000, async () => { calls++; const v = version; await new Promise((r) => setTimeout(r, 30)); return v; });
+  const running = c(); // starts reading the pre-write value
+  version = 'after-write';
+  c.reset(); // a write happened meanwhile
+  assert.equal((await running).value, 'before-write');
+  assert.equal((await c()).value, 'after-write'); // the old result was not cached
+  assert.equal(calls, 2);
+});
+
 test('cached: serves stale on upstream failure and does not retry right away', async () => {
   let n = 0, fail = false;
   const get = cached(1, async () => { n++; if (fail) throw new Error('down'); return 'good'; });
@@ -106,10 +125,20 @@ test('weather: Open-Meteo response maps to the contract', () => {
   assert.equal(wmoText(80), 'Showers');
 });
 
+test('config: a URL\'s own "=" is not taken for the name separator, and errors never echo the value (it is a credential)', () => {
+  const secret = 'https://calendar.google.com/calendar/ical/x%40y.com/private-FAKETOKEN123/basic.ics?cid=1';
+  assert.deepEqual(parseIcalUrls(secret), [{ name: 'Calendar', url: secret }]);
+  assert.deepEqual(parseIcalUrls('Family=' + secret), [{ name: 'Family', url: secret }]);
+  assert.deepEqual(parseIcalUrls('"Family=' + secret + '"'), [{ name: 'Family', url: secret }]); // quoted .env value
+  for (const bad of [secret.replace('https', 'http'), 'Family=ftp://x/private-FAKETOKEN123', 'private-FAKETOKEN123']) {
+    assert.throws(() => parseIcalUrls(bad), (e) => /entry 1 is not a valid https URL/.test(e.message) && !/FAKETOKEN|google|ftp/.test(e.message));
+  }
+});
+
 test('config: ICAL_URLS parsing', () => {
   assert.deepEqual(parseIcalUrls('Family=https://x.test/a.ics?k=1, Mary=webcal://y.test/b.ics'), [{ name: 'Family', url: 'https://x.test/a.ics?k=1' }, { name: 'Mary', url: 'https://y.test/b.ics' }]);
   assert.deepEqual(parseIcalUrls(''), []);
-  assert.throws(() => parseIcalUrls('Bad=http://x.test/a.ics'), /https/);
+  assert.throws(() => parseIcalUrls('Bad=http://x.test/a.ics'), /not a valid https URL/);
 });
 
 test('tz: Chicago midnight across DST changes', () => {

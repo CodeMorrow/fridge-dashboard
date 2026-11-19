@@ -28,6 +28,7 @@ const sendJson = (res, status, body) => {
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
+    if (req.headers['content-length'] && !/^application\/json/i.test(req.headers['content-type'] || '')) return reject(Object.assign(new Error('JSON body required'), { status: 415 }));
     let size = 0;
     const chunks = [];
     req.on('data', (c) => {
@@ -35,11 +36,23 @@ function readBody(req) {
       if (size > 10_000) { reject(Object.assign(new Error('too large'), { status: 413 })); req.destroy(); } else chunks.push(c);
     });
     req.on('end', () => {
-      try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}); } catch { reject(Object.assign(new Error('bad json'), { status: 400 })); }
+      try {
+        const j = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {};
+        if (typeof j !== 'object' || j === null || Array.isArray(j)) throw new Error('not an object');
+        resolve(j);
+      } catch { reject(Object.assign(new Error('bad json'), { status: 400 })); }
     });
     req.on('error', reject);
   });
 }
+
+// Host check: a request addressed to a host NAME we don't know is refused (DNS rebinding). IP literals and localhost are fine.
+const allowedHost = (header) => {
+  if (!header) return false;
+  const name = (header.startsWith('[') ? header.slice(0, header.indexOf(']') + 1) : header.split(':')[0]).toLowerCase();
+  return name === 'localhost' || name.startsWith('[') || /^\d{1,3}(\.\d{1,3}){3}$/.test(name) || config.allowedHosts.includes(name);
+};
+const validKey = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? '') && addKey(v, 0) === v; // real calendar dates only
 
 const cleanText = (v) => (typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= 200 ? v.trim() : null);
 const isDate = (v) => v === null || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v));
@@ -71,7 +84,8 @@ async function listRoute(req, res, m) {
 }
 
 async function sendStatic(res, pathname) {
-  const rel = normalize(decodeURIComponent(pathname === '/' ? '/index.html' : pathname));
+  let rel;
+  try { rel = normalize(decodeURIComponent(pathname === '/' ? '/index.html' : pathname)); } catch { return sendJson(res, 400, { error: 'bad path' }); }
   const file = join(DIST, rel);
   if (file !== DIST && !file.startsWith(DIST + sep)) return sendJson(res, 403, { error: 'forbidden' });
   try {
@@ -85,8 +99,11 @@ async function sendStatic(res, pathname) {
 
 export const server = createServer(async (req, res) => {
   try {
+    if (!allowedHost(req.headers.host)) return sendJson(res, 403, { error: 'bad host' });
     const url = new URL(req.url, 'http://x');
     const { pathname } = url;
+    // Writes need a custom header: a web page on another site can't send it without a CORS preflight, which we never grant (CSRF).
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers['x-dashboard'] !== '1') return sendJson(res, 403, { error: 'missing x-dashboard header' });
     if (req.method === 'GET' && pathname === '/api/health') return sendJson(res, 200, { ok: true, upstream: { ...data.status, lists: lists.status() } });
     if (req.method === 'GET' && pathname === '/api/state') {
       const now = MOCK_NOW === 'real' ? new Date().toISOString() : MOCK_NOW;
@@ -101,8 +118,7 @@ export const server = createServer(async (req, res) => {
     }
     if (req.method === 'GET' && pathname === '/api/calendar') {
       const [from, to] = [url.searchParams.get('from'), url.searchParams.get('to')];
-      const ok = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? '');
-      if (!ok(from) || !ok(to) || to < from || (Date.parse(to) - Date.parse(from)) / 864e5 > 42) return sendJson(res, 400, { error: 'bad range' });
+      if (!validKey(from) || !validKey(to) || to < from || (Date.parse(to) - Date.parse(from)) / 864e5 > 41) return sendJson(res, 400, { error: 'bad range' }); // at most 42 days
       return sendJson(res, 200, { events: (await data.events(from, to)).value });
     }
     const d = pathname.match(/^\/api\/display\/([\w-]+)$/);

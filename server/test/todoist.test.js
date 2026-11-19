@@ -156,6 +156,17 @@ test('lists: add into a section, move between sections, move out of all sections
   assert.equal(f.tasks.find((t) => t.id === it.id).section_id, null);
 });
 
+test('lists: made-up ids cannot multiply Todoist requests (forced reloads are rate limited)', async () => {
+  const f = fakeTodoist();
+  f.seed('a', 'Eggs', 'pg');
+  const { lists } = setup(f);
+  await lists.snapshot();
+  const before = f.calls.length;
+  for (let i = 0; i < 20; i++) await assert.rejects(lists.check('groceries', 'bogus' + i, true), (e) => e.status === 404);
+  for (let i = 0; i < 20; i++) assert.equal(await lists.sectionOk('groceries', 'nope' + i), false);
+  assert.ok(f.calls.length - before <= 8, `used ${f.calls.length - before} upstream calls for 40 bad requests`);
+});
+
 test('lists: a section created on a phone is picked up without waiting for the 5-minute cache', async () => {
   const f = fakeTodoist();
   const { lists } = setup(f);

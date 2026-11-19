@@ -1,5 +1,6 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { server, resetLists } from '../src/index.js';
 
 let base;
@@ -33,7 +34,8 @@ test('calendar range filters events and rejects bad ranges', async () => {
   assert.equal((await fetch(`${base}/api/calendar?from=2026-01-01&to=2026-12-31`)).status, 400);
 });
 
-const call = (method, path, body) => fetch(`${base}${path}`, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+const H = { 'x-dashboard': '1', 'content-type': 'application/json' };
+const call = (method, path, body) => fetch(`${base}${path}`, { method, headers: body === undefined ? { 'x-dashboard': '1' } : H, body: body === undefined ? undefined : JSON.stringify(body) });
 const items = async (list) => (await (await fetch(`${base}/api/state`)).json()).lists[list].items;
 
 test('list items: add, check, rename, due, delete', async () => {
@@ -57,7 +59,7 @@ test('list validation: bad content, unknown item, due only on todos', async () =
   assert.equal((await call('PATCH', '/api/lists/groceries/items/g1', { due: '2026-10-22' })).status, 400);
   assert.equal((await call('PATCH', '/api/lists/todos/items/t1', { due: '2026-10-22' })).status, 200);
   assert.equal((await call('PATCH', '/api/lists/todos/items/t1', { due: 'tomorrow' })).status, 400);
-  assert.equal((await fetch(`${base}/api/lists/groceries/items`, { method: 'POST', body: '{bad' })).status, 400);
+  assert.equal((await fetch(`${base}/api/lists/groceries/items`, { method: 'POST', headers: H, body: '{bad' })).status, 400);
 });
 
 test('sections: items carry sectionId, can be added into and moved between stores; unknown sections refused', async () => {
@@ -74,4 +76,44 @@ test('sections: items carry sectionId, can be added into and moved between store
   assert.equal((await call('POST', '/api/lists/groceries/items', { content: 'Rice', sectionId: 'nope' })).status, 400);
   assert.equal((await call('PATCH', `/api/lists/groceries/items/${item.id}`, { sectionId: 7 })).status, 400);
   assert.equal((await call('POST', '/api/lists/groceries/items', { content: 'Plain' })).status, 201); // no section is fine
+});
+
+// ---- request safety (no-auth LAN API) ----
+const raw = (path, { method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {
+  const u = new URL(base);
+  const r = http.request({ host: u.hostname, port: u.port, path, method, headers }, (res) => { let d = ''; res.on('data', (c) => (d += c)); res.on('end', () => resolve({ status: res.statusCode, body: d })); });
+  r.on('error', reject);
+  r.end(body);
+});
+
+test('safety: writes without the x-dashboard header are refused (cross-site forgery); reads are not affected', async () => {
+  const forged = await fetch(`${base}/api/lists/groceries/items`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{"content":"pwned"}' });
+  assert.equal(forged.status, 403);
+  assert.equal((await fetch(`${base}/api/lists/groceries/items/g1/check`, { method: 'POST' })).status, 403); // simple no-body POST
+  assert.equal((await items('groceries')).some((i) => i.content === 'pwned'), false);
+  assert.equal((await fetch(`${base}/api/health`)).status, 200);
+});
+
+test('safety: a JSON body is required, and it must be an object', async () => {
+  const plain = await fetch(`${base}/api/lists/groceries/items`, { method: 'POST', headers: { 'x-dashboard': '1', 'content-type': 'text/plain' }, body: '{"content":"x"}' });
+  assert.equal(plain.status, 415);
+  for (const bad of ['null', '[1]', '"str"', '7']) {
+    assert.equal((await fetch(`${base}/api/lists/groceries/items`, { method: 'POST', headers: H, body: bad })).status, 400, bad);
+    assert.equal((await fetch(`${base}/api/lists/groceries/items/g1`, { method: 'PATCH', headers: H, body: bad })).status, 400, bad);
+  }
+});
+
+test('safety: requests addressed to an unknown host name are refused (DNS rebinding); IPs and localhost are fine', async () => {
+  assert.equal((await raw('/api/state', { headers: { host: 'evil.example.com' } })).status, 403);
+  assert.equal((await raw('/api/state', { headers: { host: 'evil.example.com:8080' } })).status, 403);
+  assert.equal((await raw('/api/state', { headers: { host: '192.168.50.20:8080' } })).status, 200);
+  assert.equal((await raw('/api/state', { headers: { host: 'localhost:8080' } })).status, 200);
+  assert.equal((await raw('/api/state', { headers: { host: '[::1]:8080' } })).status, 200);
+});
+
+test('validation: malformed URL escapes and impossible dates are 400, not 500', async () => {
+  assert.equal((await raw('/%E0%A4%A')).status, 400);
+  assert.equal((await fetch(`${base}/api/calendar?from=2026-02-31&to=2026-03-02`)).status, 400);
+  assert.equal((await fetch(`${base}/api/calendar?from=2026-10-01&to=2026-11-11`)).status, 200); // 42 days inclusive
+  assert.equal((await fetch(`${base}/api/calendar?from=2026-10-01&to=2026-11-12`)).status, 400); // 43 days
 });

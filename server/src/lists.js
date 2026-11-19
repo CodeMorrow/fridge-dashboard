@@ -63,10 +63,14 @@ export function createTodoistLists(td, projects, now = Date.now) {
   // translate upstream failures: a missing task is a 404, anything else is "bad gateway" (the page rolls back and shows a toast)
   const wrap = async (fn) => { try { return await fn(); } catch (e) { throw apiError(e.status === 404 ? 404 : 502, e.status === 404 ? 'no such item' : 'todoist: ' + e.message); } };
   const has = (r, id) => r.value.items.some((i) => i.id === id);
-  // only touch tasks that belong to the list in the URL (refetch once on a miss: another phone may have just added it)
+  // A miss may mean another phone just added the task, so we refetch once. At most one forced refetch per list every 30 s:
+  // otherwise a client sending made-up ids could burn the family's Todoist request budget.
+  const forced = {};
+  const mayForce = (key) => { const t = Date.now(); if (forced[key] && t - forced[key] < 30_000) return false; forced[key] = t; return true; };
+  // only touch tasks that belong to the list in the URL
   async function ensure(name, id) {
     let r = await caches[name]();
-    if (!has(r, id)) { caches[name].reset(); r = await caches[name](); }
+    if (!has(r, id) && mayForce('items:' + name)) { caches[name].reset(); r = await caches[name](); }
     if (!has(r, id)) throw notFound();
   }
 
@@ -87,7 +91,7 @@ export function createTodoistLists(td, projects, now = Date.now) {
     async sectionOk(name, sid) {
       if (sid === null) return true;
       let m = await getMeta(name);
-      if (!m.sections.some((s) => s.id === sid)) { meta[name].reset(); m = await getMeta(name); }
+      if (!m.sections.some((s) => s.id === sid) && mayForce('meta:' + name)) { meta[name].reset(); m = await getMeta(name); }
       return m.sections.some((s) => s.id === sid);
     },
     add: (name, content, sectionId) => wrap(async () => { const t = await td.add(content, projects[name], sectionId); caches[name].reset(); return { id: t.id, content: t.content, checked: false, due: null, sectionId: sectionId || null, parentId: null }; }),

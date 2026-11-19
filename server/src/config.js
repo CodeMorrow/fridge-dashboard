@@ -7,17 +7,22 @@ const envFile = fileURLToPath(new URL('../.env', import.meta.url));
 try {
   if (process.env.NODE_ENV !== 'test') for (const line of readFileSync(envFile, 'utf8').split('\n')) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
-    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2];
+    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^(["'])(.*)\1$/, '$2'); // KEY="value" -> value
   }
 } catch { /* no .env yet, fine */ }
 
 // ICAL_URLS="Family=https://...,Mary=https://..." (name before the first "="). webcal:// is read as https://.
+// The name can't contain : / ? # so a URL's own "=" (for example ?cid=1) is never mistaken for the separator.
+// Errors never include any part of the value: it is a credential.
 export function parseIcalUrls(s) {
-  return (s || '').split(',').map((x) => x.trim()).filter(Boolean).map((entry) => {
-    const i = entry.indexOf('=');
-    const name = i > 0 ? entry.slice(0, i).trim() : 'Calendar';
-    const url = (i > 0 ? entry.slice(i + 1) : entry).trim().replace(/^webcal:\/\//i, 'https://');
-    if (!/^https:\/\//.test(url)) throw new Error(`ICAL_URLS: "${name}" is not an https URL`);
+  const unquote = (x) => x.trim().replace(/^(["'])(.*)\1$/, '$2').trim();
+  return (s || '').split(',').map(unquote).filter(Boolean).map((entry, i) => {
+    const m = entry.match(/^([^=:/?#]+)=(.+)$/);
+    const name = m ? m[1].trim() : 'Calendar';
+    const url = unquote(m ? m[2] : entry).replace(/^webcal:\/\//i, 'https://');
+    let ok = false;
+    try { ok = new URL(url).protocol === 'https:'; } catch { /* not a URL */ }
+    if (!ok) throw new Error(`ICAL_URLS entry ${i + 1} is not a valid https URL`);
     return { name, url };
   });
 }
@@ -45,4 +50,6 @@ export const config = {
   lon: num('LON', -95.9345, -180, 180),
   ical: parseIcalUrls(process.env.ICAL_URLS),
   todoist: parseTodoist(process.env),
+  // Host names the server answers to (IP addresses and localhost are always fine). Blocks DNS-rebinding from a web page.
+  allowedHosts: (process.env.ALLOWED_HOSTS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
 };
