@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { S, setState, init, addItem, setChecked, rename, remove, refresh, subscribe, now } from '../src/store.js';
 
 // A small fake of the dashboard server, with delays and failures we control.
-let db, log, fail, failOnce, delay, stateDelay, repeating, n, stateNow, hang, releaseHang, stateGets;
+let db, log, fail, failOnce, delay, stateDelay, repeating, n, stateNow, stateUpdatedAt, hang, releaseHang, stateGets;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 beforeEach(() => {
   db = [{ id: 'a', content: 'Milk', checked: false, sectionId: null }, { id: 'b', content: 'Eggs', checked: false, sectionId: null }];
-  log = []; fail = null; failOnce = null; stateNow = null; hang = false; stateGets = 0; delay = {}; stateDelay = 0; repeating = false; n = 0;
+  log = []; fail = null; failOnce = null; stateNow = null; stateUpdatedAt = null; hang = false; stateGets = 0; delay = {}; stateDelay = 0; repeating = false; n = 0;
   setState({ lists: { groceries: { items: JSON.parse(JSON.stringify(db)) } } });
   toasts.length = 0;
 });
@@ -19,7 +19,7 @@ globalThis.fetch = async (url, init = {}) => {
   const ok = (body, status = 200) => new Response(JSON.stringify(body), { status });
   if (method === 'GET') {
     if (path === '/api/display/fridge') return new Response('{"id":"fridge"}');
-    const snapshot = JSON.stringify({ now: stateNow || new Date().toISOString(), lists: { groceries: { items: db } } });
+    const snapshot = JSON.stringify({ now: stateNow || new Date().toISOString(), updatedAt: stateUpdatedAt || undefined, lists: { groceries: { items: db } } });
     if (path === '/api/state') stateGets++;
     if (hang) await new Promise((r) => { releaseHang = r; }); // holds the answer until the test lets go
     if (stateDelay) await sleep(stateDelay);
@@ -196,4 +196,12 @@ test('a write that settles while a slow refresh is out still gets its re-read', 
   await r; // the old answer is dropped: it predates the write
   await sleep(1500); // the re-read queued behind it
   assert.equal(find('a').content, 'Oat milk');
+});
+
+test('the clock anchors on when the server answered, not on a "now" taken before its slow upstream fetches', async () => {
+  await init('fridge');
+  stateNow = new Date(Date.now() - 8000).toISOString(); // "now" was read 8 s before the reply went out
+  stateUpdatedAt = new Date().toISOString();
+  await refresh();
+  assert.ok(Math.abs(now().getTime() - Date.now()) < 2000); // no step back by the upstream wait
 });

@@ -41,7 +41,9 @@ export async function refresh() {
     if (busy || wseq !== mine) return;
     setState(st);
     S.offline = false;
-    if (!S.fixedClock && st.now !== S.lastNow) S.skew = Date.parse(st.now) - Date.now(); // a pinned "now" never changes: leave the local clock alone
+    // a pinned "now" never changes: leave the local clock alone. Otherwise anchor on updatedAt, stamped as the reply went out:
+    // "now" is taken before the server's upstream fetches (up to ~10 s), so it would step the clock backwards.
+    if (!S.fixedClock && st.now !== S.lastNow) S.skew = Date.parse(st.updatedAt || st.now) - Date.now();
     S.lastNow = st.now;
   } catch (e) { S.offline = true; } finally {
     refreshing = false;
