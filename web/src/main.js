@@ -4,6 +4,7 @@ import '@fontsource/dm-sans/latin-700.css';
 import './styles/app.css';
 import { h, keyOf, clockParts, parts } from './util.js';
 import { shouldReload } from './reload.js';
+import { req } from './api.js';
 import { S, now, init, refresh, subscribe } from './store.js';
 import { N, go, closeSheet } from './nav.js';
 import { wantDark, applyTheme } from './theme.js';
@@ -113,8 +114,13 @@ function tick() {
   if (N.view !== 'home' && N.view !== 'night' && idleFor() > idleLimit()) go(idleView());
   else if (N.view === 'home' && dark && idleFor() > IDLE_MS && !N.sheetEl) go('night');
   themeTick();
-  if (shouldReload({ upMs: Date.now() - bootedAt, hour: parts(now()).h, idleMs: idleFor(), idleLimitMs: IDLE_MS, sheetOpen: !!N.sheetEl, touching: !!N.touching })) location.reload();
+  if (!checking && wantReload()) {
+    checking = true; // only reload once the server answers: if it is down, try again next tick
+    req('GET', '/api/health', null, 5000).then(() => { checking = false; if (wantReload()) location.reload(); }, () => { checking = false; });
+  }
 }
+let checking = false;
+const wantReload = () => shouldReload({ upMs: Date.now() - bootedAt, hour: parts(now()).h, idleMs: idleFor(), idleLimitMs: idleLimit(), sheetOpen: !!N.sheetEl, touching: !!N.touching, offline: S.offline });
 
 // A change the user just made redraws at once (the next tap must see the new state). Background refreshes wait until
 // no finger has touched the screen for 1.5 s, and never redraw while typing.
