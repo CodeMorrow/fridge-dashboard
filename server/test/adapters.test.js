@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseIcs, expand, calendarSource } from '../src/adapters/calendar-ics.js';
+import { parseIcs, expand, calendarSource, resetLogOnce } from '../src/adapters/calendar-ics.js';
 import { normalize, wmoText } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
 import { parseIcalUrls } from '../src/config.js';
@@ -258,6 +258,37 @@ test('a UTF-8 byte-order mark, CRLF line endings and folded lines are all read c
     const r = await calendarSource({ name: 'F', url: 'https://x.test/a.ics' })('2026-10-07', '2026-10-14');
     assert.equal(r.events.length, 2);
   } finally { globalThis.fetch = real; }
+});
+
+test('"this and all future" edits apply to every occurrence they cover, not just the first', () => {
+  const evs = run('range', '2026-11-19', '2026-11-26').filter((e) => e.title.startsWith('Standup'));
+  assert.deepEqual(evs.map((e) => e.title), ['Standup', 'Standup', 'Standup (later)', 'Standup (later)', 'Standup (later)']); // Nov 20, 21, then 22, 23, 24
+  assert.deepEqual(evs.map((e) => e.start.slice(0, 10)), ['2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24']);
+});
+
+test('bad data is bounded: an end before the start is repaired and a runaway rule cannot flood the response', () => {
+  const quiet = console.warn; const seen = [];
+  console.warn = (m) => seen.push(m);
+  resetLogOnce();
+  try {
+    const evs = run('range', '2026-11-20', '2026-11-21');
+    const back = evs.find((e) => e.title === 'Ends before it starts');
+    assert.equal(back.end, back.start);
+    const backAll = evs.find((e) => e.title === 'All-day ends before it starts');
+    assert.equal(backAll.end, '2026-11-22');
+    assert.ok(evs.filter((e) => e.title === 'Runaway rule').length <= 1000);
+    assert.ok(seen.some((m) => /more than 1000 events/.test(m)));
+    const before = seen.length;
+    run('range', '2026-11-20', '2026-11-21'); // the same problem again is not announced again
+    assert.equal(seen.length, before);
+  } finally { console.warn = quiet; }
+});
+
+test('very long titles and locations are cut', () => {
+  const big = 'x'.repeat(5000);
+  const text = `BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:l@t\nDTSTAMP:20260101T000000Z\nDTSTART:20261120T150000Z\nDTEND:20261120T160000Z\nSUMMARY:${big}\nLOCATION:${big}\nEND:VEVENT\nEND:VCALENDAR`;
+  const [e] = expand(parseIcs(text), '2026-11-20', '2026-11-20', 'X');
+  assert.ok(e.title.length <= 200 && e.location.length <= 200);
 });
 
 test('config: a URL\'s own "=" is not taken for the name separator, and errors never echo the value (it is a credential)', () => {

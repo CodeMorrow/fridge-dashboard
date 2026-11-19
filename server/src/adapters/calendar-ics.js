@@ -5,6 +5,8 @@ import { cached } from '../cache.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const dateStr = (t) => `${t.year}-${pad(t.month)}-${pad(t.day)}`;
+const MAX_HITS = 1000; // events one series may add to one window (a FREQ=SECONDLY rule would otherwise emit hundreds of thousands)
+const MAX_OUT = 5000; // and events returned for one window in total
 const MAX_ITER = 200_000; // a daily series for 500 years; far beyond real data, only stops a runaway rule
 // Problems in a feed repeat on every refresh; say each one once. Messages are cut short (parser errors can echo a whole bad line).
 const logged = new Set();
@@ -13,6 +15,7 @@ function logOnce(key, msg) {
   if (logged.size > 500) logged.clear();
   if (!logged.has(key)) { logged.add(key); console.warn(short(msg, 200)); }
 }
+export const resetLogOnce = () => logged.clear(); // tests only
 const uidOf = (comp) => short(comp.getFirstPropertyValue('uid') || '?', 60);
 
 // One unreadable event (bad date, bad rule, no start) must never take the rest of the calendar with it.
@@ -63,7 +66,16 @@ function shape(h, calName) {
   const allDay = h.s.isDate;
   const start = allDay ? dateStr(h.s) : new Date(instant(h.s, h.item.component, 'dtstart')).toISOString();
   const end = allDay ? dateStr(h.e) : new Date(instant(h.e, h.item.component, 'dtend')).toISOString(); // all-day end is exclusive, as in the iCal file
-  const out = { id: `${calName}:${h.item.uid}@${start}`, title: h.item.summary || '(No title)', start, end, allDay, location: h.item.location || '', calendarName: calName };
+  const ok = allDay ? end > start : Date.parse(end) >= Date.parse(start);
+  const out = {
+    id: `${calName}:${h.item.uid}@${start}`,
+    title: short(h.item.summary || '(No title)', 200),
+    start,
+    end: ok ? end : allDay ? addKey(start, 1) : start, // an end before the start (bad data) becomes a zero-length / one-day event
+    allDay,
+    location: short(h.item.location || '', 200),
+    calendarName: calName,
+  };
   const notes = (h.item.description || '').trim();
   if (notes) out.notes = notes.slice(0, 500);
   return out;
@@ -97,7 +109,7 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
     try {
     if (cancelled(ev)) continue;
     const hits = [];
-    const seenExc = new Set(); // moved/edited instances, so one is never listed twice (normal occurrences all share the master object)
+    const seenRid = new Set(); // occurrence ids already listed, so a moved instance is never listed twice
     if (ev.isRecurring()) {
       const dur = (ev.duration && ev.duration.toSeconds() * 1000) || 0;
       const rr = ev.component.getFirstPropertyValue('rrule');
@@ -111,15 +123,16 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
           if (ms > to + 30 * 864e5) break;
           if (++n > MAX_ITER) { logOnce('iter:' + uidOf(ev.component), `calendar: stopped expanding series ${uidOf(ev.component)} after ${MAX_ITER} occurrences`); break; }
           if (ms < from - dur - 864e5) continue; // long before the window: skip without building the occurrence (cheap)
+          if (hits.length >= MAX_HITS) { logOnce('hits:' + uidOf(ev.component), `calendar: series ${uidOf(ev.component)} produced more than ${MAX_HITS} events in one window; the rest were dropped`); break; }
           const d = ev.getOccurrenceDetails(next);
-          if (d.item !== ev) { if (seenExc.has(d.item)) continue; seenExc.add(d.item); }
+          seenRid.add(String(d.recurrenceId || next));
           hits.push({ s: d.startDate, e: d.endDate, item: d.item });
         }
       }
       // Edited/moved instances are checked on their own dates: one can land in the window from a slot far outside it.
       Object.keys(ev.exceptions || {}).forEach((k) => {
         const x = ev.exceptions[k];
-        if (!seenExc.has(x)) { seenExc.add(x); hits.push({ s: x.startDate, e: x.endDate, item: x }); }
+        if (!seenRid.has(String(x.recurrenceId))) { seenRid.add(String(x.recurrenceId)); hits.push({ s: x.startDate, e: x.endDate, item: x }); }
       });
     } else hits.push({ s: ev.startDate, e: ev.endDate, item: ev });
     for (const h of hits) {
@@ -130,6 +143,7 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
     }
     } catch (e) { logOnce('exp:' + uidOf(ev.component) + e.message, `calendar: skipped event ${uidOf(ev.component)} while expanding: ${short(e.message)}`); }
   }
+  if (out.length > MAX_OUT) { logOnce('out:' + calName, `calendar: "${short(calName, 40)}" has more than ${MAX_OUT} events in one window; the rest were dropped`); out.length = MAX_OUT; }
   return out.sort((a, b) => (a.allDay === b.allDay ? Date.parse(a.start) - Date.parse(b.start) : a.allDay ? -1 : 1));
 }
 
