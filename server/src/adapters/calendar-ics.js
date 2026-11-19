@@ -6,21 +6,46 @@ import { cached } from '../cache.js';
 const pad = (n) => String(n).padStart(2, '0');
 const dateStr = (t) => `${t.year}-${pad(t.month)}-${pad(t.day)}`;
 const MAX_ITER = 200_000; // a daily series for 500 years; far beyond real data, only stops a runaway rule
-const warned = new Set();
+// Problems in a feed repeat on every refresh; say each one once. Messages are cut short (parser errors can echo a whole bad line).
+const logged = new Set();
+const short = (s, n = 120) => String(s).replace(/\s+/g, ' ').slice(0, n);
+function logOnce(key, msg) {
+  if (logged.size > 500) logged.clear();
+  if (!logged.has(key)) { logged.add(key); console.warn(short(msg, 200)); }
+}
+const uidOf = (comp) => short(comp.getFirstPropertyValue('uid') || '?', 60);
 
+// One unreadable event (bad date, bad rule, no start) must never take the rest of the calendar with it.
 export function parseIcs(text) {
-  const root = new ICAL.Component(ICAL.parse(text));
-  root.getAllSubcomponents('vtimezone').forEach((z) => ICAL.TimezoneService.register(z));
+  text = text.replace(/^\uFEFF/, ''); // a UTF-8 byte-order mark would make the parser fail on the first line
+  let root;
+  try { root = new ICAL.Component(ICAL.parse(text)); } catch (e) { return parseIcs(dropUnreadable(text)); } // some event has text the parser rejects
+  root.getAllSubcomponents('vtimezone').forEach((z) => { try { ICAL.TimezoneService.register(z); } catch (e) { logOnce('vtz', `calendar: a time zone definition was ignored: ${short(e.message)}`); } });
   const masters = [], byUid = {}, lone = [], exceptions = [];
   root.getAllSubcomponents('vevent').forEach((c) => {
-    // ical.js would otherwise attach EVERY moved/edited instance in the file to EVERY series (ignoring UID); an empty list switches that off
-    const ev = new ICAL.Event(c, { exceptions: [] });
-    if (ev.isRecurrenceException()) exceptions.push(ev);
-    else { masters.push(ev); if (!byUid[ev.uid]) byUid[ev.uid] = ev; } // two events sharing a UID are both kept
+    try {
+      // ical.js would otherwise attach EVERY moved/edited instance in the file to EVERY series (ignoring UID); an empty list switches that off
+      const ev = new ICAL.Event(c, { exceptions: [] });
+      if (!ev.startDate) throw new Error('no start time');
+      if (ev.isRecurrenceException()) exceptions.push(ev);
+      else { masters.push(ev); if (!byUid[ev.uid]) byUid[ev.uid] = ev; } // two events sharing a UID are both kept
+    } catch (e) { logOnce('ev:' + uidOf(c) + e.message, `calendar: skipped event ${uidOf(c)}: ${short(e.message)}`); }
   });
   // moved / edited single instances attach to their own series (same UID); an orphan exception is shown on its own
   exceptions.forEach((ex) => { if (byUid[ex.uid]) byUid[ex.uid].relateException(ex); else lone.push(ex); });
   return masters.concat(lone);
+}
+
+// The parser rejected the file as a whole. Parse each VEVENT block on its own (with the file's time zones) and keep the ones that read.
+function dropUnreadable(text) {
+  const zones = (text.match(/BEGIN:VTIMEZONE[\s\S]*?END:VTIMEZONE/g) || []).join('\r\n');
+  const wrap = (body) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${zones}\r\n${body}\r\nEND:VCALENDAR`;
+  let bad = 0;
+  const good = (text.match(/BEGIN:VEVENT[\s\S]*?END:VEVENT/g) || []).filter((block) => {
+    try { ICAL.parse(wrap(block)); return true; } catch (e) { bad++; logOnce('blk' + short(e.message, 60), `calendar: skipped an unreadable event: ${short(e.message)}`); return false; }
+  });
+  if (!good.length && bad) throw new Error('calendar feed could not be read');
+  return wrap(good.join('\r\n'));
 }
 
 // Milliseconds for a parsed time. A time with a VTIMEZONE (or UTC) converts exactly. A "floating" time, or one whose TZID has no
@@ -30,7 +55,7 @@ function instant(t, comp, prop) {
   if (t.zone !== ICAL.Timezone.localTimezone) return t.toJSDate().getTime();
   const p = comp.getFirstProperty(prop) || comp.getFirstProperty('dtstart');
   const tzid = p && p.getParameter('tzid');
-  if (tzid && !knownZone(tzid) && !warned.has(tzid)) { warned.add(tzid); console.warn(`calendar: unknown time zone "${tzid}" read as America/Chicago`); }
+  if (tzid && !knownZone(tzid)) logOnce('tz:' + tzid, `calendar: unknown time zone "${short(tzid, 40)}" read as America/Chicago`);
   return wallToUtc(t.year, t.month, t.day, t.hour, t.minute, t.second, zoneFor(tzid));
 }
 
@@ -69,6 +94,7 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
   const from = dayStart(fromKey), to = dayStart(addKey(toKey, 1));
   const out = [];
   for (const ev of events) {
+    try {
     if (cancelled(ev)) continue;
     const hits = [];
     const seenExc = new Set(); // moved/edited instances, so one is never listed twice (normal occurrences all share the master object)
@@ -83,7 +109,7 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
         while ((next = it.next())) {
           const ms = next.toJSDate().getTime();
           if (ms > to + 30 * 864e5) break;
-          if (++n > MAX_ITER) { console.warn(`calendar: stopped expanding "${calName}" series after ${MAX_ITER} occurrences`); break; }
+          if (++n > MAX_ITER) { logOnce('iter:' + uidOf(ev.component), `calendar: stopped expanding series ${uidOf(ev.component)} after ${MAX_ITER} occurrences`); break; }
           if (ms < from - dur - 864e5) continue; // long before the window: skip without building the occurrence (cheap)
           const d = ev.getOccurrenceDetails(next);
           if (d.item !== ev) { if (seenExc.has(d.item)) continue; seenExc.add(d.item); }
@@ -102,6 +128,7 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
       const hit = o.allDay ? o.start <= toKey && o.end > fromKey : Date.parse(o.start) < to && (Date.parse(o.end) > from || Date.parse(o.start) >= from);
       if (hit) out.push(o);
     }
+    } catch (e) { logOnce('exp:' + uidOf(ev.component) + e.message, `calendar: skipped event ${uidOf(ev.component)} while expanding: ${short(e.message)}`); }
   }
   return out.sort((a, b) => (a.allDay === b.allDay ? Date.parse(a.start) - Date.parse(b.start) : a.allDay ? -1 : 1));
 }
@@ -130,7 +157,7 @@ export function calendarSource({ name, url, maxBytes = 5_000_000 }) {
     let res;
     try { res = await fetch(url, { signal: AbortSignal.timeout(10_000) }); } catch { throw new Error('calendar fetch failed'); }
     if (!res.ok) throw new Error('calendar HTTP ' + res.status);
-    const text = await readCapped(res, maxBytes);
+    const text = (await readCapped(res, maxBytes)).replace(/^\uFEFF/, '');
     // a web page here means the wrong link was copied (e.g. the "add calendar" link instead of the secret iCal address)
     if (!text.trimStart().startsWith('BEGIN:VCALENDAR')) throw new Error(`calendar "${name}" did not return iCal data (is ICAL_URLS the "Secret address in iCal format", ending in basic.ics?)`);
     return parseIcs(text);

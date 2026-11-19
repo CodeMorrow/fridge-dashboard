@@ -237,6 +237,29 @@ test('weather: a missing temperature stays missing instead of becoming 0 degrees
   assert.equal(w.hourly[0].temp, null);
 });
 
+test('one unreadable event never takes the rest of the calendar with it (bad date, bad rule, no start, garbage line)', () => {
+  const quiet = console.warn; const seen = [];
+  console.warn = (m) => seen.push(m);
+  try {
+    const evs = run('malformed', '2026-11-19', '2026-11-22');
+    assert.deepEqual(evs.map((e) => e.title).sort(), ['Good one', 'Good two']);
+    assert.ok(seen.length > 0 && seen.every((m) => m.length <= 200)); // problems are reported, briefly, by UID
+  } finally { console.warn = quiet; }
+});
+
+test('a UTF-8 byte-order mark, CRLF line endings and folded lines are all read correctly', async () => {
+  const base = fixture('allday');
+  const crlf = base.replace(/\n/g, '\r\n').replace('SUMMARY:Book fair', 'SUMMARY:Book fair with a very long title\r\n  that continues on the next line');
+  const withBom = '\uFEFF' + crlf;
+  assert.deepEqual(expand(parseIcs(withBom), '2026-10-07', '2026-10-07', 'X').map((e) => e.title), ['Book fair with a very long title that continues on the next line']);
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response(withBom); // the same file served by a server that adds a BOM
+  try {
+    const r = await calendarSource({ name: 'F', url: 'https://x.test/a.ics' })('2026-10-07', '2026-10-14');
+    assert.equal(r.events.length, 2);
+  } finally { globalThis.fetch = real; }
+});
+
 test('config: a URL\'s own "=" is not taken for the name separator, and errors never echo the value (it is a credential)', () => {
   const secret = 'https://calendar.google.com/calendar/ical/x%40y.com/private-FAKETOKEN123/basic.ics?cid=1';
   assert.deepEqual(parseIcalUrls(secret), [{ name: 'Calendar', url: secret }]);
