@@ -65,6 +65,7 @@ test('an empty edit is refused and changes nothing; due dates must be real dates
 });
 
 test('a client can only make so many changes a minute; reads are not limited', async () => {
+  if (!process.env.WRITE_LIMIT) assert.equal(config.writeLimit, 20); // default: keeps one busy client well inside Todoist's request budget
   const limit = config.writeLimit;
   config.writeLimit = 3;
   try {

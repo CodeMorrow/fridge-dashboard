@@ -50,7 +50,7 @@ export const config = {
   lon: num('LON', -95.9345, -180, 180),
   ical: parseIcalUrls(process.env.ICAL_URLS),
   todoist: parseTodoist(process.env),
-  writeLimit: num('WRITE_LIMIT', 120, 1, 100000), // list changes per minute per client
+  writeLimit: num('WRITE_LIMIT', 20, 1, 100000), // list changes per minute per client; an add costs Todoist 2 requests (4 with the next read)
   // Host names the server answers to (IP addresses and localhost are always fine). Blocks DNS-rebinding from a web page.
   allowedHosts: (process.env.ALLOWED_HOSTS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
 };

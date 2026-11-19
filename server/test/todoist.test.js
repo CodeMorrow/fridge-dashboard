@@ -200,8 +200,10 @@ test('lists: cached for 55 s, refetched after a write', async () => {
   const after1 = f.calls.length;
   await lists.snapshot();
   assert.equal(f.calls.length, after1);
+  const before = f.calls.length;
   const added = await lists.add('groceries', 'Oat milk');
   assert.equal(added.content, 'Oat milk');
+  assert.deepEqual(f.calls.slice(before).map((c) => c.split('?')[0]), ['GET /tasks', 'POST /tasks'], 'an add costs one baseline read and the POST');
   const { value } = await lists.snapshot();
   assert.ok(value.groceries.items.some((i) => i.content === 'Oat milk'));
   assert.ok(f.calls.length > after1);
