@@ -32,7 +32,8 @@ try {
   const ws = new WebSocket(tabs.find((t) => t.type === 'page').webSocketDebuggerUrl);
   await new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('CDP websocket open timed out')), 10000); ws.onopen = () => { clearTimeout(t); res(); }; ws.onerror = ws.onclose = () => { clearTimeout(t); rej(new Error('CDP websocket failed to open')); }; });
   let id = 0; const waits = {};
-  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && waits[d.id]) waits[d.id](d); };
+  let onEvent = null;
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && waits[d.id]) waits[d.id](d); else if (d.method && onEvent) onEvent(d); };
   await sleep(500); if (died) throw new Error(died + ' (ports in use?)'); // if we lost the port race, the checks above hit someone else's server/Chrome
   const send = (method, params) => new Promise((r, rej) => { const i = ++id; const t = setTimeout(() => rej(new Error('CDP ' + method + ' timed out (chrome gone?)')), 30000); waits[i] = (d) => { clearTimeout(t); r(d); }; ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 400)); return r.result.result.value; };
@@ -42,6 +43,7 @@ try {
   const groceries = async () => (await state()).lists.groceries;
   const byName = async (n) => (await groceries()).items.find((i) => i.content === n);
   await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); // a fixed, known viewport: headless windows are not exactly the size asked for
 
   // ---------- home, navigation, theme
   await open('/?view=home');
@@ -53,6 +55,11 @@ try {
   const tooSmall = await ev(`(() => { const bad = []; for (const sel of ['.evb', '.moreln', '.lhead', '.hd', '.pill', '.round', '.lcard .mini .btn', '.cell']) for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.height && r.height < 55.5) bad.push(sel + ' ' + Math.round(r.height)); } return bad; })()`);
   ok('home: tap targets are at least 56 px high', tooSmall.length === 0, tooSmall.slice(0, 4).join(', '));
   ok('home: checkboxes are 44 px', (await ev(`[...document.querySelectorAll('.cb')].every((e) => e.getBoundingClientRect().width >= 43.5)`)));
+
+  ok('home: long event titles are cut after two lines', (await ev(`(() => { const n = document.querySelector('.evb .n'); const s = getComputedStyle(n); return s.webkitLineClamp === '2' && s.overflow === 'hidden'; })()`)));
+
+  const fits = await ev(`(() => { const col = document.querySelectorAll('.day')[0]; const evs = col.querySelector('.evs'); col.querySelectorAll('.evb .n').forEach((n) => { n.textContent = 'A very long event title that keeps going '.repeat(5); }); const box = evs.getBoundingClientRect(); const rows = [...col.querySelectorAll('.evb')].map((b) => Math.round(b.getBoundingClientRect().bottom)); return { fits: rows.every((b) => b <= box.bottom + 1), card: Math.round(box.bottom), rows, nHeight: Math.round(col.querySelector('.evb .n').getBoundingClientRect().height) }; })()`);
+  ok('home: with very long titles both events still fit inside their card', fits.fits, JSON.stringify(fits));
 
   // ---------- groceries list: grouped by store, instant response, keyboard, edit sheet
   await open('/?view=list&list=groceries');
@@ -75,8 +82,17 @@ try {
   await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await sleep(300);
   await clickText('Delete', '.act'); await sleep(100);
   ok('edit sheet: first Delete tap only arms', (await ev(`[...document.querySelectorAll('.act')].some((x) => x.textContent.includes('Tap again'))`)));
+  await clickText('Tap again to delete', '.act'); await sleep(150); // too quick: a double-tap by accident
+  ok('edit sheet: an immediate second tap does not delete', !!(await byName('Bread')));
+  await sleep(3400);
+  ok('edit sheet: the armed Delete disarms itself after a few seconds', (await ev(`[...document.querySelectorAll('.act')].some((x) => x.textContent.trim() === 'Delete')`)));
+  await clickText('Delete', '.act'); await sleep(100); // arm, then go rename and cancel: the reopened sheet must not still be armed
+  await ev(`document.querySelector('.sheet .btn.input').click()`); await sleep(300);
+  await clickText('Cancel', '.hdr button'); await sleep(300);
+  ok('edit sheet: an armed Delete is disarmed after a trip to the keyboard', (await ev(`[...document.querySelectorAll('.sheet .act')].some((x) => x.textContent.trim() === 'Delete')`)));
+  await clickText('Delete', '.act'); await sleep(600);
   await clickText('Tap again to delete', '.act'); await sleep(500);
-  ok('edit sheet: second tap deletes on the server', !(await byName('Bread')));
+  ok('edit sheet: a deliberate second tap deletes on the server', !(await byName('Bread')));
   await clickText('Add item', 'button'); await sleep(300);
   ok('keyboard: opens with a store row', (await ev(`!!document.querySelector('.kbd') && [...document.querySelectorAll('.lab2')].some((x) => x.textContent === 'Store')`)));
   await clickText('Hy-Vee', '.chip2'); await sleep(100);
@@ -124,6 +140,31 @@ try {
   ok('an event sheet opens', (await ev(`!!document.querySelector('.scrim')`)));
   await sleep(4500);
   ok('an event sheet closes itself after the idle time', (await ev(`!document.querySelector('.scrim')`)));
+
+  // ---------- typing is not thrown away after the normal idle time
+  await open('/?idle=2&view=keyboard&list=groceries&text=Mil');
+  await sleep(3500); // past the 2 s idle limit of other views, inside the keyboard's 3x
+  ok('keyboard: a typed draft survives the normal idle time', (await ev(`!!document.querySelector('.kbd') && document.querySelector('.field .txt').textContent === 'Mil'`)));
+  await sleep(4500); // beyond 3x: someone really left
+  ok('keyboard: an abandoned draft is dropped after a longer idle time', (await ev(`!document.querySelector('.kbd') && !!document.querySelector('.week')`)));
+
+  // ---------- data the page doesn't expect: the state without any weather section must not blank a screen
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*api/state*', requestStage: 'Response' }] });
+  onEvent = async (d) => {
+    if (d.method !== 'Fetch.requestPaused') return;
+    const id = d.params.requestId;
+    const body = JSON.parse(Buffer.from((await send('Fetch.getResponseBody', { requestId: id })).result.body, 'base64').toString());
+    delete body.weather;
+    await send('Fetch.fulfillRequest', { requestId: id, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify(body)).toString('base64') });
+  };
+  await open('/?view=forecast');
+  ok('forecast: without weather data it shows a page, not a blank screen', (await ev(`!!document.querySelector('h1') && document.querySelector('h1').textContent === 'Forecast' && document.body.textContent.includes('No more hourly data')`)));
+  await open('/?theme=dark&view=night');
+  ok('night: without weather data it shows dashes, not a blank screen', (await ev(`!!document.querySelector('.bigclock') && document.body.textContent.includes('–')`)));
+  await open('/?view=home');
+  ok('home: without weather data the week still shows', (await ev(`document.querySelectorAll('.day').length === 7`)));
+  await send('Fetch.disable');
+  onEvent = null;
 
   // ---------- failure handling
   await open('/?view=list&list=nope');

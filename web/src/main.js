@@ -2,7 +2,9 @@ import '@fontsource/dm-sans/latin-400.css';
 import '@fontsource/dm-sans/latin-500.css';
 import '@fontsource/dm-sans/latin-700.css';
 import './styles/app.css';
-import { h, keyOf, clockParts } from './util.js';
+import { h, keyOf, clockParts, parts } from './util.js';
+import { shouldReload, healthRetryMs, idleLimitMs } from './reload.js';
+import { req } from './api.js';
 import { S, now, init, refresh, subscribe } from './store.js';
 import { N, go, closeSheet } from './nav.js';
 import { wantDark, applyTheme } from './theme.js';
@@ -69,6 +71,8 @@ function tickClock() {
 
 const idleView = () => (dark ? 'night' : 'home');
 const idleFor = () => Date.now() - N.lastTouch;
+const idleLimit = () => idleLimitMs(N.view, IDLE_MS);
+const bootedAt = Date.now();
 
 function setDark(v) {
   dark = v;
@@ -106,10 +110,17 @@ function tick() {
   }
   if (Q.get('view') && !Q.get('idle')) return; // demo mode: stay put
   if (N.sheetEl && idleFor() > IDLE_MS) closeSheet(); // a forgotten detail sheet must not sit over the dashboard
-  if (N.view !== 'home' && N.view !== 'night' && idleFor() > IDLE_MS) go(idleView());
+  if (N.view !== 'home' && N.view !== 'night' && idleFor() > idleLimit()) go(idleView());
   else if (N.view === 'home' && dark && idleFor() > IDLE_MS && !N.sheetEl) go('night');
   themeTick();
+  if (!checking && Date.now() >= nextCheck && wantReload()) {
+    checking = true; // only reload once the server answers: if it is down, ask again after a growing wait
+    req('GET', '/api/health', null, 5000).then(() => { checking = false; fails = 0; if (wantReload()) location.reload(); },
+      () => { checking = false; nextCheck = Date.now() + healthRetryMs(++fails); });
+  }
 }
+let checking = false, fails = 0, nextCheck = 0;
+const wantReload = () => shouldReload({ upMs: Date.now() - bootedAt, hour: parts(now()).h, idleMs: idleFor(), baseIdleMs: IDLE_MS, nav: N, store: S });
 
 // A change the user just made redraws at once (the next tap must see the new state). Background refreshes wait until
 // no finger has touched the screen for 1.5 s, and never redraw while typing.

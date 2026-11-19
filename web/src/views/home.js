@@ -1,6 +1,6 @@
 import { h, keyOf, addKey, dayLabel, eventsOn, evTime } from '../util.js';
 import { wx } from '../icons.js';
-import { S, now, setChecked } from '../store.js';
+import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go } from '../nav.js';
 import { ico, clock, pill, roundBtn, box, openItems, sortedOpen, staleNote } from './shared.js';
 import { gameLabel } from '../theme.js';
@@ -46,7 +46,7 @@ function listCard(list, title) {
 export function home(dark) {
   const st = S.st, today = keyOf(now());
   const w = {};
-  st.weather.daily.forEach((x) => { w[x.date] = x; });
+  weatherOf(st).daily.forEach((x) => { w[x.date] = x; });
   const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addKey(today, i));
   return h('div', { class: 'screen' },
     h('div', { class: 'hdr' },

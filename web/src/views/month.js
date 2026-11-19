@@ -1,4 +1,4 @@
-import { h, keyOf, addKey, dow, dayNum, eventsOn, evTime, fmtTime, longDate, MONTHS_LONG, DAYS, pad } from '../util.js';
+import { h, keyOf, addKey, dow, dayNum, bucketByDay, fmtTime, longDate, MONTHS_LONG, DAYS, pad } from '../util.js';
 import { now, calendar } from '../store.js';
 import { N, go } from '../nav.js';
 import { clock, pill, roundBtn } from './shared.js';
@@ -25,11 +25,12 @@ export function month() {
     calendar(gridStart, gridEnd).then((ev) => done(ev, false), () => done(params.events || [], true));
   }
   const events = params.events || [];
+  if (params.byDayOf !== events) { params.byDayOf = events; params.byDay = bucketByDay(events, gridStart, gridEnd); } // once per fetch, not once per redraw
   const cells = [];
   for (let i = 0; i < rows * 7; i++) {
     const k = addKey(gridStart, i);
     const out = k.slice(0, 7) !== ym;
-    const evs = out ? [] : eventsOn(events, k);
+    const evs = out ? [] : params.byDay[k] || [];
     cells.push(h('button', { class: 'btn cell' + (out ? ' out' : '') + (k === today ? ' today' : ''), type: 'button', 'aria-label': longDate(k), onclick: () => daySheet(k, events) },
       h('span', { class: 'num' + (k === today ? ' today' : '') }, dayNum(k)),
       evs.slice(0, 2).map((e) => h('span', { class: 'ev' }, short(e))),
