@@ -122,7 +122,9 @@ async function change(list, id, patch, call) {
     const s = r !== null && S.srv && S.srv[list] && S.srv[list][it.id];
     if (s) { // the server has it now, as it answered (a repeating task comes back unchecked with a new date)
       Object.assign(s, patch);
+      const due = s.due;
       ['checked', 'due', 'content'].forEach((k) => { if (r && r[k] !== undefined) s[k] = r[k]; });
+      if (r && r.checked && r.due === null && !('due' in patch)) s.due = due; // a completed record carries due:null; its date still stands
     }
     return r;
   } catch (e) {

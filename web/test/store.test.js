@@ -1,14 +1,14 @@
 import { toasts } from './dom-stub.js';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { S, setState, init, addItem, setChecked, rename, remove, refresh, subscribe, now } from '../src/store.js';
+import { S, setState, init, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue } from '../src/store.js';
 
 // A small fake of the dashboard server, with delays and failures we control.
-let db, log, fail, failOnce, delay, stateDelay, repeating, n, stateNow, stateUpdatedAt, hang, releaseHang, stateGets;
+let db, log, fail, failOnce, delay, stateDelay, repeating, n, stateNow, stateUpdatedAt, hang, releaseHang, stateGets, completedDueNull;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 beforeEach(() => {
   db = [{ id: 'a', content: 'Milk', checked: false, sectionId: null }, { id: 'b', content: 'Eggs', checked: false, sectionId: null }];
-  log = []; fail = null; failOnce = null; stateNow = null; stateUpdatedAt = null; hang = false; stateGets = 0; delay = {}; stateDelay = 0; repeating = false; n = 0;
+  log = []; fail = null; failOnce = null; stateNow = null; stateUpdatedAt = null; hang = false; stateGets = 0; completedDueNull = false; delay = {}; stateDelay = 0; repeating = false; n = 0;
   setState({ lists: { groceries: { items: JSON.parse(JSON.stringify(db)) } } });
   toasts.length = 0;
 });
@@ -33,7 +33,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (method === 'POST' && path.endsWith('/items')) { const it = { id: 'real' + ++n, content: JSON.parse(init.body).content, checked: false, sectionId: JSON.parse(init.body).sectionId || null }; db.push(it); return ok(it, 201); }
   const id = path.split('/')[5];
   const it = db.find((x) => x.id === id);
-  if (method === 'POST' && /\/(check|uncheck)$/.test(path)) { const c = path.endsWith('/check'); if (repeating && c) return ok({ id, checked: false, due: '2026-10-28' }); it.checked = c; return ok({ id, checked: c }); }
+  if (method === 'POST' && /\/(check|uncheck)$/.test(path)) { const c = path.endsWith('/check'); if (repeating && c) return ok({ id, checked: false, due: '2026-10-28' }); it.checked = c; return ok(completedDueNull && c ? { id, checked: true, due: null } : { id, checked: c }); }
   if (method === 'PATCH') { Object.assign(it, JSON.parse(init.body)); return ok(it); }
   if (method === 'DELETE') { db.splice(db.indexOf(it), 1); return ok({ ok: true }); }
   return ok({}, 404);
@@ -240,6 +240,15 @@ test('a repeating task the server left unchecked is what a later failed check ro
   await setChecked('groceries', 'a', true);
   assert.equal(find('a').checked, false); // not the checked:true that was sent the first time
   assert.equal(find('a').due, '2026-10-28');
+});
+
+test('checking a dated to-do (the reply says due:null) keeps its date as the truth a later failed date change rolls back to', async () => {
+  setState({ lists: { groceries: { items: [{ id: 'a', content: 'Milk', checked: false, due: '2026-11-20', sectionId: null }] } } });
+  completedDueNull = true;
+  await setChecked('groceries', 'a', true);
+  fail = 'PATCH';
+  await setDue('groceries', 'a', '2026-11-25');
+  assert.equal(find('a').due, '2026-11-20'); // not null
 });
 
 test('renaming a row while its add is still out: the new name stays on screen when the add answers', async () => {
