@@ -59,3 +59,7 @@ The server caches each list for 55 s, so every display polling within the same m
 ## Workflow
 
 Work happens in pull requests: one task per branch, small commits that each build and pass `npm test`, the PR template filled in, CI green, and a review before merge (never straight to `main`, and never merged by the author without independent review or John's approval). New or changed screens are mocked on the design canvas first; see `design/README.md`.
+
+## Who can change the lists (read this before the frame goes on the network)
+
+The dashboard has no login, by design: it is meant for an isolated segment of the home network (the frame's own guest network, see PLAN.md section 4). **Any device that can reach the server can add, rename, check off and delete items in the shared Todoist lists, and a delete cannot be undone from the dashboard.** What is in place: writes must come from the dashboard page itself (a custom header, JSON bodies; other web pages cannot forge them), requests addressed to unknown host names are refused, and each client may make at most `WRITE_LIMIT` changes a minute (default 120). What is not: authentication. Keep the frame and the server off any network that guests use.
