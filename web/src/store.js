@@ -89,8 +89,10 @@ export async function addItem(list, content, sectionId) {
   emit('local');
   tmp.pending = write(() => req('POST', '/api/lists/' + list + '/items', sectionId ? { content, sectionId } : { content }));
   try {
-    Object.assign(tmp, await tmp.pending);
-    if (S.srv && S.srv[list]) S.srv[list][tmp.id] = { content: tmp.content, checked: false, due: tmp.due === undefined ? null : tmp.due, sectionId: tmp.sectionId };
+    const r = await tmp.pending;
+    tmp.id = r.id; // only the id (and date) from the reply: a rename or check made while the add was out must stay on screen
+    if (r.due !== undefined) tmp.due = r.due;
+    if (S.srv && S.srv[list]) S.srv[list][tmp.id] = { content: r.content === undefined ? content : r.content, checked: !!r.checked, due: r.due === undefined ? null : r.due, sectionId: r.sectionId === undefined ? sectionId || null : r.sectionId };
   } catch (e) {
     const arr = items(list), i = arr.indexOf(tmp);
     if (i >= 0) arr.splice(i, 1); // never splice(-1): that would remove the last real row

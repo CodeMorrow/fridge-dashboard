@@ -214,3 +214,15 @@ test('a repeating task the server left unchecked is what a later failed check ro
   assert.equal(find('a').checked, false); // not the checked:true that was sent the first time
   assert.equal(find('a').due, '2026-10-28');
 });
+
+test('renaming a row while its add is still out: the new name stays on screen when the add answers', async () => {
+  delay['POST items'] = 40;
+  const p = addItem('groceries', 'Bread');
+  const tmp = items()[2];
+  const q = rename('groceries', tmp.id, 'Rye bread');
+  await p; // the add's reply still says "Bread"
+  assert.equal(tmp.id, 'real1');
+  assert.equal(tmp.content, 'Rye bread'); // no flash back to the original text
+  await q;
+  assert.equal(tmp.content, 'Rye bread');
+});
