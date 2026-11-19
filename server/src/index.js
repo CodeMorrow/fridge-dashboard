@@ -35,6 +35,15 @@ export const server = createServer(async (req, res) => {
       const now = new Date().toISOString();
       return sendJson(res, 200, { now, ...(await loadJson('../mock/state.json')), updatedAt: now });
     }
+    if (req.method === 'GET' && pathname === '/api/calendar') {
+      const q = new URL(req.url, 'http://x').searchParams;
+      const [from, to] = [q.get('from'), q.get('to')];
+      const ok = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? '');
+      if (!ok(from) || !ok(to) || to < from || (Date.parse(to) - Date.parse(from)) / 864e5 > 42) return sendJson(res, 400, { error: 'bad range' });
+      // shortcut: compares by date prefix on mock data; real adapter (Phase 2) must handle time zones and exclusive all-day ends.
+      const { calendar } = await loadJson('../mock/state.json');
+      return sendJson(res, 200, { events: calendar.events.filter((e) => e.start.slice(0, 10) <= to && e.end.slice(0, 10) >= from) });
+    }
     const d = pathname.match(/^\/api\/display\/([\w-]+)$/);
     if (req.method === 'GET' && d) {
       const profile = (await loadJson('../displays.json'))[d[1]];
