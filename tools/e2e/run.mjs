@@ -1,6 +1,6 @@
 // Browser click-through: starts the server on sample data (NODE_ENV=test never reads server/.env), drives headless Chrome over the
 // DevTools protocol, and checks real behavior: taps, sizes, timing, navigation, sections, auto-close. Needs a built web/dist (npm run e2e does that).
-// Chrome: set CHROME=/path/to/chrome (macOS default below).
+// Chrome: set CHROME=/path/to/chrome (macOS default below) and optionally CHROME_ARGS.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,7 +18,9 @@ const ok = (name, cond, extra = '') => { console.log((cond ? 'PASS ' : 'FAIL ') 
 async function until(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = await fn(); if (v) return v; } catch {} await sleep(100); } throw new Error('timed out waiting for ' + what); }
 
 procs.push(spawn('node', ['server/src/index.js'], { env: { ...process.env, NODE_ENV: 'test', PORT: String(SERVER_PORT) }, stdio: 'ignore' }));
-procs.push(spawn(CHROME, ['--headless=new', '--disable-gpu', `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profile}`, '--window-size=1280,720', 'about:blank'], { stdio: 'ignore' }));
+// CHROME_ARGS adds flags (CI uses --no-sandbox, which Chrome needs when it can't create its sandbox).
+const extra = (process.env.CHROME_ARGS || '').split(' ').filter(Boolean);
+procs.push(spawn(CHROME, ['--headless=new', '--disable-gpu', ...extra, `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profile}`, '--window-size=1280,720', 'about:blank'], { stdio: 'ignore' }));
 const cleanup = () => { procs.forEach((p) => { try { p.kill(); } catch {} }); try { rmSync(profile, { recursive: true, force: true }); } catch {} };
 process.on('exit', cleanup);
 
