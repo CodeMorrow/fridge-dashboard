@@ -16,13 +16,14 @@ export function createMockLists(seed) {
     status: () => 'mock',
     reset,
     async snapshot() { return { value: lists, stale: false }; },
-    async add(name, content) {
-      const item = { id: `${name[0]}n${seq++}`, content, checked: false, ...(name === 'todos' ? { due: null } : {}) };
+    async sectionOk(name, sid) { return sid === null || lists[name].sections.some((s) => s.id === sid); },
+    async add(name, content, sectionId) {
+      const item = { id: `${name[0]}n${seq++}`, content, checked: false, sectionId: sectionId || null, ...(name === 'todos' ? { due: null } : {}) };
       lists[name].items.push(item);
       return item;
     },
     async check(name, id, checked) { const it = find(name, id); it.checked = checked; return it; },
-    async patch(name, id, p) { const it = find(name, id); if ('content' in p) it.content = p.content; if ('due' in p) it.due = p.due; return it; },
+    async patch(name, id, p) { const it = find(name, id); if ('content' in p) it.content = p.content; if ('due' in p) it.due = p.due; if ('sectionId' in p) it.sectionId = p.sectionId; return it; },
     async remove(name, id) { lists[name].items.splice(lists[name].items.indexOf(find(name, id)), 1); },
   };
 }
@@ -32,15 +33,29 @@ export function createMockLists(seed) {
 export function createTodoistLists(td, projects, now = Date.now) {
   const names = Object.keys(projects);
   let status = 'down';
-  const toItem = (t) => ({ id: t.id, content: t.content, checked: false, due: (t.due && t.due.date && t.due.date.slice(0, 10)) || null, order: t.child_order || 0 });
+  const toItem = (t) => ({ id: t.id, content: t.content, checked: false, due: (t.due && t.due.date && t.due.date.slice(0, 10)) || null, sectionId: t.section_id || null, parentId: t.parent_id || null, order: t.child_order || 0 });
+
+  // Project layout (list / board / calendar) and sections change rarely: cached for 5 minutes, refetched early if a task points at an unknown section.
+  const meta = {};
+  names.forEach((n) => {
+    meta[n] = cached(5 * 60_000, async () => {
+      const [p, secs] = await Promise.all([td.project(projects[n]), td.sections(projects[n])]);
+      return { viewStyle: p.view_style || 'list', sections: secs.filter((x) => !x.is_archived && !x.is_deleted).sort((x, y) => x.section_order - y.section_order).map((x) => ({ id: x.id, name: x.name })) };
+    });
+  });
+  const getMeta = async (n) => { try { return (await meta[n]()).value; } catch { return { viewStyle: 'list', sections: [] }; } };
+
   async function load(name) {
     const today = keyOf(now());
     const [active, done] = await Promise.all([td.activeTasks(projects[name]), td.completedBetween(projects[name], dayStart(today), dayStart(addKey(today, 1)))]);
-    const open = active.map(toItem).sort((a, b) => a.order - b.order);
+    let m = await getMeta(name);
+    if (active.some((t) => t.section_id && !m.sections.some((s) => s.id === t.section_id))) { meta[name].reset(); m = await getMeta(name); }
+    const rank = (sid) => { const i = m.sections.findIndex((s) => s.id === sid); return i < 0 ? 999 : i; };
+    const open = active.map(toItem).sort((a, b) => rank(a.sectionId) - rank(b.sectionId) || a.order - b.order);
     const seen = new Set(open.map((i) => i.id));
     // a completed item may carry the task id as task_id (completion record) or id; a recurring task that was closed is open again, so skip it
-    const closed = done.map((c) => ({ id: c.task_id || c.id, content: c.content, checked: true, due: null })).filter((c) => !seen.has(c.id));
-    return { projectId: projects[name], items: open.map(({ order, ...rest }) => rest).concat(closed) };
+    const closed = done.map((c) => ({ id: c.task_id || c.id, content: c.content, checked: true, due: null, sectionId: c.section_id || null, parentId: null })).filter((c) => !seen.has(c.id));
+    return { projectId: projects[name], viewStyle: m.viewStyle, sections: m.sections, items: open.map(({ order, ...rest }) => rest).concat(closed) };
   }
   const caches = {};
   names.forEach((n) => { caches[n] = cached(30_000, () => load(n)); });
@@ -64,17 +79,24 @@ export function createTodoistLists(td, projects, now = Date.now) {
       const lists = {};
       let bad = 0, stale = false;
       results.forEach((r, i) => {
-        if (r.status === 'fulfilled') { lists[names[i]] = r.value.value; stale = stale || r.value.stale; } else { bad++; lists[names[i]] = { projectId: projects[names[i]], items: [] }; console.error('todoist:', r.reason.message); }
+        if (r.status === 'fulfilled') { lists[names[i]] = r.value.value; stale = stale || r.value.stale; } else { bad++; lists[names[i]] = { projectId: projects[names[i]], viewStyle: 'list', sections: [], items: [] }; console.error('todoist:', r.reason.message); }
       });
       status = bad === names.length ? 'down' : bad || stale ? 'stale' : 'ok';
       return { value: lists, stale: bad > 0 || stale };
     },
-    add: (name, content) => wrap(async () => { const t = await td.add(content, projects[name]); caches[name].reset(); return { id: t.id, content: t.content, checked: false, due: null }; }),
+    async sectionOk(name, sid) {
+      if (sid === null) return true;
+      let m = await getMeta(name);
+      if (!m.sections.some((s) => s.id === sid)) { meta[name].reset(); m = await getMeta(name); }
+      return m.sections.some((s) => s.id === sid);
+    },
+    add: (name, content, sectionId) => wrap(async () => { const t = await td.add(content, projects[name], sectionId); caches[name].reset(); return { id: t.id, content: t.content, checked: false, due: null, sectionId: sectionId || null, parentId: null }; }),
     check: (name, id, checked) => wrap(async () => { await ensure(name, id); await (checked ? td.close(id) : td.reopen(id)); caches[name].reset(); return { id, checked }; }),
     patch: (name, id, p) => wrap(async () => {
       await ensure(name, id);
       if ('content' in p) await td.update(id, { content: p.content });
       if ('due' in p) await (p.due ? td.update(id, { due_date: p.due }) : td.clearDue(id));
+      if ('sectionId' in p) await td.move(id, p.sectionId ? { section_id: p.sectionId } : { project_id: projects[name] });
       caches[name].reset();
       return { id, ...p };
     }),

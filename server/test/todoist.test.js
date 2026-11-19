@@ -9,7 +9,7 @@ const json = (status, body) => new Response(body === null ? null : JSON.stringif
 
 // A tiny in-memory stand-in for Todoist API v1 (the shapes follow the official reference: results/next_cursor, items for completed, 204 on close).
 function fakeTodoist() {
-  const f = { tasks: [], completed: [], sections: [], calls: [], fail: null, clearByString: true, clearByNull: true, rate429: 0, n: 100, pageSize: 2 };
+  const f = { tasks: [], completed: [], sections: [], viewStyle: 'board', calls: [], fail: null, clearByString: true, clearByNull: true, rate429: 0, n: 100, pageSize: 2 };
   const task = (id, content, project, extra = {}) => ({ id, content, project_id: project, child_order: 0, due: null, checked: false, ...extra });
   f.seed = (id, content, project, extra) => f.tasks.push(task(id, content, project, extra));
   f.fetch = async (url, init) => {
@@ -24,6 +24,8 @@ function fakeTodoist() {
     const sm = path.match(/^\/sections\/([^/]+)$/);
     if (sm && method === 'POST') { const s = f.sections.find((x) => x.id === sm[1]); s.name = body.name; return json(200, s); }
     if (sm && method === 'DELETE') { f.sections.splice(f.sections.findIndex((x) => x.id === sm[1]), 1); return new Response(null, { status: 204 }); }
+    const pm = path.match(/^\/projects\/([^/]+)$/);
+    if (pm && method === 'GET') return json(200, { id: pm[1], name: 'P', view_style: f.viewStyle });
     if (method === 'GET' && path === '/projects') return json(200, { results: [{ id: 'pg', name: 'Groceries' }, { id: 'pt', name: 'To-dos' }], next_cursor: null });
     if (method === 'GET' && path === '/tasks') {
       const all = f.tasks.filter((t) => t.project_id === u.searchParams.get('project_id'));
@@ -35,11 +37,12 @@ function fakeTodoist() {
       f.lastCompletedQuery = Object.fromEntries(u.searchParams);
       return json(200, { items: f.completed.filter((c) => c.project_id === u.searchParams.get('project_id')) }); // next_cursor omitted at the end
     }
-    if (method === 'POST' && path === '/tasks') { const t = task('t' + f.n++, body.content, body.project_id); f.tasks.push(t); return json(200, t); }
-    const m = path.match(/^\/tasks\/([^/]+)(?:\/(close|reopen))?$/);
+    if (method === 'POST' && path === '/tasks') { const t = task('t' + f.n++, body.content, body.project_id, { section_id: body.section_id || null }); f.tasks.push(t); return json(200, t); }
+    const m = path.match(/^\/tasks\/([^/]+)(?:\/(close|reopen|move))?$/);
     if (m) {
       const t = f.tasks.find((x) => x.id === m[1]);
       if (method === 'POST' && m[2] === 'close') { f.tasks.splice(f.tasks.indexOf(t), 1); f.completed.push({ task_id: t.id, id: 'completion-' + t.id, content: t.content, project_id: t.project_id }); return new Response(null, { status: 204 }); }
+      if (method === 'POST' && m[2] === 'move') { t.section_id = body.section_id || null; return json(200, t); }
       if (method === 'POST' && m[2] === 'reopen') { const c = f.completed.find((x) => x.task_id === m[1]); f.completed.splice(f.completed.indexOf(c), 1); f.tasks.push(task(c.task_id, c.content, c.project_id)); return new Response(null, { status: 204 }); }
       if (method === 'DELETE') { f.tasks.splice(f.tasks.indexOf(t), 1); return new Response(null, { status: 204 }); }
       if (method === 'POST' && !m[2]) {
@@ -110,13 +113,58 @@ test('lists: open tasks in Todoist order, then today\'s completed tasks struck t
   const { value, stale } = await lists.snapshot();
   assert.equal(stale, false);
   assert.deepEqual(value.groceries.items, [
-    { id: 'b', content: 'Milk', checked: false, due: '2026-10-22' },
-    { id: 'a', content: 'Eggs', checked: false, due: null },
-    { id: 'c', content: 'Coffee', checked: true, due: null }, // task_id wins over the completion record id
+    { id: 'b', content: 'Milk', checked: false, due: '2026-10-22', sectionId: null, parentId: null },
+    { id: 'a', content: 'Eggs', checked: false, due: null, sectionId: null, parentId: null },
+    { id: 'c', content: 'Coffee', checked: true, due: null, sectionId: null, parentId: null }, // task_id wins over the completion record id
   ]);
   assert.equal(value.groceries.projectId, 'pg');
   assert.deepEqual(value.todos.items, []);
   assert.equal(lists.status(), 'ok');
+});
+
+test('lists: sections and the project layout come through; open tasks are grouped in section order; completed keep their section', async () => {
+  const f = fakeTodoist();
+  f.sections.push({ id: 'sB', name: 'Costco', project_id: 'pg', section_order: 2 }, { id: 'sA', name: 'Hy-Vee', project_id: 'pg', section_order: 1 }, { id: 'sX', name: 'Old', project_id: 'pg', section_order: 3, is_archived: true });
+  f.seed('1', 'Bulk rice', 'pg', { section_id: 'sB', child_order: 1 });
+  f.seed('2', 'Milk', 'pg', { section_id: 'sA', child_order: 2 });
+  f.seed('3', 'Loose item', 'pg', { child_order: 3 });
+  f.seed('4', 'Sub of milk', 'pg', { section_id: 'sA', parent_id: '2', child_order: 3 });
+  f.completed.push({ task_id: 'd', content: 'Done at Costco', project_id: 'pg', section_id: 'sB' });
+  const { lists } = setup(f);
+  const g = (await lists.snapshot()).value.groceries;
+  assert.equal(g.viewStyle, 'board');
+  assert.deepEqual(g.sections, [{ id: 'sA', name: 'Hy-Vee' }, { id: 'sB', name: 'Costco' }]); // ordered, archived dropped
+  assert.deepEqual(g.items.map((i) => i.content), ['Milk', 'Sub of milk', 'Bulk rice', 'Loose item', 'Done at Costco']);
+  assert.equal(g.items.find((i) => i.content === 'Sub of milk').parentId, '2');
+  assert.equal(g.items.at(-1).sectionId, 'sB');
+});
+
+test('lists: add into a section, move between sections, move out of all sections; unknown sections are refused', async () => {
+  const f = fakeTodoist();
+  f.sections.push({ id: 'sA', name: 'Hy-Vee', project_id: 'pg', section_order: 1 }, { id: 'sB', name: 'Costco', project_id: 'pg', section_order: 2 });
+  const { lists } = setup(f);
+  assert.equal(await lists.sectionOk('groceries', 'sA'), true);
+  assert.equal(await lists.sectionOk('groceries', null), true);
+  assert.equal(await lists.sectionOk('groceries', 'nope'), false);
+  const it = await lists.add('groceries', 'Bread', 'sA');
+  assert.equal(it.sectionId, 'sA');
+  assert.equal(f.tasks.find((t) => t.id === it.id).section_id, 'sA');
+  await lists.patch('groceries', it.id, { sectionId: 'sB' });
+  assert.equal(f.tasks.find((t) => t.id === it.id).section_id, 'sB');
+  await lists.patch('groceries', it.id, { sectionId: null });
+  assert.ok(f.calls.some((c) => c === `POST /tasks/${it.id}/move`));
+  assert.equal(f.tasks.find((t) => t.id === it.id).section_id, null);
+});
+
+test('lists: a section created on a phone is picked up without waiting for the 5-minute cache', async () => {
+  const f = fakeTodoist();
+  const { lists } = setup(f);
+  await lists.snapshot(); // meta cached with no sections
+  f.sections.push({ id: 'sNew', name: 'Target', project_id: 'pg', section_order: 1 });
+  assert.equal(await lists.sectionOk('groceries', 'sNew'), true);
+  f.seed('9', 'Socks', 'pg', { section_id: 'sNew' });
+  const { value } = await createTodoistLists(createTodoist({ token: TOKEN, fetchFn: f.fetch }), { groceries: 'pg', todos: 'pt' }, NOW).snapshot();
+  assert.deepEqual(value.groceries.sections.map((s) => s.name), ['Target']);
 });
 
 test('lists: cached for 30 s, refetched after a write', async () => {

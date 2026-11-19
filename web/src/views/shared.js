@@ -9,11 +9,14 @@ export const roundBtn = (icon, label, fn) => h('button', { class: 'btn round', t
 export const box = (done, big) => h('span', { class: 'cb' + (big ? ' big' : '') + (done ? ' on' : '') }, done && ico('check', big ? 26 : 20, 3.2));
 
 export const openItems = (list) => S.st.lists[list].items.filter((i) => !i.checked);
-// to-dos: soonest due first (no date last), otherwise Todoist's own order
+export const sectionsOf = (list) => S.st.lists[list].sections || [];
+const rank = (list, sid) => { const i = sectionsOf(list).findIndex((s) => s.id === sid); return i < 0 ? 999 : i; };
+// open items grouped by section (in the project's section order), to-dos soonest-due first inside that; otherwise Todoist's own order
 export const sortedOpen = (list) => {
-  const o = openItems(list);
-  if (list !== 'todos') return o;
-  return o.map((it, i) => ({ it, i })).sort((a, b) => ((a.it.due || '9') < (b.it.due || '9') ? -1 : (a.it.due || '9') > (b.it.due || '9') ? 1 : a.i - b.i)).map((x) => x.it);
+  const due = (i) => (list === 'todos' ? i.due || '9' : '');
+  return openItems(list).map((it, i) => ({ it, i }))
+    .sort((a, b) => rank(list, a.it.sectionId) - rank(list, b.it.sectionId) || (due(a.it) < due(b.it) ? -1 : due(a.it) > due(b.it) ? 1 : 0) || a.i - b.i)
+    .map((x) => x.it);
 };
 export const doneItems = (list) => S.st.lists[list].items.filter((i) => i.checked);
 

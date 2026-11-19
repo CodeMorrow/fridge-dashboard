@@ -36,12 +36,12 @@ let seq = 0;
 const items = (l) => S.st.lists[l].items;
 const write = (fn) => { busy++; return fn().then((r) => { busy--; return r; }, (e) => { busy--; throw e; }); };
 
-export async function addItem(list, content) {
-  const tmp = { id: 'tmp' + ++seq, content, checked: false };
+export async function addItem(list, content, sectionId) {
+  const tmp = { id: 'tmp' + ++seq, content, checked: false, sectionId: sectionId || null, parentId: null };
   if (list === 'todos') tmp.due = null;
   items(list).push(tmp);
   emit();
-  tmp.pending = write(() => req('POST', '/api/lists/' + list + '/items', { content }));
+  tmp.pending = write(() => req('POST', '/api/lists/' + list + '/items', sectionId ? { content, sectionId } : { content }));
   try { Object.assign(tmp, await tmp.pending); } catch (e) { items(list).splice(items(list).indexOf(tmp), 1); toast("Couldn't add " + content); }
   delete tmp.pending;
   emit();
@@ -59,6 +59,7 @@ async function change(list, id, patch, call) {
 const url = (l, id, tail) => '/api/lists/' + l + '/items/' + id + (tail || '');
 export const setChecked = (l, id, checked) => change(l, id, { checked }, (i) => req('POST', url(l, i, checked ? '/check' : '/uncheck')));
 export const rename = (l, id, content) => change(l, id, { content }, (i) => req('PATCH', url(l, i), { content }));
+export const setSection = (l, id, sectionId) => change(l, id, { sectionId }, (i) => req('PATCH', url(l, i), { sectionId }));
 export const setDue = (l, id, due) => change(l, id, { due }, (i) => req('PATCH', url(l, i), { due }));
 
 export async function remove(list, id) {

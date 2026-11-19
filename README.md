@@ -32,3 +32,7 @@ Set in `server/.env` (see `.env.example`): `WEATHER=live` for Open-Meteo, `ICAL_
 4. Restart the server. `GET /api/health` shows `lists: ok`. Without these three settings the page uses sample lists.
 
 The page shows open tasks plus today's completed ones (struck through, tappable to undo), so a check-off on a phone shows up on the fridge within about 30 seconds. Writes from the fridge appear in the Todoist apps right away.
+
+## Sections and layouts
+
+Todoist sections show as stores on the Groceries screen. The layout follows the Todoist project's own layout (list -> grouped under headers, board -> side-by-side columns, calendar -> grouped by due date); sub-tasks sit under their parent. Force one per list in `server/displays.json`: `"listLayout": { "groceries": "columns" }` (`grouped`, `columns`, `agenda`, or `auto`). Items added from the fridge go to the store chosen on the screen; the pencil moves an item to another store.

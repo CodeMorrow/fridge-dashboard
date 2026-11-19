@@ -14,7 +14,7 @@ import { list } from './views/list.js';
 import { keyboard } from './views/keyboard.js';
 import { eventSheet, daySheet, editSheet } from './views/sheets.js';
 
-// Dev/demo flags: ?display=id  ?now=ISO  ?theme=light|dark  ?game=husker|packer  ?view=home|night|month|forecast|list  ?list=groceries|todos
+// Dev/demo flags: ?layout=grouped|columns|agenda  ?display=id  ?now=ISO  ?theme=light|dark  ?game=husker|packer  ?view=home|night|month|forecast|list  ?list=groceries|todos
 const Q = new URLSearchParams(location.search);
 const IDLE_MS = 60000;
 const stage = document.getElementById('stage');
@@ -32,12 +32,10 @@ function fit() {
 const VIEWS = { home: () => home(dark), night, month, forecast, list, keyboard };
 let shown = { view: null, params: null };
 function render() {
-  const sc = app.querySelector('.js-scroll');
-  const top = sc ? sc.scrollTop : 0;
+  const tops = [].map.call(app.querySelectorAll('.js-scroll'), (e) => e.scrollTop);
   app.innerHTML = '';
   app.appendChild(VIEWS[N.view]());
-  const sc2 = app.querySelector('.js-scroll');
-  if (sc2 && shown.view === N.view && shown.params === N.params) sc2.scrollTop = top; // a data refresh keeps your place; navigating resets it
+  if (shown.view === N.view && shown.params === N.params) [].forEach.call(app.querySelectorAll('.js-scroll'), (e, i) => { e.scrollTop = tops[i] || 0; }); // a data refresh keeps your place; navigating resets it
   shown = { view: N.view, params: N.params };
   tickClock();
 }
@@ -92,6 +90,7 @@ function softRender() {
 async function boot() {
   try { await init(Q.get('display') || 'fridge', Q.get('now')); } catch (e) { app.textContent = 'Cannot reach the dashboard server.'; setTimeout(boot, 10000); return; }
   S.game = Q.get('game');
+  if (Q.get('layout')) S.profile.listLayout = { groceries: Q.get('layout'), todos: Q.get('layout') }; // demo: grouped | columns | agenda
   dark = Q.get('theme') ? Q.get('theme') === 'dark' : wantDark(now());
   if (Q.get('theme')) manual = { dark, was: wantDark(now()) };
   applyTheme(stage, dark);

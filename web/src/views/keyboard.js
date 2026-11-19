@@ -7,7 +7,7 @@ const LETTERS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 const SYMBOLS = ['1234567890', '-/:;()$&@"', ".,?!'"];
 
 // Built-in on-screen keyboard: the Android keyboard may not appear on the frame (verified in Phase 5).
-// params: { title, text, goLabel, suggest, list, onDone(text), onCancel() }
+// params: { title, text, goLabel, suggest, list, sectionId, onDone(text), onCancel() }
 export function keyboard() {
   const P = N.params;
   const text = P.text || '';
@@ -16,14 +16,18 @@ export function keyboard() {
   const set = (t, extra) => { P.text = t; P.shift = undefined; if (extra) for (const k in extra) P[k] = extra[k]; N.render(); };
   const type = (c) => set(text.length >= 60 ? text : text + c);
 
-  const cancel = () => (P.onCancel ? P.onCancel() : go('list', { list: P.list }));
+  const secs = P.onDone ? [] : S.st.lists[P.list].sections || []; // choose the store when adding (not when renaming)
+  const sid = 'sectionId' in P ? P.sectionId : secs[0] ? secs[0].id : null; // opened without a store (demo link): first store
+  const storeName = (secs.filter((s) => s.id === sid)[0] || { name: 'Other' }).name;
+  const back = () => go('list', { list: P.list, sec: sid });
+  const cancel = () => (P.onCancel ? P.onCancel() : back());
   const submit = () => {
     const t = text.trim();
     if (!t) return;
     if (P.onDone) return P.onDone(t);
-    addItem(P.list, t);
-    toast('Added ' + t);
-    go('list', { list: P.list });
+    addItem(P.list, t, sid);
+    toast('Added ' + t + (secs.length ? ' to ' + storeName : ''));
+    back();
   };
 
   const key = (c) => h('button', { class: 'btn key', type: 'button', onclick: () => type(sym ? c : shift ? c.toUpperCase() : c) }, sym ? c : shift ? c.toUpperCase() : c);
@@ -52,6 +56,9 @@ export function keyboard() {
     h('div', { class: 'field hs', style: '--g:0' },
       h('span', { class: 'txt' }, text), h('span', { class: 'caret' }), h('div', { class: 'grow' }),
       h('button', { class: 'btn', type: 'button', 'aria-label': 'Clear', style: 'width:56px;height:56px;display:flex;align-items:center;justify-content:center;color:var(--mu)', onclick: () => set('') }, ico('x', 26, 2.2))),
+    secs.length > 0 && h('div', { class: 'hs none' },
+      h('span', { class: 'lab2', style: 'margin-right:6px' }, 'Store'),
+      secs.concat([{ id: null, name: 'Other' }]).map((s) => h('button', { class: 'btn chip2' + (s.id === sid ? ' sel' : ''), type: 'button', onclick: () => { P.sectionId = s.id; N.render(); } }, s.name))),
     sug.length > 0 && h('div', { class: 'hs none' },
       h('span', { class: 'lab2', style: 'margin-right:6px' }, 'Suggestions'),
       sug.map((n) => h('button', { class: 'btn chip2 sug', type: 'button', onclick: () => set(n, { shift: false }) }, n))),

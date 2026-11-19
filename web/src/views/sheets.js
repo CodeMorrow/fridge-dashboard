@@ -1,5 +1,5 @@
 import { h, fmtTime, evStartKey, evEndKey, evTime, longDate, monthDay, keyOf, addKey, eventsOn } from '../util.js';
-import { S, now, rename, setDue, remove } from '../store.js';
+import { S, now, rename, setDue, setSection, remove } from '../store.js';
 import { N, go, openSheet, closeSheet } from '../nav.js';
 import { ico, dueLabel } from './shared.js';
 
@@ -26,7 +26,8 @@ export function daySheet(k, events) {
 export function editSheet(list, id, draft) {
   const item = S.st.lists[list].items.filter((i) => i.id === id)[0];
   if (!item) return;
-  const d = draft || { name: item.content, due: item.due, arm: false };
+  const d = draft || { name: item.content, due: item.due, sectionId: item.sectionId || null, arm: false };
+  const secs = S.st.lists[list].sections || [];
   const todo = list === 'todos';
   let scrim;
   const redraw = () => scrim.replaceChild(build(), scrim.firstChild);
@@ -38,7 +39,7 @@ export function editSheet(list, id, draft) {
     const back = { view: N.view, params: N.params };
     const openKeyboard = () => go('keyboard', {
       title: 'Rename', text: d.name, goLabel: 'Done',
-      onDone: (t) => { go(back.view, back.params); editSheet(list, id, { name: t, due: d.due, arm: false }); },
+      onDone: (t) => { go(back.view, back.params); editSheet(list, id, { name: t, due: d.due, sectionId: d.sectionId, arm: false }); },
       onCancel: () => { go(back.view, back.params); editSheet(list, id, d); },
     });
     return h('div', { class: 'sheet' },
@@ -48,6 +49,8 @@ export function editSheet(list, id, draft) {
       h('button', { class: 'btn input', type: 'button', style: 'width:100%', onclick: openKeyboard }, d.name),
       todo && h('div', { class: 'lab2' }, 'Due'),
       todo && h('div', { class: 'wrap' }, opts.map((o) => h('button', { class: 'btn chip2' + (o === d.due ? ' sel' : ''), type: 'button', onclick: () => { d.due = o; redraw(); } }, o ? dueLabel(o)[0] : 'None'))),
+      secs.length > 0 && h('div', { class: 'lab2' }, 'Store'),
+      secs.length > 0 && h('div', { class: 'wrap' }, secs.concat([{ id: null, name: 'Other' }]).map((s) => h('button', { class: 'btn chip2' + (s.id === d.sectionId ? ' sel' : ''), type: 'button', onclick: () => { d.sectionId = s.id; redraw(); } }, s.name))),
       h('div', { class: 'hs', style: 'margin-top:18px' },
         h('button', { class: 'btn act dng' + (d.arm ? ' arm' : ''), type: 'button', onclick: () => { if (!d.arm) { d.arm = true; redraw(); } else { remove(list, id); closeSheet(); } } }, ico('trash', 26, 2), d.arm ? 'Tap again to delete' : 'Delete'),
         h('div', { class: 'grow' }),
@@ -56,6 +59,7 @@ export function editSheet(list, id, draft) {
           const name = d.name.trim();
           if (name && name !== item.content) rename(list, id, name);
           if (todo && d.due !== item.due) setDue(list, id, d.due);
+          if (secs.length && d.sectionId !== (item.sectionId || null)) setSection(list, id, d.sectionId);
           closeSheet();
         } }, 'Save')));
   }

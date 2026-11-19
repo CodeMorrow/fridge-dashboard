@@ -41,6 +41,7 @@ export function createTodoist({ token, base = 'https://api.todoist.com/api/v1', 
   const id = encodeURIComponent;
   return {
     projects: () => pages('/projects?limit=200', 'results'),
+    project: (projectId) => call('GET', '/projects/' + id(projectId)),
     updateProject: (projectId, patch) => call('POST', '/projects/' + id(projectId), patch),
     sections: (projectId) => pages('/sections?limit=200&project_id=' + id(projectId), 'results'),
     addSection: (name, projectId) => call('POST', '/sections', { name, project_id: projectId }),
@@ -50,7 +51,9 @@ export function createTodoist({ token, base = 'https://api.todoist.com/api/v1', 
     // completed between two instants (the API caps this at 3 months; we only ever ask for today)
     completedBetween: (projectId, fromMs, toMs) =>
       pages('/tasks/completed/by_completion_date?limit=200&project_id=' + id(projectId) + '&since=' + id(new Date(fromMs).toISOString()) + '&until=' + id(new Date(toMs).toISOString()), 'items'),
-    add: (content, projectId) => call('POST', '/tasks', { content, project_id: projectId }),
+    add: (content, projectId, sectionId) => call('POST', '/tasks', { content, project_id: projectId, ...(sectionId ? { section_id: sectionId } : {}) }),
+    // move between sections (target { section_id } or, to leave all sections, { project_id })
+    move: (taskId, target) => call('POST', '/tasks/' + id(taskId) + '/move', target),
     update: (taskId, patch) => call('POST', '/tasks/' + id(taskId), patch),
     close: (taskId) => call('POST', '/tasks/' + id(taskId) + '/close'),
     reopen: (taskId) => call('POST', '/tasks/' + id(taskId) + '/reopen'),

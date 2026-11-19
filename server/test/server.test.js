@@ -59,3 +59,19 @@ test('list validation: bad content, unknown item, due only on todos', async () =
   assert.equal((await call('PATCH', '/api/lists/todos/items/t1', { due: 'tomorrow' })).status, 400);
   assert.equal((await fetch(`${base}/api/lists/groceries/items`, { method: 'POST', body: '{bad' })).status, 400);
 });
+
+test('sections: items carry sectionId, can be added into and moved between stores; unknown sections refused', async () => {
+  const state = await (await fetch(`${base}/api/state`)).json();
+  assert.deepEqual(state.lists.groceries.sections.map((s) => s.name), ['Hy-Vee', 'Costco', "Trader Joe's"]);
+  assert.equal(state.lists.groceries.viewStyle, 'list');
+  const add = await call('POST', '/api/lists/groceries/items', { content: 'Rice', sectionId: 's2' });
+  assert.equal(add.status, 201);
+  const item = await add.json();
+  assert.equal(item.sectionId, 's2');
+  assert.equal((await call('PATCH', `/api/lists/groceries/items/${item.id}`, { sectionId: 's3' })).status, 200);
+  assert.equal((await items('groceries')).find((i) => i.id === item.id).sectionId, 's3');
+  assert.equal((await call('PATCH', `/api/lists/groceries/items/${item.id}`, { sectionId: null })).status, 200);
+  assert.equal((await call('POST', '/api/lists/groceries/items', { content: 'Rice', sectionId: 'nope' })).status, 400);
+  assert.equal((await call('PATCH', `/api/lists/groceries/items/${item.id}`, { sectionId: 7 })).status, 400);
+  assert.equal((await call('POST', '/api/lists/groceries/items', { content: 'Plain' })).status, 201); // no section is fine
+});

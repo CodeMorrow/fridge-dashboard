@@ -44,13 +44,18 @@ function readBody(req) {
 const cleanText = (v) => (typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= 200 ? v.trim() : null);
 const isDate = (v) => v === null || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v));
 
+const sectionValid = async (name, sid) => sid === null || (typeof sid === 'string' && (await lists.sectionOk(name, sid)));
+
 async function listRoute(req, res, m) {
   const [, name, id, action] = m;
   if (!lists.names.includes(name)) return sendJson(res, 404, { error: 'no such list' });
   if (!id && req.method === 'POST') {
-    const content = cleanText((await readBody(req)).content);
+    const body = await readBody(req);
+    const content = cleanText(body.content);
     if (!content) return sendJson(res, 400, { error: 'content required (1-200 chars)' });
-    return sendJson(res, 201, await lists.add(name, content));
+    const sectionId = body.sectionId ?? null;
+    if (!(await sectionValid(name, sectionId))) return sendJson(res, 400, { error: 'unknown section' });
+    return sendJson(res, 201, await lists.add(name, content, sectionId));
   }
   if (id && req.method === 'POST' && action) return sendJson(res, 200, await lists.check(name, id, action === 'check'));
   if (id && req.method === 'PATCH') {
@@ -58,6 +63,7 @@ async function listRoute(req, res, m) {
     const p = {};
     if ('content' in body) { const c = cleanText(body.content); if (!c) return sendJson(res, 400, { error: 'bad content' }); p.content = c; }
     if ('due' in body) { if (name !== 'todos' || !isDate(body.due)) return sendJson(res, 400, { error: 'bad due' }); p.due = body.due; }
+    if ('sectionId' in body) { if (!(await sectionValid(name, body.sectionId))) return sendJson(res, 400, { error: 'unknown section' }); p.sectionId = body.sectionId; }
     return sendJson(res, 200, await lists.patch(name, id, p));
   }
   if (id && req.method === 'DELETE') { await lists.remove(name, id); return sendJson(res, 200, { ok: true }); }

@@ -1,72 +1,442 @@
 {
   "weather": {
-    "current": { "temp": 52, "code": 0, "text": "Sunny", "hi": 68, "lo": 47 },
+    "current": {
+      "temp": 52,
+      "code": 0,
+      "text": "Sunny",
+      "hi": 68,
+      "lo": 47
+    },
     "daily": [
-      { "date": "2026-10-21", "code": 0, "hi": 68, "lo": 47, "precipChance": 10, "sunrise": "2026-10-21T07:30", "sunset": "2026-10-21T18:15" },
-      { "date": "2026-10-22", "code": 3, "hi": 64, "lo": 45, "precipChance": 20, "sunrise": "2026-10-22T07:31", "sunset": "2026-10-22T18:14" },
-      { "date": "2026-10-23", "code": 61, "hi": 58, "lo": 44, "precipChance": 70, "sunrise": "2026-10-23T07:32", "sunset": "2026-10-23T18:12" },
-      { "date": "2026-10-24", "code": 3, "hi": 61, "lo": 42, "precipChance": 20, "sunrise": "2026-10-24T07:33", "sunset": "2026-10-24T18:11" },
-      { "date": "2026-10-25", "code": 0, "hi": 66, "lo": 43, "precipChance": 0, "sunrise": "2026-10-25T07:34", "sunset": "2026-10-25T18:09" },
-      { "date": "2026-10-26", "code": 0, "hi": 70, "lo": 48, "precipChance": 5, "sunrise": "2026-10-26T07:35", "sunset": "2026-10-26T18:08" },
-      { "date": "2026-10-27", "code": 3, "hi": 65, "lo": 46, "precipChance": 20, "sunrise": "2026-10-27T07:36", "sunset": "2026-10-27T18:07" },
-      { "date": "2026-10-28", "code": 80, "hi": 59, "lo": 44, "precipChance": 50, "sunrise": "2026-10-28T07:37", "sunset": "2026-10-28T18:05" },
-      { "date": "2026-10-29", "code": 3, "hi": 61, "lo": 42, "precipChance": 10, "sunrise": "2026-10-29T07:38", "sunset": "2026-10-29T18:04" },
-      { "date": "2026-10-30", "code": 0, "hi": 63, "lo": 41, "precipChance": 0, "sunrise": "2026-10-30T07:39", "sunset": "2026-10-30T18:03" }
+      {
+        "date": "2026-10-21",
+        "code": 0,
+        "hi": 68,
+        "lo": 47,
+        "precipChance": 10,
+        "sunrise": "2026-10-21T07:30",
+        "sunset": "2026-10-21T18:15"
+      },
+      {
+        "date": "2026-10-22",
+        "code": 3,
+        "hi": 64,
+        "lo": 45,
+        "precipChance": 20,
+        "sunrise": "2026-10-22T07:31",
+        "sunset": "2026-10-22T18:14"
+      },
+      {
+        "date": "2026-10-23",
+        "code": 61,
+        "hi": 58,
+        "lo": 44,
+        "precipChance": 70,
+        "sunrise": "2026-10-23T07:32",
+        "sunset": "2026-10-23T18:12"
+      },
+      {
+        "date": "2026-10-24",
+        "code": 3,
+        "hi": 61,
+        "lo": 42,
+        "precipChance": 20,
+        "sunrise": "2026-10-24T07:33",
+        "sunset": "2026-10-24T18:11"
+      },
+      {
+        "date": "2026-10-25",
+        "code": 0,
+        "hi": 66,
+        "lo": 43,
+        "precipChance": 0,
+        "sunrise": "2026-10-25T07:34",
+        "sunset": "2026-10-25T18:09"
+      },
+      {
+        "date": "2026-10-26",
+        "code": 0,
+        "hi": 70,
+        "lo": 48,
+        "precipChance": 5,
+        "sunrise": "2026-10-26T07:35",
+        "sunset": "2026-10-26T18:08"
+      },
+      {
+        "date": "2026-10-27",
+        "code": 3,
+        "hi": 65,
+        "lo": 46,
+        "precipChance": 20,
+        "sunrise": "2026-10-27T07:36",
+        "sunset": "2026-10-27T18:07"
+      },
+      {
+        "date": "2026-10-28",
+        "code": 80,
+        "hi": 59,
+        "lo": 44,
+        "precipChance": 50,
+        "sunrise": "2026-10-28T07:37",
+        "sunset": "2026-10-28T18:05"
+      },
+      {
+        "date": "2026-10-29",
+        "code": 3,
+        "hi": 61,
+        "lo": 42,
+        "precipChance": 10,
+        "sunrise": "2026-10-29T07:38",
+        "sunset": "2026-10-29T18:04"
+      },
+      {
+        "date": "2026-10-30",
+        "code": 0,
+        "hi": 63,
+        "lo": 41,
+        "precipChance": 0,
+        "sunrise": "2026-10-30T07:39",
+        "sunset": "2026-10-30T18:03"
+      }
     ],
     "hourly": [
-      { "time": "2026-10-21T08:00", "temp": 53, "code": 0 },
-      { "time": "2026-10-21T10:00", "temp": 58, "code": 0 },
-      { "time": "2026-10-21T12:00", "temp": 64, "code": 0 },
-      { "time": "2026-10-21T14:00", "temp": 68, "code": 0 },
-      { "time": "2026-10-21T16:00", "temp": 67, "code": 0 },
-      { "time": "2026-10-21T18:00", "temp": 61, "code": 3 },
-      { "time": "2026-10-21T20:00", "temp": 56, "code": 3 },
-      { "time": "2026-10-21T22:00", "temp": 52, "code": 3 }
+      {
+        "time": "2026-10-21T08:00",
+        "temp": 53,
+        "code": 0
+      },
+      {
+        "time": "2026-10-21T10:00",
+        "temp": 58,
+        "code": 0
+      },
+      {
+        "time": "2026-10-21T12:00",
+        "temp": 64,
+        "code": 0
+      },
+      {
+        "time": "2026-10-21T14:00",
+        "temp": 68,
+        "code": 0
+      },
+      {
+        "time": "2026-10-21T16:00",
+        "temp": 67,
+        "code": 0
+      },
+      {
+        "time": "2026-10-21T18:00",
+        "temp": 61,
+        "code": 3
+      },
+      {
+        "time": "2026-10-21T20:00",
+        "temp": 56,
+        "code": 3
+      },
+      {
+        "time": "2026-10-21T22:00",
+        "temp": 52,
+        "code": 3
+      }
     ]
   },
   "calendar": {
     "events": [
-      { "id": "e01", "title": "Soccer game", "start": "2026-10-03T14:00:00-05:00", "end": "2026-10-03T15:30:00-05:00", "allDay": false, "location": "Elmwood Park", "calendarName": "Family" },
-      { "id": "e02", "title": "Book fair", "start": "2026-10-07", "end": "2026-10-08", "allDay": true, "location": "School", "calendarName": "Family" },
-      { "id": "e03", "title": "Farmers market", "start": "2026-10-10T09:00:00-05:00", "end": "2026-10-10T11:00:00-05:00", "allDay": false, "location": "Old Market", "calendarName": "Family" },
-      { "id": "e04", "title": "Soccer practice", "start": "2026-10-12T17:30:00-05:00", "end": "2026-10-12T18:30:00-05:00", "allDay": false, "location": "Elmwood Park", "calendarName": "Family" },
-      { "id": "e05", "title": "Parent-teacher", "start": "2026-10-15T18:00:00-05:00", "end": "2026-10-15T18:30:00-05:00", "allDay": false, "location": "School", "calendarName": "Family" },
-      { "id": "e06", "title": "Ava's birthday", "start": "2026-10-17", "end": "2026-10-18", "allDay": true, "location": "", "calendarName": "Family" },
-      { "id": "e10", "title": "Dentist", "start": "2026-10-21T12:15:00-05:00", "end": "2026-10-21T13:15:00-05:00", "allDay": false, "location": "Midtown Dental", "calendarName": "Family", "notes": "Bring insurance card." },
-      { "id": "e11", "title": "Soccer practice", "start": "2026-10-21T17:30:00-05:00", "end": "2026-10-21T18:30:00-05:00", "allDay": false, "location": "Elmwood Park", "calendarName": "Family" },
-      { "id": "e20", "title": "Pediatrician", "start": "2026-10-22T09:00:00-05:00", "end": "2026-10-22T10:00:00-05:00", "allDay": false, "location": "Westside Pediatrics", "calendarName": "Family" },
-      { "id": "e21", "title": "Lunch with Mom", "start": "2026-10-22T12:30:00-05:00", "end": "2026-10-22T13:30:00-05:00", "allDay": false, "location": "", "calendarName": "Family" },
-      { "id": "e22", "title": "Piano lesson", "start": "2026-10-22T16:00:00-05:00", "end": "2026-10-22T17:00:00-05:00", "allDay": false, "location": "Ms. Park's studio", "calendarName": "Family" },
-      { "id": "e23", "title": "Date night", "start": "2026-10-22T19:00:00-05:00", "end": "2026-10-22T22:00:00-05:00", "allDay": false, "location": "", "calendarName": "Family" },
-      { "id": "e30", "title": "Movie night", "start": "2026-10-23T19:00:00-05:00", "end": "2026-10-23T21:30:00-05:00", "allDay": false, "location": "Home", "calendarName": "Family" },
-      { "id": "e40", "title": "Farmers market", "start": "2026-10-24T09:00:00-05:00", "end": "2026-10-24T11:00:00-05:00", "allDay": false, "location": "Old Market", "calendarName": "Family" },
-      { "id": "e41", "title": "Birthday party", "start": "2026-10-24T14:00:00-05:00", "end": "2026-10-24T16:00:00-05:00", "allDay": false, "location": "Ava's house", "calendarName": "Family", "notes": "Bring a gift." },
-      { "id": "e50", "title": "Family brunch", "start": "2026-10-25T10:30:00-05:00", "end": "2026-10-25T12:00:00-05:00", "allDay": false, "location": "", "calendarName": "Family" },
-      { "id": "e60", "title": "Soccer practice", "start": "2026-10-26T17:30:00-05:00", "end": "2026-10-26T18:30:00-05:00", "allDay": false, "location": "Elmwood Park", "calendarName": "Family" },
-      { "id": "e70", "title": "School night", "start": "2026-10-27T18:00:00-05:00", "end": "2026-10-27T19:30:00-05:00", "allDay": false, "location": "School", "calendarName": "Family" },
-      { "id": "e90", "title": "Halloween party", "start": "2026-10-31T18:00:00-05:00", "end": "2026-10-31T21:00:00-05:00", "allDay": false, "location": "Neighbors", "calendarName": "Family" }
+      {
+        "id": "e01",
+        "title": "Soccer game",
+        "start": "2026-10-03T14:00:00-05:00",
+        "end": "2026-10-03T15:30:00-05:00",
+        "allDay": false,
+        "location": "Elmwood Park",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e02",
+        "title": "Book fair",
+        "start": "2026-10-07",
+        "end": "2026-10-08",
+        "allDay": true,
+        "location": "School",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e03",
+        "title": "Farmers market",
+        "start": "2026-10-10T09:00:00-05:00",
+        "end": "2026-10-10T11:00:00-05:00",
+        "allDay": false,
+        "location": "Old Market",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e04",
+        "title": "Soccer practice",
+        "start": "2026-10-12T17:30:00-05:00",
+        "end": "2026-10-12T18:30:00-05:00",
+        "allDay": false,
+        "location": "Elmwood Park",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e05",
+        "title": "Parent-teacher",
+        "start": "2026-10-15T18:00:00-05:00",
+        "end": "2026-10-15T18:30:00-05:00",
+        "allDay": false,
+        "location": "School",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e06",
+        "title": "Ava's birthday",
+        "start": "2026-10-17",
+        "end": "2026-10-18",
+        "allDay": true,
+        "location": "",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e10",
+        "title": "Dentist",
+        "start": "2026-10-21T12:15:00-05:00",
+        "end": "2026-10-21T13:15:00-05:00",
+        "allDay": false,
+        "location": "Midtown Dental",
+        "calendarName": "Family",
+        "notes": "Bring insurance card."
+      },
+      {
+        "id": "e11",
+        "title": "Soccer practice",
+        "start": "2026-10-21T17:30:00-05:00",
+        "end": "2026-10-21T18:30:00-05:00",
+        "allDay": false,
+        "location": "Elmwood Park",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e20",
+        "title": "Pediatrician",
+        "start": "2026-10-22T09:00:00-05:00",
+        "end": "2026-10-22T10:00:00-05:00",
+        "allDay": false,
+        "location": "Westside Pediatrics",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e21",
+        "title": "Lunch with Mom",
+        "start": "2026-10-22T12:30:00-05:00",
+        "end": "2026-10-22T13:30:00-05:00",
+        "allDay": false,
+        "location": "",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e22",
+        "title": "Piano lesson",
+        "start": "2026-10-22T16:00:00-05:00",
+        "end": "2026-10-22T17:00:00-05:00",
+        "allDay": false,
+        "location": "Ms. Park's studio",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e23",
+        "title": "Date night",
+        "start": "2026-10-22T19:00:00-05:00",
+        "end": "2026-10-22T22:00:00-05:00",
+        "allDay": false,
+        "location": "",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e30",
+        "title": "Movie night",
+        "start": "2026-10-23T19:00:00-05:00",
+        "end": "2026-10-23T21:30:00-05:00",
+        "allDay": false,
+        "location": "Home",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e40",
+        "title": "Farmers market",
+        "start": "2026-10-24T09:00:00-05:00",
+        "end": "2026-10-24T11:00:00-05:00",
+        "allDay": false,
+        "location": "Old Market",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e41",
+        "title": "Birthday party",
+        "start": "2026-10-24T14:00:00-05:00",
+        "end": "2026-10-24T16:00:00-05:00",
+        "allDay": false,
+        "location": "Ava's house",
+        "calendarName": "Family",
+        "notes": "Bring a gift."
+      },
+      {
+        "id": "e50",
+        "title": "Family brunch",
+        "start": "2026-10-25T10:30:00-05:00",
+        "end": "2026-10-25T12:00:00-05:00",
+        "allDay": false,
+        "location": "",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e60",
+        "title": "Soccer practice",
+        "start": "2026-10-26T17:30:00-05:00",
+        "end": "2026-10-26T18:30:00-05:00",
+        "allDay": false,
+        "location": "Elmwood Park",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e70",
+        "title": "School night",
+        "start": "2026-10-27T18:00:00-05:00",
+        "end": "2026-10-27T19:30:00-05:00",
+        "allDay": false,
+        "location": "School",
+        "calendarName": "Family"
+      },
+      {
+        "id": "e90",
+        "title": "Halloween party",
+        "start": "2026-10-31T18:00:00-05:00",
+        "end": "2026-10-31T21:00:00-05:00",
+        "allDay": false,
+        "location": "Neighbors",
+        "calendarName": "Family"
+      }
     ]
   },
   "lists": {
-    "groceries": { "projectId": "mock-groceries", "items": [
-      { "id": "g1", "content": "Milk", "checked": false },
-      { "id": "g2", "content": "Eggs", "checked": false },
-      { "id": "g3", "content": "Bananas", "checked": false },
-      { "id": "g4", "content": "Pasta", "checked": false },
-      { "id": "g5", "content": "Dish soap", "checked": false },
-      { "id": "g6", "content": "Butter", "checked": false },
-      { "id": "g7", "content": "Chicken thighs", "checked": true },
-      { "id": "g8", "content": "Coffee", "checked": true }
-    ] },
-    "todos": { "projectId": "mock-todos", "items": [
-      { "id": "t1", "content": "Return the package", "checked": false, "due": "2026-10-21" },
-      { "id": "t2", "content": "Reply to school email", "checked": false, "due": "2026-10-21" },
-      { "id": "t3", "content": "Call the plumber", "checked": false, "due": "2026-10-22" },
-      { "id": "t4", "content": "Schedule oil change", "checked": false, "due": "2026-10-23" },
-      { "id": "t5", "content": "Order cake for Ava", "checked": false, "due": "2026-10-23" },
-      { "id": "t6", "content": "Renew car registration", "checked": false, "due": "2026-11-03" },
-      { "id": "t7", "content": "Pay water bill", "checked": true, "due": null }
-    ] }
+    "groceries": {
+      "projectId": "mock-groceries",
+      "items": [
+        {
+          "id": "g1",
+          "content": "Milk",
+          "checked": false,
+          "sectionId": "s1"
+        },
+        {
+          "id": "g2",
+          "content": "Eggs",
+          "checked": false,
+          "sectionId": "s1"
+        },
+        {
+          "id": "g3",
+          "content": "Bananas",
+          "checked": false,
+          "sectionId": "s3"
+        },
+        {
+          "id": "g4",
+          "content": "Pasta",
+          "checked": false,
+          "sectionId": "s1"
+        },
+        {
+          "id": "g5",
+          "content": "Dish soap",
+          "checked": false,
+          "sectionId": "s2"
+        },
+        {
+          "id": "g6",
+          "content": "Butter",
+          "checked": false,
+          "sectionId": "s3"
+        },
+        {
+          "id": "g7",
+          "content": "Chicken thighs",
+          "checked": true,
+          "sectionId": "s2"
+        },
+        {
+          "id": "g8",
+          "content": "Coffee",
+          "checked": true,
+          "sectionId": "s2"
+        }
+      ],
+      "viewStyle": "list",
+      "sections": [
+        {
+          "id": "s1",
+          "name": "Hy-Vee"
+        },
+        {
+          "id": "s2",
+          "name": "Costco"
+        },
+        {
+          "id": "s3",
+          "name": "Trader Joe's"
+        }
+      ]
+    },
+    "todos": {
+      "projectId": "mock-todos",
+      "items": [
+        {
+          "id": "t1",
+          "content": "Return the package",
+          "checked": false,
+          "due": "2026-10-21"
+        },
+        {
+          "id": "t2",
+          "content": "Reply to school email",
+          "checked": false,
+          "due": "2026-10-21"
+        },
+        {
+          "id": "t3",
+          "content": "Call the plumber",
+          "checked": false,
+          "due": "2026-10-22"
+        },
+        {
+          "id": "t4",
+          "content": "Schedule oil change",
+          "checked": false,
+          "due": "2026-10-23"
+        },
+        {
+          "id": "t5",
+          "content": "Order cake for Ava",
+          "checked": false,
+          "due": "2026-10-23"
+        },
+        {
+          "id": "t6",
+          "content": "Renew car registration",
+          "checked": false,
+          "due": "2026-11-03"
+        },
+        {
+          "id": "t7",
+          "content": "Pay water bill",
+          "checked": true,
+          "due": null
+        }
+      ],
+      "viewStyle": "list",
+      "sections": []
+    }
   },
   "dinner": {
     "tonight": "Sheet-pan chicken",
@@ -80,7 +450,21 @@
       "2026-10-27": "Leftovers"
     }
   },
-  "countdowns": [ { "label": "Halloween", "date": "2026-10-31", "daysLeft": 10 } ],
-  "headsUp": [ { "label": "Trash out tonight" } ],
-  "stale": { "weather": false, "calendar": false, "lists": false }
+  "countdowns": [
+    {
+      "label": "Halloween",
+      "date": "2026-10-31",
+      "daysLeft": 10
+    }
+  ],
+  "headsUp": [
+    {
+      "label": "Trash out tonight"
+    }
+  ],
+  "stale": {
+    "weather": false,
+    "calendar": false,
+    "lists": false
+  }
 }

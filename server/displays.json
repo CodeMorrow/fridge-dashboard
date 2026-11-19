@@ -47,6 +47,10 @@
       "Bananas",
       "Coffee",
       "Butter"
-    ]
+    ],
+    "listLayout": {
+      "groceries": "auto",
+      "todos": "auto"
+    }
   }
 }
