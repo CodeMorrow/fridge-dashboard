@@ -127,7 +127,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     // Writes need a custom header: a web page on another site can't send it without a CORS preflight, which we never grant (CSRF).
     const isWrite = req.method !== 'GET' && req.method !== 'HEAD';
     if (isWrite && req.headers['x-dashboard'] !== '1') return sendJson(res, 403, { error: 'missing x-dashboard header' });
-    if (isWrite && !writeAllowed(req.socket.remoteAddress)) return sendJson(res, 429, { error: 'too many changes, slow down' });
+    if (isWrite && !writeAllowed(req.socket.remoteAddress)) return sendJson(res, 429, { error: 'Too many changes, wait a moment' });
     if (req.method === 'GET' && pathname === '/api/health') return sendJson(res, 200, { ok: true, upstream: { ...data.status, lists: lists.status() } });
     if (req.method === 'GET' && pathname === '/api/state') {
       const now = MOCK_NOW === 'real' ? new Date().toISOString() : MOCK_NOW;

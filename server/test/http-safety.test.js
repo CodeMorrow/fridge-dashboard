@@ -65,13 +65,15 @@ test('an empty edit is refused and changes nothing; due dates must be real dates
 });
 
 test('a client can only make so many changes a minute; reads are not limited', async () => {
-  if (!process.env.WRITE_LIMIT) assert.equal(config.writeLimit, 20); // default: keeps one busy client well inside Todoist's request budget
+  if (!process.env.WRITE_LIMIT) assert.equal(config.writeLimit, 60); // default: a household ticking off a whole list at the frame, still a brake on a runaway client
   const limit = config.writeLimit;
   config.writeLimit = 3;
   try {
     const codes = [];
     for (let i = 0; i < 5; i++) codes.push((await raw('/api/lists/groceries/items/g1/check', { method: 'POST', headers: { 'x-dashboard': '1' } })).status);
     assert.deepEqual(codes, [200, 200, 200, 429, 429]);
+    const over = await raw('/api/lists/groceries/items/g1/check', { method: 'POST', headers: { 'x-dashboard': '1' } });
+    assert.equal(JSON.parse(over.body).error, 'Too many changes, wait a moment'); // shown as is, so the page can say why rather than a generic failure
     assert.equal((await raw('/api/state')).status, 200);
     assert.equal((await raw('/api/lists/groceries/items/g1/check', { method: 'POST' })).status, 403); // forged requests never reach the budget
   } finally { config.writeLimit = limit; }
