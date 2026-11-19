@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Month view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+body{margin:0}
+.t-light{--bg:#EEF1F6;--sf:#FFFFFF;--alt:#E3E9F3;--ln:#D2D9E5;--tx:#141C2A;--mu:#4C586C;--cb:#6A768B;--on:#FFFFFF}
+.t-dark{--bg:#0E1519;--sf:#18222A;--alt:#202C35;--ln:#2C3A45;--tx:#E9F0F4;--mu:#A5B3BD;--cb:#8294A0;--on:#0B1220}
+.t-light.a-blue{--ac:#1D5FD6;--soft:#DDE8FC}
+.t-dark.a-blue{--ac:#82ADFF;--soft:#1D2D4D}
+.t-light.a-husker{--ac:#E41C38;--soft:#FBE1E4}
+.t-dark.a-husker{--ac:#E41C38;--soft:#3A1D23;--on:#FFFFFF}
+.t-light.a-packer{--ac:#203731;--soft:#DDEBE5}
+.t-dark.a-packer{--ac:#FFB612;--soft:#3A2F10}
+.root{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--tx);box-sizing:border-box}
+.btn{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.pill{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 22px;border-radius:28px;background:var(--sf);border:2px solid var(--ln);font-size:18px;font-weight:700;color:var(--ac)}
+.round{display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:28px;background:var(--sf);border:2px solid var(--ln);color:var(--tx)}
+.cell{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:4px;overflow:hidden;box-sizing:border-box;min-width:0}
+.cell.out{background:transparent;color:var(--mu)}
+.cell.today{border:2px solid var(--ac)}
+.num{width:32px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;flex:none}
+.num.today{background:var(--ac);color:var(--on)}
+.ev{background:var(--soft);color:var(--ac);border-radius:8px;padding:3px 8px;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{font-size:13px;font-weight:700;color:var(--mu);padding-left:4px}
+.wd{font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);text-align:center}
+</style>
+</helmet>
+<div class="root {{cls}}" style="width: 1280px; height: 720px; padding: 24px 32px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px; height: 60px; flex: none">
+<button class="btn pill" type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>Back</button>
+<h1 style="margin: 0 12px 0 14px; font-size: 38px; font-weight: 700">October 2026</h1>
+<button class="btn round" type="button" aria-label="Previous month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<button class="btn round" type="button" aria-label="Next month"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button>
+<button class="btn pill" type="button">Today</button>
+<div style="flex-grow: 1"></div>
+<div style="font-size: 38px; font-weight: 700">7:42<span style="font-size: 20px; color: var(--mu); margin-left: 6px">AM</span></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; flex: none">
+<div class="wd">Sun</div><div class="wd">Mon</div><div class="wd">Tue</div><div class="wd">Wed</div><div class="wd">Thu</div><div class="wd">Fri</div><div class="wd">Sat</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 8px; flex-grow: 1; min-height: 0">
+<sc-for list="{{cells}}" as="c" hint-placeholder-count="35">
+<button class="btn cell {{c.cls}}" type="button" aria-label="{{c.aria}}">
+<span class="num {{c.numCls}}">{{c.n}}</span>
+<sc-for list="{{c.evs}}" as="e" hint-placeholder-count="2"><span class="ev">{{e}}</span></sc-for>
+<sc-if value="{{c.more}}" hint-placeholder-val="{{ false }}"><span class="more">{{c.more}}</span></sc-if>
+</button>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light","section":"Look"},"accent":{"editor":"enum","options":["blue","husker","packer"],"default":"blue","section":"Look"},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+const E = {
+3: ['2:00 Soccer game'], 7: ['All day Book fair'], 10: ['9:00 Farmers market'], 12: ['5:30 Soccer practice'],
+15: ['6:00 Parent-teacher'], 17: ['Ava birthday'],
+21: ['12:15 Dentist', '5:30 Soccer practice'],
+22: ['9:00 Pediatrician', '12:30 Lunch with Mom', '4:00 Piano lesson', '7:00 Date night'],
+23: ['7:00 Movie night'], 24: ['9:00 Farmers market', '2:00 Birthday party'], 25: ['10:30 Family brunch'],
+26: ['5:30 Soccer practice'], 27: ['6:00 School night'], 31: ['6:00 Halloween party']
+};
+const cells = [];
+for (let i = 0; i < 35; i++) {
+const out = i < 4;
+const n = out ? 27 + i : i - 3;
+const evs = !out && E[n] ? E[n] : [];
+cells.push({
+n,
+cls: out ? 'out' : (n === 21 ? 'today' : ''),
+numCls: n === 21 && !out ? 'today' : '',
+evs: evs.slice(0, 2),
+more: evs.length > 2 ? '+' + (evs.length - 2) + ' more' : '',
+aria: (out ? 'September ' : 'October ') + n
+});
+}
+return { cls: 't-' + (this.props.theme ?? 'light') + ' a-' + (this.props.accent ?? 'blue'), cells };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-11-19T04:30:00Z" },
+  "title": "Fridge Dashboard Mockups",
+  "launch": { "view": "canvas" },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 0, "w": 1280, "h": 720, "title": "Home, light, blue" },
+    "Month.dc.html": { "x": 1360, "y": 0, "w": 1280, "h": 720, "title": "Month view, light, blue" },
+    "Forecast.dc.html": { "x": 2720, "y": 0, "w": 1280, "h": 720, "title": "10-day forecast, light, blue" },
+    "HomeDark.dc.html": { "x": 0, "y": 840, "w": 1280, "h": 720, "title": "Home, dark, blue" },
+    "MonthDark.dc.html": { "x": 1360, "y": 840, "w": 1280, "h": 720, "title": "Month view, dark, blue" },
+    "ForecastDark.dc.html": { "x": 2720, "y": 840, "w": 1280, "h": 720, "title": "10-day forecast, dark, blue" },
+    "Night.dc.html": { "x": 0, "y": 1680, "w": 1280, "h": 720, "title": "Night layout, dark, blue" },
+    "GameHusker.dc.html": { "x": 1360, "y": 1680, "w": 1280, "h": 720, "title": "Game day: Cornhusker red, light" },
+    "GamePacker.dc.html": { "x": 2720, "y": 1680, "w": 1280, "h": 720, "title": "Game day: Packer green, dark" },
+    "Groceries.dc.html": { "x": 0, "y": 2520, "w": 1280, "h": 720, "title": "Groceries list, light, blue" },
+    "Todos.dc.html": { "x": 1360, "y": 2520, "w": 1280, "h": 720, "title": "To-do list, dark, blue" },
+    "GameHuskerDark.dc.html": { "x": 2720, "y": 2520, "w": 1280, "h": 720, "title": "Game day: Cornhusker red, dark" }
+  },
+  "order": [
+    "Main.dc.html",
+    "Month.dc.html",
+    "Forecast.dc.html",
+    "HomeDark.dc.html",
+    "MonthDark.dc.html",
+    "ForecastDark.dc.html",
+    "Night.dc.html",
+    "GameHusker.dc.html",
+    "GamePacker.dc.html",
+    "Groceries.dc.html",
+    "Todos.dc.html",
+    "GameHuskerDark.dc.html"
+  ],
+  "notes": {
+    "title": {
+      "x": 0,
+      "y": -280,
+      "text": "Fridge dashboard: one accent, light and dark, game-day colors",
+      "kind": "title1",
+      "maxW": 4000
+    }
+  },
+  "designSystems": []
+}

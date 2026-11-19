@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>List detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+body{margin:0}
+.t-light{--bg:#EEF1F6;--sf:#FFFFFF;--alt:#E3E9F3;--ln:#D2D9E5;--tx:#141C2A;--mu:#4C586C;--cb:#6A768B;--on:#FFFFFF}
+.t-dark{--bg:#0E1519;--sf:#18222A;--alt:#202C35;--ln:#2C3A45;--tx:#E9F0F4;--mu:#A5B3BD;--cb:#8294A0;--on:#0B1220}
+.t-light.a-blue{--ac:#1D5FD6;--soft:#DDE8FC}
+.t-dark.a-blue{--ac:#82ADFF;--soft:#1D2D4D}
+.t-light.a-husker{--ac:#E41C38;--soft:#FBE1E4}
+.t-dark.a-husker{--ac:#E41C38;--soft:#3A1D23;--on:#FFFFFF}
+.t-light.a-packer{--ac:#203731;--soft:#DDEBE5}
+.t-dark.a-packer{--ac:#FFB612;--soft:#3A2F10}
+.root{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--tx);box-sizing:border-box}
+.btn{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.pill{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 22px;border-radius:28px;background:var(--sf);border:2px solid var(--ln);font-size:18px;font-weight:700;color:var(--ac)}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:20px;box-sizing:border-box}
+.lab{font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ac)}
+.lab2{font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
+.cb{width:40px;height:40px;border-radius:11px;border:3px solid var(--cb);box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex:none}
+.cb.on{background:var(--ac);border-color:var(--ac)}
+.done{text-decoration:line-through;color:var(--mu)}
+.lrow{display:flex;align-items:center;gap:10px;height:60px;border-bottom:1px solid var(--ln)}
+.edit{display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:28px;color:var(--mu);flex:none}
+.due{font-size:16px;font-weight:700;padding:5px 14px;border-radius:16px;background:var(--alt);color:var(--mu)}
+.due.soon{background:var(--soft);color:var(--ac)}
+.chip2{display:flex;align-items:center;min-height:56px;padding:0 20px;border-radius:28px;background:var(--alt);font-size:20px;font-weight:500}
+.chip2.sel{background:var(--ac);color:var(--on);font-weight:700}
+.add{display:flex;align-items:center;justify-content:center;gap:10px;min-height:72px;border-radius:36px;background:var(--ac);color:var(--on);font-size:24px;font-weight:700}
+</style>
+</helmet>
+<div class="root {{cls}}" style="width: 1280px; height: 720px; padding: 24px 32px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px; height: 60px; flex: none">
+<button class="btn pill" type="button"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>Back</button>
+<h1 style="margin: 0 12px 0 14px; font-size: 38px; font-weight: 700">{{title}}</h1>
+<span style="font-size: 20px; color: var(--mu)">{{summary}}</span>
+<div style="flex-grow: 1"></div>
+<div style="font-size: 38px; font-weight: 700">7:42<span style="font-size: 20px; color: var(--mu); margin-left: 6px">AM</span></div>
+</div>
+<div style="display: flex; gap: 14px; flex-grow: 1; min-height: 0">
+<div class="card" style="flex: 1 1 0; min-width: 0; padding: 8px 20px 12px; overflow: hidden">
+<sc-for list="{{open}}" as="r" hint-placeholder-count="6">
+<div class="lrow">
+<button class="btn" type="button" aria-label="Check off {{r.n}}" style="display: flex; align-items: center; gap: 18px; flex-grow: 1; height: 60px"><span class="cb"></span><span style="font-size: 26px; font-weight: 500">{{r.n}}</span></button>
+<sc-if value="{{r.due}}" hint-placeholder-val="{{ false }}"><span class="due {{r.dueCls}}">{{r.due}}</span></sc-if>
+<button class="btn edit" type="button" aria-label="Edit {{r.n}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"></path></svg></button>
+</div>
+</sc-for>
+<div class="lab2" style="height: 40px; display: flex; align-items: flex-end; padding-bottom: 6px">Checked today</div>
+<sc-for list="{{finished}}" as="r" hint-placeholder-count="2">
+<div class="lrow">
+<button class="btn" type="button" aria-label="Uncheck {{r.n}}" style="display: flex; align-items: center; gap: 18px; flex-grow: 1; height: 60px"><span class="cb on"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="stroke: var(--on)"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="done" style="font-size: 26px">{{r.n}}</span></button>
+<button class="btn edit" type="button" aria-label="Edit {{r.n}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"></path></svg></button>
+</div>
+</sc-for>
+</div>
+<div class="card" style="flex: none; width: 340px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div class="lab">{{panelLab}}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="6">
+<button class="btn chip2 {{c.sel}}" type="button">{{c.n}}</button>
+</sc-for>
+</div>
+<div style="flex-grow: 1"></div>
+<div style="font-size: 16px; color: var(--mu); line-height: 1.35">Tap an item to check it off. Tap the pencil to rename or delete.</div>
+<button class="btn add" type="button"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>{{addLabel}}</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"kind":{"editor":"enum","options":["groceries","todos"],"default":"groceries","section":"List"},"theme":{"editor":"enum","options":["light","dark"],"default":"light","section":"Look"},"accent":{"editor":"enum","options":["blue","husker","packer"],"default":"blue","section":"Look"},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+const todos = this.props.kind === 'todos';
+const n = (x) => ({ n: x });
+const t = (x, due, soon) => ({ n: x, due, dueCls: soon ? 'soon' : '' });
+const sel = (x, s) => ({ n: x, sel: s ? 'sel' : '' });
+return {
+cls: 't-' + (this.props.theme ?? 'light') + ' a-' + (this.props.accent ?? 'blue'),
+title: todos ? 'To do' : 'Groceries',
+summary: todos ? '6 open · 1 done today' : '6 left · 2 checked today',
+panelLab: todos ? 'Show' : 'Quick add',
+addLabel: todos ? 'Add to-do' : 'Add item',
+open: todos
+? [t('Return the package', 'Today', true), t('Reply to school email', 'Today', true), t('Call the plumber', 'Thu', false), t('Schedule oil change', 'Fri', false), t('Order cake for Ava', 'Fri', false), t('Renew car registration', 'Nov 3', false)]
+: [n('Milk'), n('Eggs'), n('Bananas'), n('Pasta'), n('Dish soap'), n('Butter')],
+finished: todos ? [n('Pay water bill')] : [n('Chicken thighs'), n('Coffee')],
+chips: todos
+? [sel('All', true), sel('Today', false), sel('This week', false)]
+: [sel('Milk'), sel('Eggs'), sel('Bread'), sel('Bananas'), sel('Coffee'), sel('Butter')]
+};
+}
+}
+</script>
+</body>
+</html>

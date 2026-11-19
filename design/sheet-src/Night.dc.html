@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night layout</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+body{margin:0}
+.t-light{--bg:#EEF1F6;--sf:#FFFFFF;--alt:#E3E9F3;--ln:#D2D9E5;--tx:#141C2A;--mu:#4C586C;--cb:#6A768B;--on:#FFFFFF}
+.t-dark{--bg:#0E1519;--sf:#18222A;--alt:#202C35;--ln:#2C3A45;--tx:#E9F0F4;--mu:#A5B3BD;--cb:#8294A0;--on:#0B1220}
+.t-light.a-blue{--ac:#1D5FD6;--soft:#DDE8FC}
+.t-dark.a-blue{--ac:#82ADFF;--soft:#1D2D4D}
+.t-light.a-husker{--ac:#E41C38;--soft:#FBE1E4}
+.t-dark.a-husker{--ac:#E41C38;--soft:#3A1D23;--on:#FFFFFF}
+.t-light.a-packer{--ac:#203731;--soft:#DDEBE5}
+.t-dark.a-packer{--ac:#FFB612;--soft:#3A2F10}
+.root{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--tx);box-sizing:border-box}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:22px;box-sizing:border-box}
+.lab{font-size:15px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ac)}
+.lab2{font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
+</style>
+</helmet>
+<div class="root {{cls}}" style="width: 1280px; height: 720px; padding: 28px 36px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; gap: 18px; flex-grow: 1; min-height: 0">
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="flex: none">
+<div style="display: flex; align-items: baseline; line-height: 1"><span style="font-size: 132px; font-weight: 700; letter-spacing: -0.02em">9:42</span><span style="font-size: 40px; font-weight: 500; color: var(--mu); margin-left: 10px">PM</span></div>
+<div style="font-size: 26px; color: var(--mu); margin-top: 6px">Wednesday, October 21</div>
+</div>
+<div class="card" style="flex-grow: 1; padding: 22px 28px; display: flex; flex-direction: column">
+<div class="lab">Next up · Tomorrow, Thu Oct 22</div>
+<div style="display: flex; flex-direction: column; margin-top: 8px">
+<sc-for list="{{events}}" as="e" hint-placeholder-count="4">
+<div style="display: flex; align-items: baseline; gap: 18px; height: 56px; align-items: center; border-bottom: 1px solid var(--ln)">
+<div style="width: 120px; font-size: 20px; color: var(--mu)">{{e.t}}</div>
+<div style="font-size: 28px; font-weight: 500">{{e.n}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+<div style="flex: none; width: 400px; display: flex; flex-direction: column; gap: 14px">
+<div class="card" style="flex-grow: 1; padding: 22px 26px; display: flex; flex-direction: column">
+<div class="lab">Right now</div>
+<div style="display: flex; align-items: center; gap: 18px; flex-grow: 1">
+<svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="var(--ac)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg>
+<div style="font-size: 104px; font-weight: 700; line-height: 1">49°</div>
+</div>
+<div style="font-size: 28px; font-weight: 700">Clear</div>
+<div style="font-size: 20px; color: var(--mu)">Low 47° tonight</div>
+</div>
+<div style="display: flex; gap: 12px; flex: none">
+<sc-for list="{{strip}}" as="s" hint-placeholder-count="3">
+<div class="card" style="flex: 1 1 0; padding: 14px 8px; text-align: center">
+<div style="font-size: 18px; font-weight: 700">{{s.day}}</div>
+<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="var(--ac)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin: 6px 0"><path d="{{s.ic}}"></path></svg>
+<div style="font-size: 22px; font-weight: 700">{{s.hi}}°</div>
+<div style="font-size: 17px; color: var(--mu)">{{s.lo}}°</div>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+<div style="display: flex; gap: 14px; flex: none; height: 92px">
+<div class="card" style="flex: 1.3 1 0; padding: 14px 24px"><div class="lab2">Dinner tomorrow</div><div style="font-size: 28px; font-weight: 700; margin-top: 4px">Taco night</div></div>
+<div class="card" style="flex: 1 1 0; padding: 14px 24px"><div class="lab2">Groceries</div><div style="font-size: 28px; font-weight: 700; margin-top: 4px">5 items left</div></div>
+<div class="card" style="flex: 1 1 0; padding: 14px 24px"><div class="lab2">To do</div><div style="font-size: 28px; font-weight: 700; margin-top: 4px">4 open</div></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"dark","section":"Look"},"accent":{"editor":"enum","options":["blue","husker","packer"],"default":"blue","section":"Look"},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+const CLOUD = 'M7.5 18h9a4 4 0 0 0 .6-7.95A6 6 0 0 0 5.6 11.2 3.5 3.5 0 0 0 7.5 18z';
+const RAIN = 'M7.5 14h9a3.5 3.5 0 0 0 .5-6.96A5.5 5.5 0 0 0 6.4 8.2 3 3 0 0 0 7.5 14zM8 17l-1 3M12 17l-1 3M16 17l-1 3';
+return {
+cls: 't-' + (this.props.theme ?? 'dark') + ' a-' + (this.props.accent ?? 'blue'),
+events: [
+{ t: '9:00 AM', n: 'Pediatrician' },
+{ t: '12:30 PM', n: 'Lunch with Mom' },
+{ t: '4:00 PM', n: 'Piano lesson' },
+{ t: '7:00 PM', n: 'Date night' }
+],
+strip: [
+{ day: 'Thu', ic: CLOUD, hi: 64, lo: 45 },
+{ day: 'Fri', ic: RAIN, hi: 58, lo: 44 },
+{ day: 'Sat', ic: CLOUD, hi: 61, lo: 42 }
+]
+};
+}
+}
+</script>
+</body>
+</html>

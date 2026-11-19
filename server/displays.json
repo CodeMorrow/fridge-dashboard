@@ -15,7 +15,10 @@
       "groceries",
       "todos"
     ],
-    "accent": "#2f7d6d",
+    "accent": {
+      "light": "#1D5FD6",
+      "dark": "#82ADFF"
+    },
     "theme": {
       "mode": "auto",
       "source": "sun",
@@ -24,6 +27,18 @@
         "darkEnd": "06:00"
       }
     },
-    "nightLayout": "B"
+    "nightLayout": "B",
+    "gameDay": {
+      "husker": {
+        "light": "#E41C38",
+        "dark": "#E41C38",
+        "label": "Husker game day"
+      },
+      "packer": {
+        "light": "#203731",
+        "dark": "#FFB612",
+        "label": "Packer game day"
+      }
+    }
   }
 }
