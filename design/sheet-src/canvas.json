@@ -16,7 +16,10 @@
     "GamePacker.dc.html": { "x": 2720, "y": 1680, "w": 1280, "h": 720, "title": "Game day: Packer green, dark" },
     "Groceries.dc.html": { "x": 0, "y": 2520, "w": 1280, "h": 720, "title": "Groceries list, light, blue" },
     "Todos.dc.html": { "x": 1360, "y": 2520, "w": 1280, "h": 720, "title": "To-do list, dark, blue" },
-    "GameHuskerDark.dc.html": { "x": 2720, "y": 2520, "w": 1280, "h": 720, "title": "Game day: Cornhusker red, dark" }
+    "GameHuskerDark.dc.html": { "x": 2720, "y": 2520, "w": 1280, "h": 720, "title": "Game day: Cornhusker red, dark" },
+    "Keyboard.dc.html": { "x": 0, "y": 3360, "w": 1280, "h": 720, "title": "On-screen keyboard (add item), light, blue" },
+    "EditItem.dc.html": { "x": 1360, "y": 3360, "w": 1280, "h": 720, "title": "Edit grocery item, light, blue" },
+    "EditTodo.dc.html": { "x": 2720, "y": 3360, "w": 1280, "h": 720, "title": "Edit to-do, dark, blue" }
   },
   "order": [
     "Main.dc.html",
@@ -30,7 +33,10 @@
     "GamePacker.dc.html",
     "Groceries.dc.html",
     "Todos.dc.html",
-    "GameHuskerDark.dc.html"
+    "GameHuskerDark.dc.html",
+    "Keyboard.dc.html",
+    "EditItem.dc.html",
+    "EditTodo.dc.html"
   ],
   "notes": {
     "title": {

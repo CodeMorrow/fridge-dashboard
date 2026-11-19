@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rename or delete item</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+body{margin:0}
+.t-light{--bg:#EEF1F6;--sf:#FFFFFF;--alt:#E3E9F3;--ln:#D2D9E5;--tx:#141C2A;--mu:#4C586C;--cb:#6A768B;--on:#FFFFFF;--dg:#B3261E}
+.t-dark{--bg:#0E1519;--sf:#18222A;--alt:#202C35;--ln:#2C3A45;--tx:#E9F0F4;--mu:#A5B3BD;--cb:#8294A0;--on:#0B1220;--dg:#FF8F86}
+.t-light.a-blue{--ac:#1D5FD6;--soft:#DDE8FC}
+.t-dark.a-blue{--ac:#82ADFF;--soft:#1D2D4D}
+.t-light.a-husker{--ac:#E41C38;--soft:#FBE1E4}
+.t-dark.a-husker{--ac:#E41C38;--soft:#3A1D23;--on:#FFFFFF}
+.t-light.a-packer{--ac:#203731;--soft:#DDEBE5}
+.t-dark.a-packer{--ac:#FFB612;--soft:#3A2F10}
+.root{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--tx);box-sizing:border-box;position:relative;overflow:hidden}
+.btn{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.pill{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 22px;border-radius:28px;background:var(--sf);border:2px solid var(--ln);font-size:18px;font-weight:700;color:var(--ac)}
+.lab2{font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
+.chip2{display:flex;align-items:center;min-height:56px;padding:0 22px;border-radius:28px;background:var(--alt);font-size:20px;font-weight:500}
+.chip2.sel{background:var(--ac);color:var(--on);font-weight:700}
+.act{display:flex;align-items:center;justify-content:center;gap:10px;min-height:68px;padding:0 30px;border-radius:34px;font-size:22px;font-weight:700}
+</style>
+</helmet>
+<div class="root {{cls}}" style="width: 1280px; height: 720px">
+<div style="padding: 24px 32px; opacity: 0.6">
+<div style="display: flex; align-items: center; gap: 12px; height: 60px; margin-bottom: 12px">
+<h1 style="margin: 0 12px 0 0; font-size: 38px; font-weight: 700">{{listTitle}}</h1>
+</div>
+<sc-for list="{{faux}}" as="r" hint-placeholder-count="6">
+<div style="display: flex; align-items: center; gap: 18px; height: 60px; border-bottom: 1px solid var(--ln); max-width: 840px"><span style="width: 40px; height: 40px; border-radius: 11px; border: 3px solid var(--cb); box-sizing: border-box"></span><span style="font-size: 26px; font-weight: 500">{{r}}</span></div>
+</sc-for>
+</div>
+<div style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(8, 14, 20, 0.6)"></div>
+<div style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center">
+<div style="width: 760px; box-sizing: border-box; padding: 28px 32px 32px; border-radius: 28px; background: var(--sf); border: 1px solid var(--ln); display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; height: 56px">
+<div style="font-size: 32px; font-weight: 700; flex-grow: 1">{{dialogTitle}}</div>
+<button class="btn" type="button" aria-label="Close" style="display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; color: var(--mu)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+<div class="lab2">Name</div>
+<div style="display: flex; align-items: center; height: 76px; padding: 0 24px; border-radius: 20px; border: 3px solid var(--ac); box-sizing: border-box; background: var(--bg)"><span style="font-size: 34px; font-weight: 500">{{name}}</span><span style="width: 3px; height: 40px; background: var(--ac); margin-left: 2px"></span></div>
+<sc-if value="{{todo}}" hint-placeholder-val="{{ false }}">
+<div class="lab2" style="margin-top: 4px">Due</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<sc-for list="{{dues}}" as="d" hint-placeholder-count="5"><button class="btn chip2 {{d.sel}}" type="button">{{d.n}}</button></sc-for>
+</div>
+</sc-if>
+<div style="display: flex; align-items: center; gap: 12px; margin-top: 12px">
+<button class="btn act" type="button" style="border: 2px solid var(--dg); color: var(--dg)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"></path></svg>Delete</button>
+<div style="flex-grow: 1"></div>
+<button class="btn act" type="button" style="background: var(--alt); color: var(--tx)">Cancel</button>
+<button class="btn act" type="button" style="background: var(--ac); color: var(--on)">Save</button>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"kind":{"editor":"enum","options":["groceries","todos"],"default":"groceries","section":"List"},"theme":{"editor":"enum","options":["light","dark"],"default":"light","section":"Look"},"accent":{"editor":"enum","options":["blue","husker","packer"],"default":"blue","section":"Look"},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+const todo = this.props.kind === 'todos';
+const d = (n, s) => ({ n, sel: s ? 'sel' : '' });
+return {
+cls: 't-' + (this.props.theme ?? 'light') + ' a-' + (this.props.accent ?? 'blue'),
+todo,
+listTitle: todo ? 'To do' : 'Groceries',
+dialogTitle: todo ? 'Edit to-do' : 'Edit item',
+name: todo ? 'Call the plumber' : 'Oat milk',
+dues: [d('None', false), d('Today', false), d('Tomorrow', false), d('Thu', true), d('Pick date', false)],
+faux: todo
+? ['Return the package', 'Reply to school email', 'Call the plumber', 'Schedule oil change', 'Order cake for Ava', 'Renew car registration']
+: ['Milk', 'Eggs', 'Oat milk', 'Bananas', 'Pasta', 'Dish soap']
+};
+}
+}
+</script>
+</body>
+</html>
