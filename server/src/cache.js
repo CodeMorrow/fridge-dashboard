@@ -3,28 +3,28 @@
 // - If the upstream fails, serve the last good value (stale: true) and don't retry for RETRY_MS; with no good value yet,
 //   callers during the backoff get the last error instead of hammering the upstream.
 // - Every result says when its value was fetched (at), so a stale copy can be shown with its real age.
-// - reset() forces a refetch on the next read. A fetch that was already running when reset() was called may predate a write,
+// - reset() forces a refetch on the next read (it clears the TTL clock, not fetchedAt: the cached value's age is unchanged). A fetch that was already running when reset() was called may predate a write,
 //   so its result is returned to its callers but never cached.
 const RETRY_MS = 30_000;
 
 export function cached(ttlMs, fn) {
-  let value, at = 0, retryAt = 0, has = false, inflight = null, gen = 0, lastErr = null;
+  let value, at = 0, fetchedAt = 0, retryAt = 0, has = false, inflight = null, gen = 0, lastErr = null;
   const get = () => {
     const now = Date.now();
-    if (has && now - at < ttlMs) return Promise.resolve({ value, stale: false, at });
-    if (now < retryAt) return has ? Promise.resolve({ value, stale: true, at }) : Promise.reject(lastErr);
+    if (has && now - at < ttlMs) return Promise.resolve({ value, stale: false, at: fetchedAt });
+    if (now < retryAt) return has ? Promise.resolve({ value, stale: true, at: fetchedAt }) : Promise.reject(lastErr);
     if (inflight) return inflight;
     const myGen = gen;
     let p, settled = false;
     p = (async () => {
       try {
         const v = await fn();
-        if (myGen === gen) { value = v; has = true; at = Date.now(); }
+        if (myGen === gen) { value = v; has = true; at = fetchedAt = Date.now(); }
         return { value: v, stale: false, at: Date.now() };
       } catch (err) {
         lastErr = err;
         retryAt = Date.now() + RETRY_MS;
-        if (has) return { value, stale: true, at };
+        if (has) return { value, stale: true, at: fetchedAt };
         throw err;
       } finally {
         settled = true;

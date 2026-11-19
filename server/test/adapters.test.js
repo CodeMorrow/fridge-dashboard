@@ -115,6 +115,19 @@ test('cached: serves stale on upstream failure and does not retry right away', a
   await assert.rejects(never(), /down/);
 });
 
+test('cached: after reset() and a failed refetch, the stale copy still says when it was really fetched', async () => {
+  let fail = false;
+  const get = cached(60_000, async () => { if (fail) throw new Error('down'); return 'good'; });
+  const first = await get();
+  assert.ok(first.at > 0);
+  fail = true;
+  get.reset();
+  const r = await get();
+  assert.equal(r.stale, true);
+  assert.equal(r.at, first.at);
+  assert.equal((await get()).at, first.at); // and during the retry backoff
+});
+
 test('weather: Open-Meteo response maps to the contract', () => {
   const hours = Array.from({ length: 24 }, (_, i) => `2026-10-21T${String(i).padStart(2, '0')}:00`);
   const w = normalize({

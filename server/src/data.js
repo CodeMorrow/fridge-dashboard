@@ -47,7 +47,7 @@ export function createData(cfg, mock) {
       const value = ok.flatMap((r) => r.events).sort((a, b) => (a.allDay === b.allDay ? Date.parse(a.start) - Date.parse(b.start) : a.allDay ? -1 : 1));
       // the data is as old as its oldest source; none loaded at all means unknown (null)
       const ats = ok.map((r) => r.at).filter(Boolean);
-      return { value, stale, at: ok.length ? Math.min(...ats) : null };
+      return { value, stale, at: ats.length ? Math.min(...ats) : null };
     },
   };
 }
