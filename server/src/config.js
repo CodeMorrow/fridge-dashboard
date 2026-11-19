@@ -10,7 +10,28 @@ try {
   }
 } catch { /* no .env yet, fine */ }
 
-const port = Number(process.env.PORT ?? 8080);
-if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`Bad PORT: ${process.env.PORT}`);
+// ICAL_URLS="Family=https://...,Mary=https://..." (name before the first "="). webcal:// is read as https://.
+export function parseIcalUrls(s) {
+  return (s || '').split(',').map((x) => x.trim()).filter(Boolean).map((entry) => {
+    const i = entry.indexOf('=');
+    const name = i > 0 ? entry.slice(0, i).trim() : 'Calendar';
+    const url = (i > 0 ? entry.slice(i + 1) : entry).trim().replace(/^webcal:\/\//i, 'https://');
+    if (!/^https:\/\//.test(url)) throw new Error(`ICAL_URLS: "${name}" is not an https URL`);
+    return { name, url };
+  });
+}
 
-export const config = { port, host: process.env.HOST ?? '127.0.0.1' };
+const num = (key, dflt, lo, hi) => {
+  const v = Number(process.env[key] ?? dflt);
+  if (!Number.isFinite(v) || v < lo || v > hi) throw new Error(`Bad ${key}: ${process.env[key]}`);
+  return v;
+};
+
+export const config = {
+  port: num('PORT', 8080, 1, 65535),
+  host: process.env.HOST ?? '127.0.0.1',
+  weatherLive: process.env.WEATHER === 'live',
+  lat: num('LAT', 41.2565, -90, 90), // Omaha city center
+  lon: num('LON', -95.9345, -180, 180),
+  ical: parseIcalUrls(process.env.ICAL_URLS),
+};

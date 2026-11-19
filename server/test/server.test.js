@@ -7,7 +7,7 @@ before(() => new Promise((r) => server.listen(0, '127.0.0.1', () => { base = `ht
 after(() => server.close());
 beforeEach(() => resetLists());
 
-test('health', async () => assert.deepEqual(await (await fetch(`${base}/api/health`)).json(), { ok: true }));
+test('health', async () => assert.equal((await (await fetch(`${base}/api/health`)).json()).ok, true));
 
 test('state matches the contract shape', async () => {
   const s = await (await fetch(`${base}/api/state`)).json();

@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, normalize, extname, sep } from 'node:path';
 import { config } from './config.js';
+import { createData } from './data.js';
+import { keyOf, addKey } from './tz.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const DIST = here('../../web/dist');
@@ -10,7 +12,9 @@ const loadJson = async (p) => JSON.parse(await readFile(here(p), 'utf8'));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
 
 const mock = await loadJson('../mock/state.json');
-const MOCK_NOW = process.env.MOCK_NOW ?? '2026-10-21T07:42:00-05:00'; // sample week; set MOCK_NOW=real for the live clock
+const data = createData(config, mock);
+// Sample data pins "now" to the sample week; with any live source (or MOCK_NOW=real) the real clock is used.
+const MOCK_NOW = process.env.MOCK_NOW ?? (data.live ? 'real' : '2026-10-21T07:42:00-05:00');
 // Phase 1 mock: lists live in memory (shared by every display, reset on restart). Phase 3 swaps this for Todoist.
 let lists;
 let seq;
@@ -80,17 +84,23 @@ export const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     const { pathname } = url;
-    if (req.method === 'GET' && pathname === '/api/health') return sendJson(res, 200, { ok: true });
+    if (req.method === 'GET' && pathname === '/api/health') return sendJson(res, 200, { ok: true, upstream: data.status });
     if (req.method === 'GET' && pathname === '/api/state') {
       const now = MOCK_NOW === 'real' ? new Date().toISOString() : MOCK_NOW;
-      return sendJson(res, 200, { now, ...mock, lists, updatedAt: new Date().toISOString() });
+      const today = keyOf(Date.parse(now));
+      const [w, c] = await Promise.all([data.weather(), data.events(today, addKey(today, 6))]);
+      return sendJson(res, 200, {
+        now, weather: w.value, calendar: { events: c.value }, lists,
+        dinner: mock.dinner, countdowns: mock.countdowns, headsUp: mock.headsUp,
+        stale: { weather: w.stale, calendar: c.stale, lists: false },
+        updatedAt: new Date().toISOString(),
+      });
     }
     if (req.method === 'GET' && pathname === '/api/calendar') {
       const [from, to] = [url.searchParams.get('from'), url.searchParams.get('to')];
       const ok = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? '');
       if (!ok(from) || !ok(to) || to < from || (Date.parse(to) - Date.parse(from)) / 864e5 > 42) return sendJson(res, 400, { error: 'bad range' });
-      // shortcut: compares by date prefix on mock data; real adapter (Phase 2) must handle time zones and exclusive all-day ends.
-      return sendJson(res, 200, { events: mock.calendar.events.filter((e) => e.start.slice(0, 10) <= to && e.end.slice(0, 10) >= from) });
+      return sendJson(res, 200, { events: (await data.events(from, to)).value });
     }
     const d = pathname.match(/^\/api\/display\/([\w-]+)$/);
     if (req.method === 'GET' && d) {

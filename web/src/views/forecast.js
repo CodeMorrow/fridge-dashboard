@@ -6,6 +6,13 @@ import { ico, clock, pill } from './shared.js';
 
 const hourLabel = (t) => { const hr = +t.slice(11, 13); return (hr % 12 || 12) + (hr < 12 ? ' AM' : ' PM'); };
 
+// a clear hour between sunset and sunrise gets a moon
+function isNight(x, daily) {
+  const d = daily.filter((y) => y.date === x.time.slice(0, 10))[0];
+  const t = x.time.slice(11, 16);
+  return !!d && !!d.sunrise && (t < d.sunrise.slice(11, 16) || t >= d.sunset.slice(11, 16));
+}
+
 export function forecast() {
   const w = S.st.weather, d = now(), today = keyOf(d);
   const lo = Math.min.apply(null, w.daily.map((x) => x.lo));
@@ -33,10 +40,10 @@ export function forecast() {
           h('div', { style: 'width:36px;font-size:20px;font-weight:700' }, x.hi + '°'))),
         h('div', { class: 'credit' }, 'Weather data by Open-Meteo.com')),
       h('div', { class: 'card none', style: 'width:330px;padding:16px 18px' },
-        h('div', { class: 'lab', style: 'height:28px' }, 'Today, hourly'),
+        h('div', { class: 'lab', style: 'height:28px' }, 'Next hours'),
         hours.map((x) => h('div', { class: 'hrow' },
           h('div', { class: 'mu', style: 'width:76px;font-size:18px' }, hourLabel(x.time)),
-          h('span', { style: 'color:var(--ac)' }, ico(wx(x.code)[0], 28, 1.8)),
+          h('span', { style: 'color:var(--ac)' }, ico(isNight(x, w.daily) && x.code <= 1 ? 'moon' : wx(x.code)[0], 28, 1.8)),
           h('div', { class: 'grow' }),
           h('div', { style: 'font-size:22px;font-weight:700' }, Math.round(x.temp) + '°'))))));
 }
