@@ -73,3 +73,10 @@ export function toast(msg) {
   document.getElementById('stage').appendChild(el);
   setTimeout(() => el.remove(), 2600);
 }
+
+// "Out of date": say how old the data really is: a time today, or a date and time before that.
+export function ageText(asOfIso, nowDate) {
+  if (!asOfIso) return 'no data yet';
+  const d = new Date(asOfIso);
+  return (keyOf(d) === keyOf(nowDate) ? '' : monthDay(keyOf(d)) + ' ') + fmtTime(d);
+}

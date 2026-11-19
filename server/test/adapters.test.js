@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseIcs, expand, calendarSource } from '../src/adapters/calendar-ics.js';
+import { parseIcs, expand, calendarSource, resetLogOnce } from '../src/adapters/calendar-ics.js';
 import { normalize, wmoText } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
 import { parseIcalUrls } from '../src/config.js';
 import { dayStart, keyOf, addKey, wallToUtc } from '../src/tz.js';
-import { createData } from '../src/data.js';
+import { createData, resetProblemLog } from '../src/data.js';
 
 const fixture = (n) => readFileSync(new URL(`./fixtures/${n}.ics`, import.meta.url), 'utf8');
 const run = (n, from, to) => expand(parseIcs(fixture(n)), from, to, 'Family');
@@ -94,17 +94,38 @@ test('cached: concurrent callers share one fetch; a down upstream is not hammere
   assert.equal(calls, 2);
 });
 
+test('cached: a fetcher that throws synchronously does not wedge the cache', async () => {
+  let calls = 0;
+  const c = cached(1000, () => { calls++; if (calls === 1) throw new Error('sync boom'); return 'fine'; });
+  await assert.rejects(c(), /sync boom/);
+  c.reset(); // a write happened: try again right away
+  assert.equal((await c()).value, 'fine');
+});
+
 test('cached: serves stale on upstream failure and does not retry right away', async () => {
   let n = 0, fail = false;
   const get = cached(1, async () => { n++; if (fail) throw new Error('down'); return 'good'; });
-  assert.deepEqual(await get(), { value: 'good', stale: false });
+  { const r = await get(); assert.equal(r.value, 'good'); assert.equal(r.stale, false); }
   await new Promise((r) => setTimeout(r, 5));
   fail = true;
-  assert.deepEqual(await get(), { value: 'good', stale: true });
+  { const r = await get(); assert.equal(r.value, 'good'); assert.equal(r.stale, true); }
   await get();
   assert.equal(n, 2); // second stale read did not call upstream again
   const never = cached(1, async () => { throw new Error('down'); });
   await assert.rejects(never(), /down/);
+});
+
+test('cached: after reset() and a failed refetch, the stale copy still says when it was really fetched', async () => {
+  let fail = false;
+  const get = cached(60_000, async () => { if (fail) throw new Error('down'); return 'good'; });
+  const first = await get();
+  assert.ok(first.at > 0);
+  fail = true;
+  get.reset();
+  const r = await get();
+  assert.equal(r.stale, true);
+  assert.equal(r.at, first.at);
+  assert.equal((await get()).at, first.at); // and during the retry backoff
 });
 
 test('weather: Open-Meteo response maps to the contract', () => {
@@ -118,7 +139,7 @@ test('weather: Open-Meteo response maps to the contract', () => {
     },
   });
   assert.deepEqual(w.current, { temp: 52, code: 0, text: 'Sunny', hi: 68, lo: 47 });
-  assert.deepEqual(w.daily[1], { date: '2026-10-22', code: 61, hi: 59, lo: 44, precipChance: 0, sunrise: '2026-10-22T07:31', sunset: '2026-10-22T18:14' });
+  assert.deepEqual(w.daily[1], { date: '2026-10-22', code: 61, hi: 59, lo: 44, precipChance: null, sunrise: '2026-10-22T07:31', sunset: '2026-10-22T18:14' });
   assert.equal(w.hourly[0].time, '2026-10-21T07:00');
   assert.equal(w.hourly[1].time, '2026-10-21T09:00'); // every second hour
   assert.equal(w.hourly.length, 9); // 07:00..23:00 is all that's left of this one-day fixture; real data has days of hours, capped at 12
@@ -203,6 +224,24 @@ test('calendarSource: a feed larger than the cap is refused while streaming', as
   } finally { globalThis.fetch = real; }
 });
 
+test('stale data carries the time it was really fetched', async () => {
+  const real = globalThis.fetch; let fail = false;
+  globalThis.fetch = async () => { if (fail) throw new Error('down'); return new Response(fixture('allday')); };
+  try {
+    const src = calendarSource({ name: 'F', url: 'https://x.test/a.ics', maxBytes: 5_000_000 });
+    const t0 = Date.now();
+    const fresh = await src('2026-10-01', '2026-10-31');
+    assert.ok(fresh.at >= t0 && fresh.at <= Date.now());
+    const c = cached(1, async () => { if (fail) throw new Error('down'); return 'v'; });
+    const first = await c();
+    await new Promise((r) => setTimeout(r, 5));
+    fail = true;
+    const stale = await c();
+    assert.equal(stale.stale, true);
+    assert.equal(stale.at, first.at); // the age of the data, not of the failed attempt
+  } finally { globalThis.fetch = real; }
+});
+
 test('data: one calendar failing keeps the others and marks the result stale; weather that never loads is an empty, stale placeholder', async () => {
   const real = globalThis.fetch;
   globalThis.fetch = async (url) => {
@@ -225,6 +264,34 @@ test('data: one calendar failing keeps the others and marks the result stale; we
   } finally { globalThis.fetch = real; }
 });
 
+test('a repeating failure is logged once, briefly (not on every poll)', async () => {
+  const real = globalThis.fetch, quiet = console.error, seen = [];
+  console.error = (...m) => seen.push(m.join(' '));
+  resetProblemLog();
+  globalThis.fetch = async () => { throw new Error('boom ' + 'x'.repeat(5000)); };
+  try {
+    const data = createData({ weatherLive: false, ical: [{ name: 'Fam', url: 'https://x.test/a.ics' }] }, { weather: {}, calendar: { events: [] } });
+    for (let i = 0; i < 6; i++) await data.events('2026-10-01', '2026-10-31');
+    assert.equal(seen.length, 1);
+    assert.ok(seen[0].length < 220);
+  } finally { globalThis.fetch = real; console.error = quiet; }
+});
+
+test('weather: an oversized response is refused and an unknown rain chance stays unknown', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response('x'.repeat(1_100_000));
+  try {
+    const { fetchWeather } = await import('../src/adapters/weather.js');
+    await assert.rejects(fetchWeather({ lat: 1, lon: 2 }), /too large/);
+  } finally { globalThis.fetch = real; }
+  const w = normalize({
+    current: { time: '2026-10-21T07:15', temperature_2m: 50, weather_code: 0 },
+    hourly: { time: ['2026-10-21T07:00'], temperature_2m: [50], weather_code: [0] },
+    daily: { time: ['2026-10-21'], weather_code: [0], temperature_2m_max: [60], temperature_2m_min: [40], precipitation_probability_max: [null], sunrise: ['2026-10-21T07:30'], sunset: ['2026-10-21T18:15'] },
+  });
+  assert.equal(w.daily[0].precipChance, null);
+});
+
 test('weather: a missing temperature stays missing instead of becoming 0 degrees', () => {
   const w = normalize({
     current: { time: '2026-10-21T07:15', temperature_2m: null, weather_code: 0 },
@@ -235,6 +302,72 @@ test('weather: a missing temperature stays missing instead of becoming 0 degrees
   assert.equal(w.daily[0].hi, null);
   assert.equal(w.daily[0].lo, 40);
   assert.equal(w.hourly[0].temp, null);
+});
+
+test('one unreadable event never takes the rest of the calendar with it (bad date, bad rule, no start, garbage line)', () => {
+  const quiet = console.warn; const seen = [];
+  console.warn = (m) => seen.push(m);
+  try {
+    const evs = run('malformed', '2026-11-19', '2026-11-22');
+    assert.deepEqual(evs.map((e) => e.title).sort(), ['Good one', 'Good two']);
+    assert.ok(seen.length > 0 && seen.every((m) => m.length <= 200)); // problems are reported, briefly, by UID
+  } finally { console.warn = quiet; }
+});
+
+test('an unreadable time zone block costs only itself, and a file with no readable events never recurses forever', () => {
+  const quiet = console.warn; console.warn = () => {};
+  const badTz = 'BEGIN:VTIMEZONE\nTZID:Broken/Zone\nTHIS LINE HAS NO COLON\nEND:VTIMEZONE';
+  const ev = (uid, line = '') => ['BEGIN:VEVENT', `UID:${uid}`, 'DTSTAMP:20260801T000000Z', 'DTSTART:20261120T150000Z', 'DTEND:20261120T160000Z', line, `SUMMARY:${uid}`, 'END:VEVENT'].filter(Boolean).join('\n');
+  const cal = (...parts) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...parts, 'END:VCALENDAR'].join('\n');
+  try {
+    const evs = expand(parseIcs(cal(badTz, ev('good'), ev('bad', 'GARBAGE LINE'))), '2026-11-20', '2026-11-20', 'X');
+    assert.deepEqual(evs.map((e) => e.title), ['good']);
+    assert.deepEqual(parseIcs(cal(badTz)), []); // used to overflow the stack
+  } finally { console.warn = quiet; }
+});
+
+test('a UTF-8 byte-order mark, CRLF line endings and folded lines are all read correctly', async () => {
+  const base = fixture('allday');
+  const crlf = base.replace(/\n/g, '\r\n').replace('SUMMARY:Book fair', 'SUMMARY:Book fair with a very long title\r\n  that continues on the next line');
+  const withBom = '\uFEFF' + crlf;
+  assert.deepEqual(expand(parseIcs(withBom), '2026-10-07', '2026-10-07', 'X').map((e) => e.title), ['Book fair with a very long title that continues on the next line']);
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response(withBom); // the same file served by a server that adds a BOM
+  try {
+    const r = await calendarSource({ name: 'F', url: 'https://x.test/a.ics' })('2026-10-07', '2026-10-14');
+    assert.equal(r.events.length, 2);
+  } finally { globalThis.fetch = real; }
+});
+
+test('"this and all future" edits apply to every occurrence they cover, not just the first', () => {
+  const evs = run('range', '2026-11-19', '2026-11-26').filter((e) => e.title.startsWith('Standup'));
+  assert.deepEqual(evs.map((e) => e.title), ['Standup', 'Standup', 'Standup (later)', 'Standup (later)', 'Standup (later)']); // Nov 20, 21, then 22, 23, 24
+  assert.deepEqual(evs.map((e) => e.start.slice(0, 10)), ['2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24']);
+});
+
+test('bad data is bounded: an end before the start is repaired and a runaway rule cannot flood the response', () => {
+  const quiet = console.warn; const seen = [];
+  console.warn = (m) => seen.push(m);
+  resetLogOnce();
+  try {
+    const evs = run('range', '2026-11-20', '2026-11-21');
+    const back = evs.find((e) => e.title === 'Ends before it starts');
+    assert.equal(back.end, back.start);
+    const backAll = evs.find((e) => e.title === 'All-day ends before it starts');
+    assert.equal(backAll.end, '2026-11-22');
+    assert.ok(evs.filter((e) => e.title === 'Runaway rule').length <= 1000);
+    assert.ok(seen.some((m) => /more than 1000 events/.test(m)));
+    const before = seen.length;
+    run('range', '2026-11-20', '2026-11-21'); // the same problem again is not announced again
+    assert.equal(seen.length, before);
+  } finally { console.warn = quiet; }
+});
+
+test('very long titles and locations are cut', () => {
+  const big = 'x'.repeat(5000);
+  const text = `BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:l@t\nDTSTAMP:20260101T000000Z\nDTSTART:20261120T150000Z\nDTEND:20261120T160000Z\nSUMMARY:${big}\nLOCATION:${big}\nEND:VEVENT\nEND:VCALENDAR`;
+  const [e] = expand(parseIcs(text), '2026-11-20', '2026-11-20', 'X');
+  assert.ok(e.title.length <= 200 && e.location.length <= 200);
 });
 
 test('config: a URL\'s own "=" is not taken for the name separator, and errors never echo the value (it is a credential)', () => {

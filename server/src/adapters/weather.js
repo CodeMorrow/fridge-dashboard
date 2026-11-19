@@ -1,3 +1,5 @@
+import { readCapped } from '../http-util.js';
+
 // Open-Meteo (no API key). CC BY 4.0: the page shows "Weather data by Open-Meteo.com".
 export function wmoText(code) {
   if (code <= 1) return 'Sunny';
@@ -28,7 +30,7 @@ export function normalize(j) {
     code: d.weather_code[i] ?? 0,
     hi: rnd(d.temperature_2m_max[i]),
     lo: rnd(d.temperature_2m_min[i]),
-    precipChance: Math.round(d.precipitation_probability_max[i] || 0),
+    precipChance: rnd(d.precipitation_probability_max[i]), // null = unknown (not 0%)
     sunrise: d.sunrise[i],
     sunset: d.sunset[i],
   }));
@@ -46,5 +48,5 @@ export function normalize(j) {
 export async function fetchWeather(cfg) {
   const res = await fetch(weatherUrl(cfg), { signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error('weather HTTP ' + res.status);
-  return normalize(await res.json());
+  return normalize(JSON.parse(await readCapped(res, 1_000_000, 'weather response')));
 }

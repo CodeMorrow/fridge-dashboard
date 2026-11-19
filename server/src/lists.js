@@ -15,7 +15,7 @@ export function createMockLists(seed) {
     names: Object.keys(seed),
     status: () => 'mock',
     reset,
-    async snapshot() { return { value: lists, stale: false }; },
+    async snapshot() { return { value: lists, stale: false, at: Date.now() }; },
     async sectionOk(name, sid) { return sid === null || lists[name].sections.some((s) => s.id === sid); },
     async add(name, content, sectionId) {
       const item = { id: `${name[0]}n${seq++}`, content, checked: false, sectionId: sectionId || null, ...(name === 'todos' ? { due: null } : {}) };
@@ -88,7 +88,8 @@ export function createTodoistLists(td, projects, now = Date.now) {
         if (r.status === 'fulfilled') { lists[names[i]] = r.value.value; stale = stale || r.value.stale; } else { bad++; lists[names[i]] = { projectId: projects[names[i]], viewStyle: 'list', sections: [], items: [] }; console.error('todoist:', r.reason.message); }
       });
       status = bad === names.length ? 'down' : bad || stale ? 'stale' : 'ok';
-      return { value: lists, stale: bad > 0 || stale };
+      const ats = results.filter((r) => r.status === 'fulfilled').map((r) => r.value.at).filter(Boolean);
+      return { value: lists, stale: bad > 0 || stale, at: bad || !ats.length ? null : Math.min(...ats) };
     },
     async sectionOk(name, sid) {
       if (sid === null) return true;

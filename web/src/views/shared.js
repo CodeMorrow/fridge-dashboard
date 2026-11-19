@@ -1,4 +1,4 @@
-import { h, fmtTime, keyOf, addKey, DAYS, dow, monthDay } from '../util.js';
+import { h, ageText, keyOf, addKey, DAYS, dow, monthDay } from '../util.js';
 import { ic } from '../icons.js';
 import { S, now } from '../store.js';
 
@@ -20,10 +20,14 @@ export const sortedOpen = (list) => {
 };
 export const doneItems = (list) => S.st.lists[list].items.filter((i) => i.checked);
 
+// Shown when something is out of date or the server can't be reached. The age is when the OLDEST affected data was really fetched.
 export function staleNote() {
   const st = S.st;
-  const bad = S.offline || st.stale.weather || st.stale.calendar || st.stale.lists;
-  return bad ? h('span', { class: 'stale' }, (S.offline ? 'Offline' : 'Out of date') + ' · updated ' + fmtTime(new Date(st.updatedAt))) : null;
+  const bad = ['weather', 'calendar', 'lists'].filter((k) => st.stale[k]);
+  if (!S.offline && !bad.length) return null;
+  const times = (S.offline ? ['weather', 'calendar', 'lists'] : bad).map((k) => (st.asOf && st.asOf[k]) || null);
+  const oldest = times.some((t) => !t) ? null : times.sort()[0];
+  return h('span', { class: 'stale' }, (S.offline ? 'Offline' : 'Out of date') + ' · ' + (oldest ? 'updated ' + ageText(oldest, now()) : 'no data yet'));
 }
 
 // due date chip for a to-do: [label, highlight?]

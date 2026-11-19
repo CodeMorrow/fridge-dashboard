@@ -117,3 +117,8 @@ test('validation: malformed URL escapes and impossible dates are 400, not 500', 
   assert.equal((await fetch(`${base}/api/calendar?from=2026-10-01&to=2026-11-11`)).status, 200); // 42 days inclusive
   assert.equal((await fetch(`${base}/api/calendar?from=2026-10-01&to=2026-11-12`)).status, 400); // 43 days
 });
+
+test('state says when each source was really fetched', async () => {
+  const s = await (await fetch(`${base}/api/state`)).json();
+  for (const k of ['weather', 'calendar', 'lists']) assert.match(s.asOf[k], /^\d{4}-\d{2}-\d{2}T/);
+});
