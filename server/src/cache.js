@@ -14,7 +14,7 @@ export function cached(ttlMs, fn) {
     if (now < retryAt) return has ? Promise.resolve({ value, stale: true }) : Promise.reject(lastErr);
     if (inflight) return inflight;
     const myGen = gen;
-    let p;
+    let p, settled = false;
     p = (async () => {
       try {
         const v = await fn();
@@ -26,10 +26,11 @@ export function cached(ttlMs, fn) {
         if (has) return { value, stale: true };
         throw err;
       } finally {
+        settled = true;
         if (inflight === p) inflight = null;
       }
     })();
-    inflight = p;
+    if (!settled) inflight = p; // a fetcher that throws synchronously has already settled: don't leave a finished promise parked here
     return p;
   };
   get.reset = () => { gen++; at = 0; retryAt = 0; inflight = null; };

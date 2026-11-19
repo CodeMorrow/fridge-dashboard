@@ -2,6 +2,7 @@
 import ICAL from 'ical.js';
 import { addKey, dayStart, wallToUtc, zoneFor, knownZone } from '../tz.js';
 import { cached } from '../cache.js';
+import { readCapped } from '../http-util.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const dateStr = (t) => `${t.year}-${pad(t.month)}-${pad(t.day)}`;
@@ -147,23 +148,6 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
   return out.sort((a, b) => (a.allDay === b.allDay ? Date.parse(a.start) - Date.parse(b.start) : a.allDay ? -1 : 1));
 }
 
-// Reads a response body but stops (and cancels the download) once it passes maxBytes, so a huge or endless feed can't fill memory.
-async function readCapped(res, maxBytes) {
-  const tooBig = () => new Error('calendar feed too large');
-  if (Number(res.headers.get('content-length')) > maxBytes) throw tooBig();
-  const reader = res.body.getReader();
-  const chunks = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > maxBytes) { await reader.cancel(); throw tooBig(); }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString('utf8');
-}
-
 // One configured calendar: fetched every 5 minutes, last good copy served if Google is unreachable.
 // Expanded windows are remembered until the feed is refetched, so repeated requests don't re-expand every series.
 export function calendarSource({ name, url, maxBytes = 5_000_000 }) {
@@ -171,7 +155,7 @@ export function calendarSource({ name, url, maxBytes = 5_000_000 }) {
     let res;
     try { res = await fetch(url, { signal: AbortSignal.timeout(10_000) }); } catch { throw new Error('calendar fetch failed'); }
     if (!res.ok) throw new Error('calendar HTTP ' + res.status);
-    const text = (await readCapped(res, maxBytes)).replace(/^\uFEFF/, '');
+    const text = (await readCapped(res, maxBytes, 'calendar feed')).replace(/^\uFEFF/, '');
     // a web page here means the wrong link was copied (e.g. the "add calendar" link instead of the secret iCal address)
     if (!text.trimStart().startsWith('BEGIN:VCALENDAR')) throw new Error(`calendar "${name}" did not return iCal data (is ICAL_URLS the "Secret address in iCal format", ending in basic.ics?)`);
     return parseIcs(text);

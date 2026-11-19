@@ -3,6 +3,17 @@ import { cached } from './cache.js';
 import { fetchWeather, EMPTY_WEATHER } from './adapters/weather.js';
 import { calendarSource } from './adapters/calendar-ics.js';
 
+// The same failure repeats on every poll; log it when it first appears or changes, and again at most hourly. Messages are cut short.
+const lastLog = {};
+function logProblem(source, err) {
+  const msg = String(err && err.message).replace(/\s+/g, ' ').slice(0, 160);
+  const prev = lastLog[source];
+  if (prev && prev.msg === msg && Date.now() - prev.at < 3600e3) return;
+  lastLog[source] = { msg, at: Date.now() };
+  console.error(source + ':', msg);
+}
+export const resetProblemLog = () => { for (const k in lastLog) delete lastLog[k]; }; // tests only
+
 export function createData(cfg, mock) {
   const status = { weather: cfg.weatherLive ? 'down' : 'mock', calendar: cfg.ical.length ? 'down' : 'mock' };
   const liveWeather = cfg.weatherLive ? cached(30 * 60_000, () => fetchWeather(cfg)) : null;
@@ -19,7 +30,7 @@ export function createData(cfg, mock) {
         return r;
       } catch (err) {
         status.weather = 'down';
-        console.error('weather:', err.message);
+        logProblem('weather', err);
         return { value: EMPTY_WEATHER, stale: true };
       }
     },
@@ -30,7 +41,7 @@ export function createData(cfg, mock) {
       }
       const results = await Promise.allSettled(sources.map((s) => s(fromKey, toKey)));
       const ok = results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
-      results.filter((r) => r.status === 'rejected').forEach((r) => console.error('calendar:', r.reason.message));
+      results.forEach((r, i) => { if (r.status === 'rejected') logProblem('calendar ' + cfg.ical[i].name, r.reason); });
       const stale = ok.length < results.length || ok.some((r) => r.stale);
       status.calendar = ok.length === 0 ? 'down' : stale ? 'stale' : 'ok';
       const value = ok.flatMap((r) => r.events).sort((a, b) => (a.allDay === b.allDay ? Date.parse(a.start) - Date.parse(b.start) : a.allDay ? -1 : 1));

@@ -6,7 +6,7 @@ import { normalize, wmoText } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
 import { parseIcalUrls } from '../src/config.js';
 import { dayStart, keyOf, addKey, wallToUtc } from '../src/tz.js';
-import { createData } from '../src/data.js';
+import { createData, resetProblemLog } from '../src/data.js';
 
 const fixture = (n) => readFileSync(new URL(`./fixtures/${n}.ics`, import.meta.url), 'utf8');
 const run = (n, from, to) => expand(parseIcs(fixture(n)), from, to, 'Family');
@@ -94,6 +94,14 @@ test('cached: concurrent callers share one fetch; a down upstream is not hammere
   assert.equal(calls, 2);
 });
 
+test('cached: a fetcher that throws synchronously does not wedge the cache', async () => {
+  let calls = 0;
+  const c = cached(1000, () => { calls++; if (calls === 1) throw new Error('sync boom'); return 'fine'; });
+  await assert.rejects(c(), /sync boom/);
+  c.reset(); // a write happened: try again right away
+  assert.equal((await c()).value, 'fine');
+});
+
 test('cached: serves stale on upstream failure and does not retry right away', async () => {
   let n = 0, fail = false;
   const get = cached(1, async () => { n++; if (fail) throw new Error('down'); return 'good'; });
@@ -118,7 +126,7 @@ test('weather: Open-Meteo response maps to the contract', () => {
     },
   });
   assert.deepEqual(w.current, { temp: 52, code: 0, text: 'Sunny', hi: 68, lo: 47 });
-  assert.deepEqual(w.daily[1], { date: '2026-10-22', code: 61, hi: 59, lo: 44, precipChance: 0, sunrise: '2026-10-22T07:31', sunset: '2026-10-22T18:14' });
+  assert.deepEqual(w.daily[1], { date: '2026-10-22', code: 61, hi: 59, lo: 44, precipChance: null, sunrise: '2026-10-22T07:31', sunset: '2026-10-22T18:14' });
   assert.equal(w.hourly[0].time, '2026-10-21T07:00');
   assert.equal(w.hourly[1].time, '2026-10-21T09:00'); // every second hour
   assert.equal(w.hourly.length, 9); // 07:00..23:00 is all that's left of this one-day fixture; real data has days of hours, capped at 12
@@ -223,6 +231,34 @@ test('data: one calendar failing keeps the others and marks the result stale; we
     assert.deepEqual(c.value.map((e) => e.calendarName), ['Good', 'Good']);
     assert.equal(data.status.calendar, 'stale');
   } finally { globalThis.fetch = real; }
+});
+
+test('a repeating failure is logged once, briefly (not on every poll)', async () => {
+  const real = globalThis.fetch, quiet = console.error, seen = [];
+  console.error = (...m) => seen.push(m.join(' '));
+  resetProblemLog();
+  globalThis.fetch = async () => { throw new Error('boom ' + 'x'.repeat(5000)); };
+  try {
+    const data = createData({ weatherLive: false, ical: [{ name: 'Fam', url: 'https://x.test/a.ics' }] }, { weather: {}, calendar: { events: [] } });
+    for (let i = 0; i < 6; i++) await data.events('2026-10-01', '2026-10-31');
+    assert.equal(seen.length, 1);
+    assert.ok(seen[0].length < 220);
+  } finally { globalThis.fetch = real; console.error = quiet; }
+});
+
+test('weather: an oversized response is refused and an unknown rain chance stays unknown', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response('x'.repeat(1_100_000));
+  try {
+    const { fetchWeather } = await import('../src/adapters/weather.js');
+    await assert.rejects(fetchWeather({ lat: 1, lon: 2 }), /too large/);
+  } finally { globalThis.fetch = real; }
+  const w = normalize({
+    current: { time: '2026-10-21T07:15', temperature_2m: 50, weather_code: 0 },
+    hourly: { time: ['2026-10-21T07:00'], temperature_2m: [50], weather_code: [0] },
+    daily: { time: ['2026-10-21'], weather_code: [0], temperature_2m_max: [60], temperature_2m_min: [40], precipitation_probability_max: [null], sunrise: ['2026-10-21T07:30'], sunset: ['2026-10-21T18:15'] },
+  });
+  assert.equal(w.daily[0].precipChance, null);
 });
 
 test('weather: a missing temperature stays missing instead of becoming 0 degrees', () => {
