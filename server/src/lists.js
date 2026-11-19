@@ -52,7 +52,7 @@ export function createTodoistLists(td, projects, now = Date.now) {
     let m;
     try { m = await getMeta(name); } catch { m = { viewStyle: 'list', sections: [] }; } // shown as one plain list until the layout loads
     // a task in a section we don't know (created on a phone): refetch the sections, but at most every 30 s (an archived section would repeat this forever)
-    if (m.sections.length >= 0 && active.some((t) => t.section_id && !m.sections.some((s) => s.id === t.section_id)) && mayForce('meta:' + name)) {
+    if (active.some((t) => t.section_id && !m.sections.some((s) => s.id === t.section_id)) && mayForce('meta:' + name)) {
       meta[name].reset();
       try { m = await getMeta(name); } catch { /* keep what we had */ }
     }
