@@ -1,0 +1,8 @@
+.env
+node_modules
+dist
+# frame dumps and backups never go in the repo
+tools/frame/backups/
+tools/frame/*.img
+tools/frame/*.bin
+*.dump

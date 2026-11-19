@@ -1,0 +1,41 @@
+{
+  "weather": {
+    "current": { "temp": 54, "code": 2, "text": "Partly cloudy" },
+    "daily": [
+      { "date": "2026-10-21", "code": 2, "hi": 61, "lo": 44, "precipChance": 10 },
+      { "date": "2026-10-22", "code": 61, "hi": 57, "lo": 46, "precipChance": 70 },
+      { "date": "2026-10-23", "code": 3, "hi": 55, "lo": 41, "precipChance": 20 },
+      { "date": "2026-10-24", "code": 0, "hi": 62, "lo": 40, "precipChance": 0 },
+      { "date": "2026-10-25", "code": 0, "hi": 66, "lo": 43, "precipChance": 0 },
+      { "date": "2026-10-26", "code": 1, "hi": 64, "lo": 45, "precipChance": 5 },
+      { "date": "2026-10-27", "code": 80, "hi": 58, "lo": 47, "precipChance": 50 }
+    ],
+    "hourly": [
+      { "time": "2026-10-21T15:00", "temp": 59, "code": 2 },
+      { "time": "2026-10-21T16:00", "temp": 58, "code": 2 },
+      { "time": "2026-10-21T17:00", "temp": 55, "code": 3 }
+    ]
+  },
+  "calendar": {
+    "events": [
+      { "id": "e1", "title": "Soccer practice", "start": "2026-10-21T17:30:00-05:00", "end": "2026-10-21T18:30:00-05:00", "allDay": false, "location": "Elmwood Park", "calendarName": "Family" },
+      { "id": "e2", "title": "Dentist", "start": "2026-10-22T09:00:00-05:00", "end": "2026-10-22T10:00:00-05:00", "allDay": false, "location": "", "calendarName": "Family" },
+      { "id": "e3", "title": "Book fair", "start": "2026-10-23", "end": "2026-10-24", "allDay": true, "location": "School", "calendarName": "Family" }
+    ]
+  },
+  "lists": {
+    "groceries": { "projectId": "mock-groceries", "items": [
+      { "id": "g1", "content": "Milk", "checked": false },
+      { "id": "g2", "content": "Eggs", "checked": false },
+      { "id": "g3", "content": "Bananas", "checked": true }
+    ] },
+    "todos": { "projectId": "mock-todos", "items": [
+      { "id": "t1", "content": "Call the plumber", "checked": false, "due": "2026-10-22" },
+      { "id": "t2", "content": "Return library books", "checked": false, "due": null }
+    ] }
+  },
+  "dinner": { "tonight": "Tacos" },
+  "countdowns": [ { "label": "Halloween", "date": "2026-10-31", "daysLeft": 10 } ],
+  "headsUp": [ { "label": "Trash out tonight" } ],
+  "stale": { "weather": false, "calendar": false, "lists": false }
+}
