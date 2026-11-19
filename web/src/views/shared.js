@@ -9,6 +9,12 @@ export const roundBtn = (icon, label, fn) => h('button', { class: 'btn round', t
 export const box = (done, big) => h('span', { class: 'cb' + (big ? ' big' : '') + (done ? ' on' : '') }, done && ico('check', big ? 26 : 20, 3.2));
 
 export const openItems = (list) => S.st.lists[list].items.filter((i) => !i.checked);
+// to-dos: soonest due first (no date last), otherwise Todoist's own order
+export const sortedOpen = (list) => {
+  const o = openItems(list);
+  if (list !== 'todos') return o;
+  return o.map((it, i) => ({ it, i })).sort((a, b) => ((a.it.due || '9') < (b.it.due || '9') ? -1 : (a.it.due || '9') > (b.it.due || '9') ? 1 : a.i - b.i)).map((x) => x.it);
+};
 export const doneItems = (list) => S.st.lists[list].items.filter((i) => i.checked);
 
 export function staleNote() {

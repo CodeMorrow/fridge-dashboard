@@ -2,7 +2,7 @@ import { h, keyOf, addKey, dayLabel, eventsOn, evTime } from '../util.js';
 import { wx } from '../icons.js';
 import { S, now, setChecked } from '../store.js';
 import { N, go } from '../nav.js';
-import { ico, clock, pill, roundBtn, box, openItems, staleNote } from './shared.js';
+import { ico, clock, pill, roundBtn, box, openItems, sortedOpen, staleNote } from './shared.js';
 import { gameLabel } from '../theme.js';
 import { eventSheet, daySheet } from './sheets.js';
 
@@ -35,7 +35,7 @@ function dayCard(k, i, w, events) {
 }
 
 function listCard(list, title) {
-  const open = openItems(list);
+  const open = sortedOpen(list);
   const more = open.length - 4;
   return h('div', { class: 'card lcard' },
     h('button', { class: 'btn lhead', type: 'button', onclick: () => go('list', { list }) }, h('span', { class: 'lab' }, title), h('span', null, more > 0 ? '+' + more + ' more ›' : 'Open ›')),

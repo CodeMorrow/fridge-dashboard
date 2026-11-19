@@ -30,9 +30,15 @@ function fit() {
 }
 
 const VIEWS = { home: () => home(dark), night, month, forecast, list, keyboard };
+let shown = { view: null, params: null };
 function render() {
+  const sc = app.querySelector('.js-scroll');
+  const top = sc ? sc.scrollTop : 0;
   app.innerHTML = '';
   app.appendChild(VIEWS[N.view]());
+  const sc2 = app.querySelector('.js-scroll');
+  if (sc2 && shown.view === N.view && shown.params === N.params) sc2.scrollTop = top; // a data refresh keeps your place; navigating resets it
+  shown = { view: N.view, params: N.params };
   tickClock();
 }
 N.render = render;

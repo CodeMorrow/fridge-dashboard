@@ -1,7 +1,7 @@
 import { h, keyOf, addKey, toast } from '../util.js';
 import { S, now, setChecked, addItem } from '../store.js';
 import { N, go } from '../nav.js';
-import { ico, clock, pill, box, openItems, doneItems, dueLabel } from './shared.js';
+import { ico, clock, pill, box, openItems, sortedOpen, doneItems, dueLabel } from './shared.js';
 import { editSheet } from './sheets.js';
 
 const FILTERS = [['all', 'All'], ['today', 'Today'], ['week', 'This week']];
@@ -10,13 +10,10 @@ export function list() {
   const name = N.params.list, todo = name === 'todos';
   const filter = N.params.filter || 'all';
   const today = keyOf(now());
-  let open = openItems(name);
+  let open = sortedOpen(name);
   const done = doneItems(name);
-  if (todo) {
-    open = open.slice().sort((a, b) => (a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : 0);
-    if (filter === 'today') open = open.filter((i) => i.due && i.due <= today);
-    if (filter === 'week') open = open.filter((i) => i.due && i.due <= addKey(today, 6));
-  }
+  if (todo && filter === 'today') open = open.filter((i) => i.due && i.due <= today);
+  if (todo && filter === 'week') open = open.filter((i) => i.due && i.due <= addKey(today, 6));
   const total = openItems(name).length;
 
   const row = (it, finished) => {
@@ -43,10 +40,11 @@ export function list() {
       h('div', { class: 'grow' }),
       clock()),
     h('div', { class: 'hs', style: '--g:14px;align-items:stretch;flex:1 1 0;min-height:0' },
-      h('div', { class: 'card grow', style: 'padding:8px 20px 12px;overflow:hidden' },
-        open.length ? open.map((it) => row(it, false)) : h('div', { class: 'empty' }, total ? 'Nothing here' : 'All done'),
-        done.length > 0 && h('div', { class: 'lab2', style: 'height:40px;display:flex;align-items:flex-end;padding-bottom:6px' }, 'Checked today'),
-        done.map((it) => row(it, true))),
+      h('div', { class: 'card grow', style: 'padding:8px 8px 12px 20px;display:flex;flex-direction:column;overflow:hidden' },
+        h('div', { class: 'scroll js-scroll' },
+          open.length ? open.map((it) => row(it, false)) : h('div', { class: 'empty' }, total ? 'Nothing here' : 'All done'),
+          done.length > 0 && h('div', { class: 'lab2', style: 'height:40px;display:flex;align-items:flex-end;padding-bottom:6px' }, 'Checked today'),
+          done.map((it) => row(it, true)))),
       h('div', { class: 'card none vs', style: 'width:340px;padding:20px;--g:14px' },
         h('div', { class: 'lab' }, todo ? 'Show' : 'Quick add'),
         h('div', { class: 'wrap' }, todo ? filters : quick),
