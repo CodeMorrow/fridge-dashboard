@@ -1,7 +1,7 @@
 import { get, req } from './api.js';
 import { toast } from './util.js';
 
-export const S = { st: null, profile: null, skew: 0, offline: false, game: null };
+export const S = { st: null, profile: null, skew: 0, offline: false, game: null, srv: null, fixedClock: false, lastNow: null };
 
 // Subscribers hear 'local' (the user just changed something: redraw at once) or 'bg' (a background refresh: redraw when no finger is down).
 const subs = [];
@@ -9,30 +9,58 @@ export const subscribe = (f) => subs.push(f);
 const emit = (kind) => subs.forEach((f) => { try { f(kind); } catch (e) { console.error(e); } }); // one broken view must not stop the store
 export const now = () => new Date(Date.now() + S.skew);
 
+// What the server last told us about each list item. A failed save is undone to THIS, not to what the screen showed a moment ago
+// (which may itself have been an edit that never reached the server).
+const snap = (st) => {
+  const o = {};
+  for (const l in st.lists) { o[l] = {}; st.lists[l].items.forEach((i) => { o[l][i.id] = { content: i.content, checked: i.checked, due: i.due, sectionId: i.sectionId }; }); }
+  return o;
+};
+
+// Adopt a state from the server: the page shows it, and it becomes the truth that failed saves are undone to.
+export function setState(st) { S.st = st; S.srv = snap(st); }
+
+// The time to set the clock to. "now" is taken before the server's upstream fetches (up to ~10 s), so a live server's updatedAt,
+// stamped as the reply went out, is the better anchor. A pinned sample "now" sits far from updatedAt (real time): use the sample.
+const anchor =(st) => {
+  const n = Date.parse(st.now), u = Date.parse(st.updatedAt);
+  return u && Math.abs(u - n) < 60000 ? u : n;
+};
+
 export async function init(display, nowParam) {
   S.profile = await get('/api/display/' + display);
-  S.st = await get('/api/state');
-  // The clock follows the server's "now" once at boot, then ticks locally (mock mode pins "now" to the sample week).
-  S.skew = (nowParam ? Date.parse(nowParam) : Date.parse(S.st.now)) - Date.now();
+  setState(await get('/api/state'));
+  // The clock follows the server and ticks locally in between. It is re-anchored on every refresh (the frame's own clock may be
+  // corrected after it boots) unless ?now= forces a time or the server pins "now" (sample data returns the same value every time).
+  S.fixedClock = !!nowParam;
+  S.lastNow = S.st.now;
+  S.skew = (nowParam ? Date.parse(nowParam) : anchor(S.st)) - Date.now();
 }
 
 // wseq changes whenever a write starts or finishes. A refresh that began before that may carry data older than the write, so it is dropped.
-let busy = 0, wseq = 0, rt = null;
+let busy = 0, wseq = 0, rt = null, refreshing = false, again = false;
 export async function refresh() {
-  if (busy) return; // edits are still in flight
+  if (busy || refreshing) return; // edits are still in flight, or the last refresh hasn't answered or timed out yet
+  refreshing = true;
   const mine = wseq;
   try {
     const st = await get('/api/state');
     if (busy || wseq !== mine) return;
-    S.st = st;
+    setState(st);
     S.offline = false;
-  } catch (e) { S.offline = true; }
+    // a pinned "now" never changes: leave the local clock alone (a restart with another sample time does change it, and re-anchors)
+    if (!S.fixedClock && st.now !== S.lastNow) S.skew = anchor(st) - Date.now();
+    S.lastNow = st.now;
+  } catch (e) { S.offline = true; } finally {
+    refreshing = false;
+    if (again) { again = false; refresh(); } // a write settled while this one was out, so its answer may predate the write: read again
+  }
   emit('bg');
 }
 // after any write settles, re-read the server's truth (a repeating task, a failed save and so on)
 function refreshSoon() {
   if (rt) clearTimeout(rt);
-  rt = setTimeout(() => { rt = null; refresh(); }, 900);
+  rt = setTimeout(() => { rt = null; if (refreshing) again = true; else refresh(); }, 900);
   if (rt && rt.unref) rt.unref(); // Node (tests): don't keep the process alive
 }
 
@@ -66,7 +94,12 @@ export async function addItem(list, content, sectionId) {
   items(list).push(tmp);
   emit('local');
   tmp.pending = write(() => req('POST', '/api/lists/' + list + '/items', sectionId ? { content, sectionId } : { content }));
-  try { Object.assign(tmp, await tmp.pending); } catch (e) {
+  try {
+    const r = await tmp.pending;
+    tmp.id = r.id; // only the id (and date) from the reply: a rename or check made while the add was out must stay on screen
+    if (r.due !== undefined) tmp.due = r.due;
+    if (S.srv && S.srv[list]) S.srv[list][tmp.id] = { content: r.content === undefined ? content : r.content, checked: !!r.checked, due: r.due === undefined ? null : r.due, sectionId: r.sectionId === undefined ? sectionId || null : r.sectionId };
+  } catch (e) {
     const arr = items(list), i = arr.indexOf(tmp);
     if (i >= 0) arr.splice(i, 1); // never splice(-1): that would remove the last real row
     toast("Couldn't add " + content);
@@ -84,8 +117,19 @@ async function change(list, id, patch, call) {
   const prev = it.chain || it.pending || Promise.resolve();
   const task = prev.catch(() => {}).then(() => (it.removed || isTemp(it) ? null : write(() => call(it.id)))); // a failed add leaves a temp id: nothing to send
   it.chain = task.catch(() => {});
-  try { return await task; } catch (e) {
-    for (const k in old) if (it[k] === patch[k]) it[k] = old[k]; // only undo if a later edit hasn't already replaced it
+  try {
+    const r = await task;
+    const s = r !== null && S.srv && S.srv[list] && S.srv[list][it.id];
+    if (s) { // the server has it now, as it answered (a repeating task comes back unchecked with a new date)
+      Object.assign(s, patch);
+      const due = s.due;
+      ['checked', 'due', 'content'].forEach((k) => { if (r && r[k] !== undefined) s[k] = r[k]; });
+      if (r && r.checked && r.due === null && !('due' in patch)) s.due = due; // a completed record carries due:null; its date still stands
+    }
+    return r;
+  } catch (e) {
+    const truth = (S.srv && S.srv[list] && S.srv[list][it.id]) || old;
+    for (const k in old) if (it[k] === patch[k]) it[k] = k in truth ? truth[k] : old[k]; // only undo if a later edit hasn't already replaced it; undo to what the server has
     toast("Couldn't save that change");
     emit('local');
     return null;
