@@ -25,7 +25,7 @@ export function month() {
     calendar(gridStart, gridEnd).then((ev) => done(ev, false), () => done(params.events || [], true));
   }
   const events = params.events || [];
-  if (params.byDayOf !== events) { params.byDayOf = events; params.byDay = bucketByDay(events); } // once per fetch, not once per redraw
+  if (params.byDayOf !== events) { params.byDayOf = events; params.byDay = bucketByDay(events, gridStart, gridEnd); } // once per fetch, not once per redraw
   const cells = [];
   for (let i = 0; i < rows * 7; i++) {
     const k = addKey(gridStart, i);
