@@ -250,6 +250,22 @@ test('lists: checking a repeating task reports that it is still open with its ne
   assert.deepEqual(r, { id: 'r', checked: false, due: '2026-10-28' });
 });
 
+test('lists: if the read after a check fails, the answer follows the request, not the stale pre-check copy', async () => {
+  const f = fakeTodoist();
+  f.seed('a', 'Eggs', 'pg');
+  const { lists } = setup(f);
+  await lists.snapshot(); // cached: Eggs open
+  const real = f.fetch;
+  let closed = false;
+  f.fetch = async (url, init) => {
+    if (closed && init.method === 'GET') throw new Error('read failed');
+    const res = await real(url, init);
+    if (/\/close$/.test(url)) closed = true;
+    return res;
+  };
+  assert.deepEqual(await lists.check('groceries', 'a', true), { id: 'a', checked: true, due: null });
+});
+
 test('lists: an add whose answer is lost is found, not duplicated; a refused add (4xx) is not searched for', async () => {
   const f = fakeTodoist();
   const { lists } = setup(f);

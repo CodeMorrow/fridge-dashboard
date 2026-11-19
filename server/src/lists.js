@@ -136,7 +136,8 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
       await ensure(name, id);
       try { await (checked ? td.close(id) : td.reopen(id)); } finally { caches[name].reset(); } // even a failed call may have taken effect
       let it;
-      try { it = (await caches[name]()).value.items.find((i) => i.id === id); } catch { /* answer from what we asked for */ }
+      // a stale copy predates this change, so it would contradict it: then (or if the read fails) answer from what we asked for
+      try { const r = await caches[name](); if (!r.stale) it = r.value.items.find((i) => i.id === id); } catch { /* as above */ }
       return { id, checked: it ? it.checked : checked, due: it ? it.due : null };
     }),
     patch: (name, id, p) => wrap(async () => {
