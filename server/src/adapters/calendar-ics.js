@@ -64,6 +64,8 @@ export function calendarSource({ name, url }) {
     if (!res.ok) throw new Error('calendar HTTP ' + res.status);
     const text = await res.text();
     if (text.length > 5_000_000) throw new Error('calendar feed too large');
+    // a web page here means the wrong link was copied (e.g. the "add calendar" link instead of the secret iCal address)
+    if (!text.trimStart().startsWith('BEGIN:VCALENDAR')) throw new Error(`calendar "${name}" did not return iCal data (is ICAL_URLS the "Secret address in iCal format", ending in basic.ics?)`);
     return parseIcs(text);
   });
   return async (fromKey, toKey) => {

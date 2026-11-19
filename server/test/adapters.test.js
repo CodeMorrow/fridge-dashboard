@@ -66,6 +66,14 @@ test('calendarSource: fetches once, serves the last good copy when the feed late
   } finally { globalThis.fetch = real; }
 });
 
+test('calendarSource: an HTML page (wrong link) gives a clear error, not a parser crash', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response('<!doctype html><html></html>');
+  try {
+    await assert.rejects(calendarSource({ name: 'Family', url: 'https://x.test/a' })('2026-10-01', '2026-10-31'), /did not return iCal data/);
+  } finally { globalThis.fetch = real; }
+});
+
 test('cached: serves stale on upstream failure and does not retry right away', async () => {
   let n = 0, fail = false;
   const get = cached(1, async () => { n++; if (fail) throw new Error('down'); return 'good'; });
