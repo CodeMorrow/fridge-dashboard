@@ -23,6 +23,7 @@
         "darkStart": "21:00",
         "darkEnd": "06:00"
       }
-    }
+    },
+    "nightLayout": "B"
   }
 }
