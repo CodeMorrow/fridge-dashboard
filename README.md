@@ -55,3 +55,7 @@ Writes must send the `x-dashboard: 1` header and a JSON body, so a web page on a
 ## Todoist request budget
 
 The server caches each list for 55 s, so every display polling within the same minute shares one fetch. One display costs about 4 Todoist requests a minute (open + completed-today for each of 2 lists), plus about 1 more every 5 minutes for sections and layout. Made-up item ids can force at most one extra reload per list every 30 s.
+
+## Workflow
+
+Work happens in pull requests: one task per branch, small commits that each build and pass `npm test`, the PR template filled in, CI green, and a review before merge (never straight to `main`, and never merged by the author without independent review or John's approval). New or changed screens are mocked on the design canvas first; see `design/README.md`.
