@@ -64,7 +64,7 @@ const isDate = (v) => v === null || validKey(v); // a real calendar date (2026-0
 // Anyone on the LAN can change the lists (no login, by design). A cheap brake: at most config.writeLimit changes a minute per client.
 const writes = new Map();
 export function writeAllowed(ip) {
-  const t = Date.now();
+  const t = performance.now(); // monotonic: a wall clock stepped back (NTP, DST fix) must not lock clients out
   // Map order is the order of each client's latest write, so idle clients sit at the front: drop them from there and stop at the first active one.
   for (const [k, v] of writes) { if (t - v[v.length - 1] < 60_000) break; writes.delete(k); }
   const recent = (writes.get(ip) || []).filter((x) => t - x < 60_000);

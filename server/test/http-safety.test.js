@@ -79,15 +79,33 @@ test('a client can only make so many changes a minute; reads are not limited', a
   } finally { config.writeLimit = limit; }
 });
 
+// the write budget runs on the monotonic clock; tests move it by hand
+const fakeClock = () => { const c = { t: 1_000_000 }; mock.method(performance, 'now', () => c.t); return c; };
+
 test('the write budget forgets idle clients without scanning everyone (bounded memory)', () => {
-  mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const clock = fakeClock();
   try {
     for (let i = 0; i < 50; i++) assert.ok(writeAllowed('10.0.0.' + i));
     assert.equal(writeBudgetSize(), 50);
-    mock.timers.tick(61_000);
+    clock.t += 61_000;
     assert.ok(writeAllowed('10.0.1.1'));
     assert.equal(writeBudgetSize(), 1); // the 50 idle clients are gone
-  } finally { mock.timers.reset(); }
+  } finally { mock.restoreAll(); }
+});
+
+test('a wall clock stepped backwards does not lock clients out of the write budget', () => {
+  const clock = fakeClock();
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-19T12:00:00Z') });
+  const limit = config.writeLimit;
+  config.writeLimit = 2;
+  try {
+    assert.ok(writeAllowed('10.0.2.1'));
+    assert.ok(writeAllowed('10.0.2.1'));
+    assert.equal(writeAllowed('10.0.2.1'), false);
+    mock.timers.setTime(Date.parse('2026-11-19T11:00:00Z')); // NTP steps the clock back an hour
+    clock.t += 61_000; // ...while a minute really passes
+    assert.ok(writeAllowed('10.0.2.1'));
+  } finally { config.writeLimit = limit; mock.timers.reset(); mock.restoreAll(); }
 });
 
 test('cross-origin preflights are refused and no CORS headers are ever sent', async () => {
