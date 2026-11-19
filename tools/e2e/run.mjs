@@ -39,6 +39,7 @@ try {
   const groceries = async () => (await state()).lists.groceries;
   const byName = async (n) => (await groceries()).items.find((i) => i.content === n);
   await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); // a fixed, known viewport: headless windows are not exactly the size asked for
 
   // ---------- home, navigation, theme
   await open('/?view=home');
@@ -50,6 +51,11 @@ try {
   const tooSmall = await ev(`(() => { const bad = []; for (const sel of ['.evb', '.moreln', '.lhead', '.hd', '.pill', '.round', '.lcard .mini .btn', '.cell']) for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.height && r.height < 55.5) bad.push(sel + ' ' + Math.round(r.height)); } return bad; })()`);
   ok('home: tap targets are at least 56 px high', tooSmall.length === 0, tooSmall.slice(0, 4).join(', '));
   ok('home: checkboxes are 44 px', (await ev(`[...document.querySelectorAll('.cb')].every((e) => e.getBoundingClientRect().width >= 43.5)`)));
+
+  ok('home: long event titles are cut after two lines', (await ev(`(() => { const n = document.querySelector('.evb .n'); const s = getComputedStyle(n); return s.webkitLineClamp === '2' && s.overflow === 'hidden'; })()`)));
+
+  const fits = await ev(`(() => { const col = document.querySelectorAll('.day')[0]; const evs = col.querySelector('.evs'); col.querySelectorAll('.evb .n').forEach((n) => { n.textContent = 'A very long event title that keeps going '.repeat(5); }); const box = evs.getBoundingClientRect(); const rows = [...col.querySelectorAll('.evb')].map((b) => Math.round(b.getBoundingClientRect().bottom)); return { fits: rows.every((b) => b <= box.bottom + 1), card: Math.round(box.bottom), rows, nHeight: Math.round(col.querySelector('.evb .n').getBoundingClientRect().height) }; })()`);
+  ok('home: with very long titles both events still fit inside their card', fits.fits, JSON.stringify(fits));
 
   // ---------- groceries list: grouped by store, instant response, keyboard, edit sheet
   await open('/?view=list&list=groceries');
