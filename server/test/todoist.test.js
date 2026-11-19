@@ -15,6 +15,7 @@ function fakeTodoist() {
   f.fetch = async (url, init) => {
     const u = new URL(url), path = u.pathname.replace('/api/v1', ''), method = init.method;
     f.calls.push(`${method} ${path}${u.search}`);
+    init.signal?.throwIfAborted(); // like real fetch: a request whose deadline already passed never goes out
     if (f.fail) throw new Error('network down https://secret.example/' + TOKEN);
     if (init.headers.authorization !== 'Bearer ' + TOKEN) return json(401, { error: 'Unauthorized', http_code: 401 });
     if (f.rate429 > 0) { f.rate429--; return json(429, { error: 'Rate limit exceeded', error_extra: { retry_after: f.retryAfter ?? 0.01 } }); }
@@ -311,7 +312,7 @@ test('lists: a lost add is not answered with a phone\'s task when the baseline r
 test('lists: an add finishes or fails inside its deadline, and the baseline read never waits out a 429', async () => {
   const hang = (u, init) => new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(init.signal.reason))); // Todoist never answers
   const td = createTodoist({ token: TOKEN, fetchFn: hang });
-  const lists = createTodoistLists(td, { groceries: 'pg', todos: 'pt' }, NOW, { addMs: 300, baselineMs: 100 });
+  const lists = createTodoistLists(td, { groceries: 'pg', todos: 'pt' }, NOW, { addMs: 300, baselineMs: 100, recoverMs: 100 });
   const t0 = Date.now();
   await assert.rejects(lists.add('groceries', 'Milk'), (e) => e.status === 502);
   assert.ok(Date.now() - t0 < 2000, `took ${Date.now() - t0} ms`);
@@ -323,6 +324,28 @@ test('lists: an add finishes or fails inside its deadline, and the baseline read
   await lists2.add('groceries', 'Milk');
   assert.ok(Date.now() - t1 < 1500, 'a 429 on the baseline read is not retried');
   assert.deepEqual(f.calls.map((c) => c.split('?')[0]), ['GET /tasks', 'POST /tasks']);
+});
+
+test('lists: a POST cut off at its deadline is still found (the recovery read has its own time); a 429 on the POST is not retried', async () => {
+  const f = fakeTodoist();
+  const real = f.fetch;
+  f.fetch = async (url, init) => {
+    const res = await real(url, init);
+    if (init.method === 'POST' && new URL(url).pathname === '/api/v1/tasks') await new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(init.signal.reason))); // created, then the answer hangs
+    return res;
+  };
+  const lists = createTodoistLists(createTodoist({ token: TOKEN, fetchFn: (u, i) => f.fetch(u, i) }), { groceries: 'pg', todos: 'pt' }, NOW, { addMs: 600, baselineMs: 200, recoverMs: 200 });
+  const it = await lists.add('groceries', 'Milk');
+  assert.equal(it.content, 'Milk');
+  assert.equal(f.tasks.filter((t) => t.content === 'Milk').length, 1);
+  let posts = 0;
+  f.fetch = async (url, init) => { // a 429 on the POST means nothing was created: fail at once, no second POST
+    if (init.method === 'POST' && posts++ === 0) { f.calls.push('POST /tasks'); return json(429, { error: 'Rate limit exceeded', error_extra: { retry_after: 0.01 } }); }
+    return real(url, init);
+  };
+  await assert.rejects(lists.add('groceries', 'Eggs'), (e) => e.status === 502);
+  assert.equal(f.calls.filter((c) => c === 'POST /tasks').length, 2, 'one POST for Milk, one for Eggs');
+  assert.equal(f.tasks.filter((t) => t.content === 'Eggs').length, 0);
 });
 
 test('lists: a multi-step edit that fails halfway still refreshes from Todoist (no stale cache)', async () => {

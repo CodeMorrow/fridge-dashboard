@@ -30,7 +30,8 @@ export function createMockLists(seed) {
 
 // Todoist: active tasks plus today's completed ones (shown struck through so a mis-tap is easy to undo, even if the
 // check-off happened on a phone). 30 s cache, refetched right after any write, last good copy served if Todoist is down.
-export function createTodoistLists(td, projects, now = Date.now, limits = { addMs: 20_000, baselineMs: 4_000 }) {
+export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) {
+  const limits = { addMs: 20_000, baselineMs: 4_000, recoverMs: 4_000, ...limitsIn };
   const names = Object.keys(projects);
   let status = 'down';
   const toItem = (t) => ({ id: t.id, content: t.content, checked: false, due: (t.due && t.due.date && t.due.date.slice(0, 10)) || null, sectionId: t.section_id || null, parentId: t.parent_id || null, order: t.child_order || 0 });
@@ -109,16 +110,18 @@ export function createTodoistLists(td, projects, now = Date.now, limits = { addM
     // rather than guess. A 4xx means Todoist refused it, so there is nothing to find.
     // Both reads go straight to Todoist: the cache would hand back an old copy when Todoist is unreachable, and an old copy as the
     // baseline would make a task a phone added meanwhile look like ours.
-    // The page gives up after 25 s, so the whole add (baseline, POST, recovery) shares one deadline; the baseline is quick and never waits out a 429.
+    // The page gives up after 25 s, so the whole add fits in addMs: baseline and POST share a deadline that keeps recoverMs back for the
+    // recovery read (which gets its own clock, so a POST cut off at its deadline can still be found). Nothing waits out a 429: on the POST
+    // it means nothing was created, so failing fast is safe.
     add: (name, content, sectionId) => wrap(async () => {
-      const deadline = AbortSignal.timeout(limits.addMs);
+      const deadline = AbortSignal.timeout(limits.addMs - limits.recoverMs);
       let known = null;
       try { known = new Set((await td.activeTasks(projects[name], { signal: AbortSignal.any([deadline, AbortSignal.timeout(limits.baselineMs)]), retry: false })).map((t) => t.id)); } catch { /* no baseline: no recovery */ }
       let t;
-      try { t = await td.add(content, projects[name], sectionId, { signal: deadline }); } catch (e) {
+      try { t = await td.add(content, projects[name], sectionId, { signal: deadline, retry: false }); } catch (e) {
         if ((e.status >= 400 && e.status < 500) || !known) throw e;
         let mine = [];
-        try { mine = (await td.activeTasks(projects[name], { signal: deadline, retry: false })).filter((x) => x.content === content && (x.section_id || null) === (sectionId || null) && !known.has(x.id)); } catch { /* still unreachable */ }
+        try { mine = (await td.activeTasks(projects[name], { signal: AbortSignal.timeout(limits.recoverMs), retry: false })).filter((x) => x.content === content && (x.section_id || null) === (sectionId || null) && !known.has(x.id)); } catch { /* still unreachable */ }
         if (mine.length !== 1) throw e;
         t = { id: mine[0].id, content: mine[0].content };
       } finally { caches[name].reset(); }
