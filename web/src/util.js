@@ -61,10 +61,20 @@ export const evEndKey = (e) => {
   const k = e.allDay ? addKey(e.end, -1) : keyOf(new Date(new Date(e.end).getTime() - 1));
   return k < evStartKey(e) ? evStartKey(e) : k;
 };
+const dayOrder = (a, b) => (a.allDay === b.allDay ? new Date(a.start) - new Date(b.start) : a.allDay ? -1 : 1); // all-day first, then by start
 export function eventsOn(events, k) {
-  return events
-    .filter((e) => evStartKey(e) <= k && k <= evEndKey(e))
-    .sort((a, b) => (a.allDay === b.allDay ? new Date(a.start) - new Date(b.start) : a.allDay ? -1 : 1));
+  return events.filter((e) => evStartKey(e) <= k && k <= evEndKey(e)).sort(dayOrder);
+}
+// The same answer as eventsOn for every day, but each event's start and end day (an Intl date lookup) is worked out once instead of once
+// per day shown: the month grid asks about 42 days.
+export function bucketByDay(events) {
+  const map = {};
+  events.forEach((e) => {
+    const last = evEndKey(e);
+    for (let k = evStartKey(e), n = 0; k <= last && n < 62; k = addKey(k, 1), n++) (map[k] = map[k] || []).push(e);
+  });
+  for (const k in map) map[k].sort(dayOrder);
+  return map;
 }
 export const evTime = (e) => (e.allDay ? 'All day' : fmtTime(new Date(e.start)));
 
