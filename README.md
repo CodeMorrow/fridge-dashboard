@@ -49,7 +49,8 @@ Writes must send the `x-dashboard: 1` header and a JSON body, so a web page on a
 
 - `stageWidth` (default 1280): the page is laid out this many px wide and scaled to the screen. A smaller number makes everything bigger on screen; tune on the real frame in Phase 5.
 - `teams`: `[{ "id": "husker", "calendar": "Huskers", "priority": 1 }, { "id": "packer", "calendar": "Packers", "priority": 2 }]` links a team schedule feed to a team. Add the team's schedule calendar to `ICAL_URLS` under that name (`Huskers=https://...`; the name is matched ignoring case): every event in it is a game and gets `"team": "husker"` in the calendar data. `id` must be a `gameDay` key (its colors); the lower `priority` wins a day with two games. Another team (Creighton, Cubs, ...) is one more `gameDay` entry, one more `teams` entry and one more `ICAL_URLS` name. Checked at start: a bad list stops the server with a message naming the field. Changing it needs a restart.
-- `gameSchedule`: `[{ "date": "2026-11-28", "team": "husker" }]` switches on the game-day accent for that date (hand-typed fallback).
+- `gameSchedule`: `[{ "date": "2026-11-28", "team": "husker" }]` adds a game by hand (fallback for a team without a feed): same tint, tag and accent as a feed game. `team` must be in `teams`.
+- `gameDay.<id>`: `light` / `dark` (the accent on that team's game day, and its tint on the week and month), optional `soft` `{ "light", "dark" }` (the pale tint; mixed from the color when left out), `label` (the header chip, "Husker game day") and `tag` (the day tag, "Husker game").
 - `listLayout`, `quickAdd`, `theme`, `accent`, `gameDay`: see earlier sections.
 - Demo flag `?idle=3` shortens the 60 s auto-return for demos and tests.
 
