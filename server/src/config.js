@@ -27,6 +27,38 @@ export function parseIcalUrls(s) {
   });
 }
 
+// A display profile's "teams": [{ id, calendar, priority }]. `calendar` is an ICAL_URLS name (case-insensitive); every event in that
+// feed is one of that team's games. `id` is a gameDay key (its colors); a lower priority number wins a day with two games.
+// Errors name the field, never its value (a URL pasted into the wrong place stays out of logs). Returns the list sorted by priority.
+export function parseTeams(profile, where) {
+  const list = profile.teams ?? [];
+  const bad = (what) => { throw new Error(`displays.json "${where}": teams${what}`); };
+  if (!Array.isArray(list)) bad(' must be a list');
+  const seen = { id: new Set(), calendar: new Set(), priority: new Set() };
+  list.forEach((t, i) => {
+    if (!t || typeof t !== 'object' || Array.isArray(t) || Object.keys(t).some((k) => !(k in seen))) bad(`[${i}] must be { "id", "calendar", "priority" } and nothing else`);
+    if (typeof t.id !== 'string' || !profile.gameDay || !Object.hasOwn(profile.gameDay, t.id)) bad(`[${i}].id must be one of the gameDay keys`);
+    if (typeof t.calendar !== 'string' || !/^[^=:/?#]+$/.test(t.calendar.trim())) bad(`[${i}].calendar must be an ICAL_URLS name (the part before "="), not a URL`);
+    if (!Number.isFinite(t.priority)) bad(`[${i}].priority must be a number`);
+    for (const [k, v] of [['id', t.id], ['calendar', t.calendar.trim().toLowerCase()], ['priority', t.priority]]) {
+      if (seen[k].has(v)) bad(`[${i}].${k} repeats an earlier team's`);
+      seen[k].add(v);
+    }
+  });
+  return list.map((t) => ({ id: t.id, calendar: t.calendar.trim(), priority: t.priority })).sort((a, b) => a.priority - b.priority);
+}
+
+// Lower-cased calendar name -> team id, from every display profile (the calendar feeds are shared by all displays).
+export function teamFeeds(displays) {
+  const m = new Map();
+  for (const [where, p] of Object.entries(displays)) for (const t of parseTeams(p, where)) {
+    const k = t.calendar.toLowerCase();
+    if (m.has(k) && m.get(k) !== t.id) throw new Error(`displays.json "${where}": teams links one calendar to two different teams across displays`);
+    m.set(k, t.id);
+  }
+  return m;
+}
+
 // Todoist is all-or-nothing: token plus both project IDs, or none (sample lists).
 export function parseTodoist(env) {
   const token = env.TODOIST_TOKEN, g = env.TODOIST_GROCERIES_ID, t = env.TODOIST_TODOS_ID;

@@ -40,6 +40,18 @@
         "label": "Packer game day"
       }
     },
+    "teams": [
+      {
+        "id": "husker",
+        "calendar": "Huskers",
+        "priority": 1
+      },
+      {
+        "id": "packer",
+        "calendar": "Packers",
+        "priority": 2
+      }
+    ],
     "quickAdd": [
       "Milk",
       "Eggs",
