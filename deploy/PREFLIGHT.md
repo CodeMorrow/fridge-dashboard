@@ -23,9 +23,9 @@ Rule for the whole phase: John is at the machine, we stop at the first surprise,
 - `server/displays.json` and any local config changes. Write limit default is 60 a minute (one frame is one IP).
 
 ## D. Decisions needed first
-1. Debian 13 or Ubuntu Server 24.04 LTS (Claude Code checks which is current).
+1. ~~Debian or Ubuntu~~ Decided: **Ubuntu Server 26.04 LTS**.
 2. Dashboard port (`.env.example` says 8080).
-3. Login or per-display token now, or later (anyone on the LAN can edit lists today).
+3. Login or per-display token: later, after the frame works. Until then `ufw` limits who can reach the server (anyone who can reach it can edit lists).
 4. Disk use: flash drive for the system, hard drive for nightly backups and, if wanted, photos.
 
 ## E. To build as PRs before the wipe
