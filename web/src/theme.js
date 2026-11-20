@@ -26,8 +26,10 @@ const game = () => (S.game && S.profile.gameDay && S.profile.gameDay[S.game]) ||
 export const gameLabel = () => (game() ? game().label : '');
 
 // Game days of the profile's teams in these events (and its hand-typed gameSchedule): date key -> team ids, priority first.
-export const games = (events) => gamesByDay(events, S.profile.teams, S.profile.gameSchedule);
-export const isGame = (e) => !!e.team && (S.profile.teams || []).some((t) => t.id === e.team); // shown as its day's tag, not as a line
+// Only teams that also have colors in gameDay count: a half-configured team must not break the week and month views.
+const teams = () => (S.profile.teams || []).filter((t) => S.profile.gameDay && S.profile.gameDay[t.id]);
+export const games = (events) => gamesByDay(events, teams(), S.profile.gameSchedule);
+export const isGame = (e) => !!e.team && teams().some((t) => t.id === e.team); // shown as its day's tag, not as a line
 export const gameTag =(id) => S.profile.gameDay[id].tag || S.profile.gameDay[id].label; // "Husker game"
 export const gameNames = (ids) => ids.map(gameTag).join(' and ');
 // Inline style that tints an element in its teams' colors (the stage holds --gc-<id> etc.); a second team makes it a diagonal split.

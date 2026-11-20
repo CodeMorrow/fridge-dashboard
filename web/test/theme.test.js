@@ -2,7 +2,7 @@ import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S } from '../src/store.js';
-import { wantDark } from '../src/theme.js';
+import { wantDark, games, isGame } from '../src/theme.js';
 
 const at = (iso) => new Date(iso);
 const withSun = () => { S.profile = { theme: { source: 'sun', fallback: { darkStart: '21:00', darkEnd: '06:00' } } }; S.st = { weather: { daily: [{ date: '2026-10-21', sunrise: '2026-10-21T07:30', sunset: '2026-10-21T18:15' }] } }; };
@@ -31,4 +31,13 @@ test('with no weather section at all, the theme still works from the fallback ho
   S.st = {};
   assert.equal(wantDark(at('2026-10-22T03:00:00Z')), true);
   assert.equal(wantDark(at('2026-10-22T20:00:00Z')), false);
+});
+
+test('a team without colors in gameDay is ignored, and one without a priority ranks last', () => {
+  const ev = (team) => ({ team, allDay: false, start: '2026-10-31T14:00:00-05:00', end: '2026-10-31T17:00:00-05:00' });
+  const gd = { color: '#000000' };
+  S.profile = { teams: [{ id: 'bulls', priority: 1 }, { id: 'packer' }, { id: 'husker', priority: 2 }], gameDay: { packer: gd, husker: gd } };
+  assert.deepEqual(games([ev('bulls'), ev('packer'), ev('husker')]), { '2026-10-31': ['husker', 'packer'] });
+  assert.equal(isGame(ev('bulls')), false);
+  assert.equal(isGame(ev('packer')), true);
 });

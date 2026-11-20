@@ -84,7 +84,7 @@ export const evTime = (e) => (e.allDay ? 'All day' : fmtTime(new Date(e.start)))
 // to them. Only ids in `teams` count (they are the ones with colors).
 export function gamesByDay(events, teams, schedule) {
   const prio = Object.create(null);
-  (teams || []).forEach((t) => { prio[t.id] = t.priority; });
+  (teams || []).forEach((t) => { prio[t.id] = t.priority == null ? 99 : t.priority; }); // no priority: after the ranked teams
   const map = {};
   const put = (k, id) => { if (id in prio && (map[k] = map[k] || []).indexOf(id) < 0) map[k].push(id); };
   (events || []).forEach((e) => { if (e.team) put(evStartKey(e), e.team); });
