@@ -37,7 +37,13 @@ try {
   await sleep(500); if (died) throw new Error(died + ' (ports in use?)'); // if we lost the port race, the checks above hit someone else's server/Chrome
   const send = (method, params) => new Promise((r, rej) => { const i = ++id; const t = setTimeout(() => rej(new Error('CDP ' + method + ' timed out (chrome gone?)')), 30000); waits[i] = (d) => { clearTimeout(t); r(d); }; ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 400)); return r.result.result.value; };
-  const open = async (path) => { await send('Page.navigate', { url: base + path }); await sleep(1300); };
+  // Wait for the new page to have drawn something (a view or the error message), not a fixed time: a cold CI runner can be slower than any fixed wait.
+  const open = async (path) => {
+    await send('Page.navigate', { url: base + path });
+    const ready = `location.href === ${JSON.stringify(base + path)} && document.readyState === 'complete' && !!document.querySelector('#stage > div > *')`;
+    for (let t = Date.now(); Date.now() - t < 20000 && !(await ev(ready).catch(() => false)); ) await sleep(100);
+    await sleep(500); // let the first data fetches and layout settle
+  };
   const clickText = (txt, sel = 'button') => ev(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.trim() === ${JSON.stringify(txt)}); if (!b) return false; b.click(); return true; })()`);
   const state = async () => (await fetch(base + '/api/state')).json();
   const groceries = async () => (await state()).lists.groceries;
