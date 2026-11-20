@@ -12,3 +12,6 @@ backups/
 
 # the owner's team logo images (server/team-logos/<team id>.png): their own files
 server/team-logos/
+
+# working plan and known-issues log: kept locally, not in the repo
+PLAN.md
