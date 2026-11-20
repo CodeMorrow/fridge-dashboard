@@ -1,4 +1,4 @@
-import { toasts } from './dom-stub.js';
+import { toasts, toastEls } from './dom-stub.js';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { S, setState, init, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue } from '../src/store.js';
@@ -118,13 +118,13 @@ test('checking a repeating task: it stays on the list with its next date and the
 
 test('remove: a failed delete puts the row back where it was; deleting a row whose add failed sends nothing', async () => {
   fail = 'DELETE';
-  await remove('groceries', 'a');
+  await remove('groceries', 'a', 0);
   assert.deepEqual(items().map((i) => i.id), ['a', 'b']); // restored in place
   assert.ok(toasts.some((t) => /Couldn't delete/.test(t)));
   fail = 'POST';
   const p = addItem('groceries', 'Doomed');
   const tmp = items().find((i) => /^tmp/.test(i.id)).id;
-  const q = remove('groceries', tmp);
+  const q = remove('groceries', tmp, 0);
   await Promise.all([p, q]);
   assert.ok(!log.some((l) => l.startsWith('DELETE') && l.includes('tmp')));
   assert.deepEqual(items().map((i) => i.id), ['a', 'b']);
@@ -261,4 +261,29 @@ test('renaming a row while its add is still out: the new name stays on screen wh
   assert.equal(tmp.content, 'Rye bread'); // no flash back to the original text
   await q;
   assert.equal(tmp.content, 'Rye bread');
+});
+
+test('remove with Undo: the row leaves at once, Undo brings it back in place and nothing is sent; a refresh in between does not undo it', async () => {
+  const p = remove('groceries', 'a', 200);
+  assert.deepEqual(items().map((i) => i.id), ['b']);
+  assert.ok(toasts.some((t) => /Deleted .Milk.Undo/.test(t)), JSON.stringify(toasts));
+  await refresh(); // held off while the Undo is on offer
+  assert.deepEqual(items().map((i) => i.id), ['b']);
+  toastEls[toastEls.length - 1].kids[1].on.click();
+  await p;
+  assert.deepEqual(items().map((i) => i.id), ['a', 'b']);
+  await sleep(250);
+  assert.ok(!log.some((l) => /^DELETE/.test(l)));
+});
+
+test('remove without Undo: the delete is sent when the window ends; a second delete makes the first final at once', async () => {
+  const p = remove('groceries', 'a', 60);
+  await sleep(20);
+  assert.ok(!log.some((l) => /^DELETE/.test(l))); // still waiting
+  const q = remove('groceries', 'b', 60); // the first goes now
+  await p;
+  assert.equal(log.filter((l) => /^DELETE/.test(l)).length, 1);
+  await q;
+  assert.equal(log.filter((l) => /^DELETE/.test(l)).length, 2);
+  assert.deepEqual(items(), []);
 });

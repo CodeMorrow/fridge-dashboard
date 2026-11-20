@@ -1,5 +1,5 @@
 import { get, req } from './api.js';
-import { toast } from './util.js';
+import { toast, undoToast } from './util.js';
 
 export const S = { st: null, profile: null, skew: 0, offline: false, game: null, srv: null, fixedClock: false, lastNow: null };
 
@@ -153,24 +153,50 @@ export const rename = (l, id, content) => change(l, id, { content }, (i) => req(
 export const setSection = (l, id, sectionId) => change(l, id, { sectionId }, (i) => req('PATCH', url(l, i), { sectionId }));
 export const setDue = (l, id, due) => change(l, id, { due }, (i) => req('PATCH', url(l, i), { due }));
 
-export async function remove(list, id) {
+// Delete is instant on screen, but the server call waits `ms` so Undo can cancel it. Refreshes are held off meanwhile (busy), else
+// the next poll would bring the row back. A second delete makes the first final.
+const UNDO_MS = 6000;
+let held = null;
+export function remove(list, id, ms = UNDO_MS) {
+  if (held) held();
   const arr = items(list);
   const it = arr.find((x) => x.id === id);
-  if (!it) return;
+  if (!it) return Promise.resolve();
   const at = arr.indexOf(it);
   arr.splice(at, 1);
   it.removed = true; // queued edits for this item are dropped
   emit('local');
-  const prev = it.chain || it.pending || Promise.resolve();
-  try {
-    await prev.catch(() => {});
-    if (isTemp(it)) return; // its add never succeeded: nothing exists to delete
-    await write(() => req('DELETE', url(list, it.id)));
-  } catch (e) {
+  const restore = () => {
     it.removed = false;
     const cur = items(list);
     if (cur.indexOf(it) < 0) cur.splice(Math.min(at, cur.length), 0, it); // put it back where it was
-    toast("Couldn't delete " + it.content);
-    emit('local');
-  }
+  };
+  busy++; wseq++;
+  const release = () => { busy--; wseq++; };
+  return new Promise((resolve) => {
+    let timer, bar;
+    const commit = async () => {
+      if (held === commit) held = null;
+      clearTimeout(timer);
+      if (bar) bar.close();
+      const prev = it.chain || it.pending || Promise.resolve();
+      try {
+        await prev.catch(() => {});
+        release(); // write() takes its own hold
+        if (isTemp(it)) return; // its add never succeeded: nothing exists to delete
+        await write(() => req('DELETE', url(list, it.id)));
+      } catch (e) {
+        restore();
+        toast("Couldn't delete " + it.content);
+        emit('local');
+      } finally { resolve(); }
+    };
+    if (!ms) return commit();
+    held = commit;
+    timer = setTimeout(commit, ms);
+    bar = undoToast('Deleted \u201c' + it.content + '\u201d', () => {
+      if (held === commit) held = null;
+      clearTimeout(timer); bar.close(); release(); restore(); emit('local'); resolve();
+    }, ms);
+  });
 }
