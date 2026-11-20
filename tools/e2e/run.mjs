@@ -92,19 +92,13 @@ try {
   await clickText('Save', '.act'); await sleep(500);
   ok('edit sheet: moving an item to another store saves', (await byName('Bread')).sectionId === 's3');
   await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await sleep(300);
-  await clickText('Delete', '.act'); await sleep(100);
-  ok('edit sheet: first Delete tap only arms', (await ev(`[...document.querySelectorAll('.act')].some((x) => x.textContent.includes('Tap again'))`)));
-  await clickText('Tap again to delete', '.act'); await sleep(150); // too quick: a double-tap by accident
-  ok('edit sheet: an immediate second tap does not delete', !!(await byName('Bread')));
-  await sleep(3400);
-  ok('edit sheet: the armed Delete disarms itself after a few seconds', (await ev(`[...document.querySelectorAll('.act')].some((x) => x.textContent.trim() === 'Delete')`)));
-  await clickText('Delete', '.act'); await sleep(100); // arm, then go rename and cancel: the reopened sheet must not still be armed
-  await ev(`document.querySelector('.sheet .btn.input').click()`); await sleep(300);
-  await clickText('Cancel', '.hdr button'); await sleep(300);
-  ok('edit sheet: an armed Delete is disarmed after a trip to the keyboard', (await ev(`[...document.querySelectorAll('.sheet .act')].some((x) => x.textContent.trim() === 'Delete')`)));
-  await clickText('Delete', '.act'); await sleep(600);
-  await clickText('Tap again to delete', '.act'); await sleep(500);
-  ok('edit sheet: a deliberate second tap deletes on the server', !(await byName('Bread')));
+  await clickText('Delete', '.act'); await sleep(300);
+  ok('delete: the row leaves at once, an Undo toast shows, the server is not called yet', !(await ev(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`)) && (await ev(`!!document.querySelector('.toast.undo')`)) && !!(await byName('Bread')));
+  await clickText('Undo', '.toast button'); await sleep(500);
+  ok('delete: Undo brings the row back and it was never deleted', !!(await byName('Bread')) && !!(await ev(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`)));
+  await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await sleep(300);
+  await clickText('Delete', '.act'); await sleep(6600); // the Undo window is 6 s
+  ok('delete: left alone, it is deleted on the server when the toast ends', !(await byName('Bread')));
   await clickText('Add item', 'button'); await sleep(300);
   ok('keyboard: opens with a store row', (await ev(`!!document.querySelector('.kbd') && [...document.querySelectorAll('.lab2')].some((x) => x.textContent === 'Store')`)));
   await clickText('Hy-Vee', '.chip2'); await sleep(100);

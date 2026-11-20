@@ -99,6 +99,15 @@ export function toast(msg) {
   setTimeout(() => el.remove(), 2600);
 }
 
+// A toast with an Undo button and a bar that drains over `ms`. Returns { close } so the caller can remove it early.
+export function undoToast(msg, onUndo, ms) {
+  const el = h('div', { class: 'toast undo' }, h('span', null, msg),
+    h('button', { class: 'btn', type: 'button', onclick: onUndo }, 'Undo'),
+    h('div', { class: 'bar', style: 'animation-duration:' + ms + 'ms' }));
+  document.getElementById('stage').appendChild(el);
+  return { close: () => el.remove() };
+}
+
 // "Out of date": say how old the data really is: a time today, or a date and time before that.
 export function ageText(asOfIso, nowDate) {
   if (!asOfIso) return 'no data yet';
