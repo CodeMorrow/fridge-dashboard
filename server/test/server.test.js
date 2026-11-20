@@ -1,7 +1,9 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { server, resetLists, resetWriteBudget } from '../src/index.js';
+import { writeFileSync, rmSync, mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { server, resetLists, resetWriteBudget, logoType } from '../src/index.js';
 
 let base;
 before(() => new Promise((r) => server.listen(0, '127.0.0.1', () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
@@ -18,7 +20,9 @@ test('state matches the contract shape', async () => {
 });
 
 test('display profile found and unknown 404s', async () => {
-  assert.equal((await (await fetch(`${base}/api/display/fridge`)).json()).layout, 'C');
+  const fridge = await (await fetch(`${base}/api/display/fridge`)).json();
+  assert.equal(fridge.layout, 'C');
+  assert.deepEqual(fridge.teams, [{ id: 'husker', priority: 1 }, { id: 'packer', priority: 2 }]); // the page picks the winner of a two-game day
   assert.equal((await fetch(`${base}/api/display/nope`)).status, 404);
 });
 
@@ -29,7 +33,7 @@ test('static path traversal is refused', async () => {
 
 test('calendar range filters events and rejects bad ranges', async () => {
   const r = await (await fetch(`${base}/api/calendar?from=2026-10-31&to=2026-10-31`)).json();
-  assert.deepEqual(r.events.map((e) => e.id), ['e90']);
+  assert.deepEqual(r.events.map((e) => e.id), ['e90', 'e91', 'e92']); // Halloween party and the two sample games
   assert.equal((await fetch(`${base}/api/calendar?from=2026-10-01`)).status, 400);
   assert.equal((await fetch(`${base}/api/calendar?from=2026-01-01&to=2026-12-31`)).status, 400);
 });
@@ -121,4 +125,29 @@ test('validation: malformed URL escapes and impossible dates are 400, not 500', 
 test('state says when each source was really fetched', async () => {
   const s = await (await fetch(`${base}/api/state`)).json();
   for (const k of ['weather', 'calendar', 'lists']) assert.match(s.asOf[k], /^\d{4}-\d{2}-\d{2}T/);
+});
+
+test('team logos: type from the file bytes, a missing or odd name is a 404', async () => {
+  const dir = fileURLToPath(new URL('../team-logos/', import.meta.url)), f = dir + 'zz-test-logo.png';
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(f, Buffer.from('RIFF0000WEBPVP8 ', 'latin1')); // WebP saved under a .png name
+  try {
+    const ok = await fetch(`${base}/team-logos/zz-test-logo.png`);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.headers.get('content-type'), 'image/webp');
+    assert.equal(ok.headers.get('x-content-type-options'), 'nosniff');
+  } finally { rmSync(f, { force: true }); }
+  assert.equal((await fetch(`${base}/team-logos/zz-test-logo.png`)).status, 404);
+  assert.equal((await fetch(`${base}/team-logos/..%2Fdisplays.png`)).status, 404);
+});
+
+test('logoType recognises WebP, PNG, JPEG and SVG (with BOM or blank lines) and nothing else', () => {
+  const t = (x) => logoType(Buffer.from(x, 'latin1'));
+  assert.equal(t('RIFF0000WEBPVP8 '), 'image/webp');
+  assert.equal(t('\x89PNG\r\n\x1a\n'), 'image/png');
+  assert.equal(t('\xff\xd8\xff\xe0'), 'image/jpeg');
+  assert.equal(t('\xef\xbb\xbf\n  <svg xmlns="x"/>'), 'image/svg+xml');
+  assert.equal(t('<?xml version="1.0"?><svg/>'), 'image/svg+xml');
+  assert.equal(t('<html>'), 'application/octet-stream');
+  assert.equal(t('RIFF0000WAVEfmt '), 'application/octet-stream');
 });

@@ -9,3 +9,6 @@ tools/frame/*.bin
 
 # local backups of personal data (never commit)
 backups/
+
+# the owner's team logo images (server/team-logos/<team id>.png): their own files
+server/team-logos/

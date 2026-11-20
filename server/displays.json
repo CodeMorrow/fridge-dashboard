@@ -32,14 +32,36 @@
       "husker": {
         "light": "#E41C38",
         "dark": "#E41C38",
-        "label": "Husker game day"
+        "soft": {
+          "light": "#FBE1E4",
+          "dark": "#3A1D23"
+        },
+        "label": "Husker game day",
+        "tag": "Husker game"
       },
       "packer": {
         "light": "#203731",
         "dark": "#FFB612",
-        "label": "Packer game day"
+        "soft": {
+          "light": "#DDEBE5",
+          "dark": "#3A2F10"
+        },
+        "label": "Packer game day",
+        "tag": "Packer game"
       }
     },
+    "teams": [
+      {
+        "id": "husker",
+        "calendar": "Huskers",
+        "priority": 1
+      },
+      {
+        "id": "packer",
+        "calendar": "Packers",
+        "priority": 2
+      }
+    ],
     "quickAdd": [
       "Milk",
       "Eggs",

@@ -7,7 +7,7 @@ import { shouldReload, healthRetryMs, idleLimitMs } from './reload.js';
 import { req } from './api.js';
 import { S, now, init, refresh, subscribe } from './store.js';
 import { N, go, closeSheet } from './nav.js';
-import { wantDark, applyTheme } from './theme.js';
+import { wantDark, applyTheme, games } from './theme.js';
 import { home } from './views/home.js';
 import { night } from './views/night.js';
 import { month } from './views/month.js';
@@ -90,13 +90,19 @@ function themeTick() {
 
 N.toggleTheme = () => { manual = { dark: !dark, was: wantDark(now()) }; setDark(!dark); };
 
-// Game-day colors switch on by date: the display profile lists them, e.g. gameSchedule: [{ "date": "2026-11-28", "team": "husker" }]
-// (?game=husker in the address still forces one for demos).
+// Game-day colors switch on by date: a game from a team's schedule feed, or the profile's hand-typed gameSchedule; with two games
+// the lower priority number wins (?game=husker in the address still forces one for demos).
 function gameToday() {
   if (Q.get('game')) return Q.get('game');
-  const k = keyOf(now());
-  const g = (S.profile.gameSchedule || []).filter((x) => x.date === k)[0];
-  return g ? g.team : null;
+  return (games(S.st.calendar.events)[keyOf(now())] || [])[0] || null;
+}
+
+// A game added to today's calendar after boot switches the accent on the next refresh, not at the next reload.
+function syncGame() {
+  const g = gameToday();
+  if (g === S.game) return;
+  S.game = g;
+  applyTheme(stage, dark);
 }
 
 function tick() {
@@ -131,6 +137,7 @@ function softRender() {
   render();
 }
 function onChange(kind) {
+  syncGame();
   if (kind === 'local') { if (N.view !== 'keyboard') render(); } else softRender();
 }
 

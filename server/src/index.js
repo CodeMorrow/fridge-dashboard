@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, normalize, extname, sep } from 'node:path';
-import { config } from './config.js';
+import { config, parseTeams, teamFeeds } from './config.js';
 import { createData } from './data.js';
 import { createMockLists, createTodoistLists } from './lists.js';
 import { createTodoist } from './adapters/todoist.js';
@@ -10,11 +10,13 @@ import { keyOf, addKey } from './tz.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const DIST = here('../../web/dist');
+const LOGOS = here('../team-logos');
 const loadJson = async (p) => JSON.parse(await readFile(here(p), 'utf8'));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
 
 const mock = await loadJson('../mock/state.json');
-const data = createData(config, mock);
+// Team feeds are read once at start (a bad "teams" list stops the server with a clear message); changing them needs a restart.
+const data = createData({ ...config, teams: teamFeeds(await loadJson('../displays.json')) }, mock);
 // Sample data pins "now" to the sample week; with any live source (or MOCK_NOW=real) the real clock is used.
 const MOCK_NOW = process.env.MOCK_NOW ?? (data.live || config.todoist ? 'real' : '2026-10-21T07:42:00-05:00');
 // Lists: Todoist when configured, otherwise in-memory sample lists (shared by every display, reset on restart).
@@ -120,6 +122,23 @@ async function sendStatic(res, pathname) {
   }
 }
 
+// Team logos are the owner's own files (git-ignored): server/team-logos/<team id>.png. The type comes from the file's first bytes,
+// since a logo saved from the web is often WebP under a .png name. A team without a file is a 404 and the screen just omits the logo.
+export function logoType(b) {
+  const head = b.subarray(0, 12).toString('latin1');
+  if (head.startsWith('RIFF') && head.slice(8) === 'WEBP') return 'image/webp';
+  if (head.startsWith('\x89PNG')) return 'image/png';
+  if (head.startsWith('\xff\xd8\xff')) return 'image/jpeg';
+  if (/^(\xef\xbb\xbf)?\s*<(\?xml|svg)/.test(b.subarray(0, 64).toString('latin1'))) return 'image/svg+xml';
+  return 'application/octet-stream';
+}
+async function sendLogo(res, id) {
+  let body;
+  try { body = await readFile(join(LOGOS, id + '.png')); } catch { return sendJson(res, 404, { error: 'not found' }); }
+  res.writeHead(200, { 'content-type': logoType(body), 'cache-control': 'max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': 'sandbox' });
+  res.end(body);
+}
+
 export const server = createServer({ connectionsCheckingInterval: 2000 }, async (req, res) => {
   try {
     if (!allowedHost(req.headers.host)) return sendJson(res, 403, { error: 'bad host' });
@@ -151,10 +170,12 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     const d = pathname.match(/^\/api\/display\/([\w-]+)$/);
     if (req.method === 'GET' && d) {
       const profile = (await loadJson('../displays.json'))[d[1]];
-      return profile ? sendJson(res, 200, profile) : sendJson(res, 404, { error: 'unknown display' });
+      return profile ? sendJson(res, 200, { ...profile, teams: parseTeams(profile, d[1]).map(({ id, priority }) => ({ id, priority })) }) : sendJson(res, 404, { error: 'unknown display' });
     }
     const l = pathname.match(/^\/api\/lists\/([a-z0-9_-]+)\/items(?:\/([\w-]+)(?:\/(check|uncheck))?)?$/);
     if (l) return await listRoute(req, res, l);
+    const logo = pathname.match(/^\/team-logos\/([a-z0-9_-]+)\.png$/);
+    if (req.method === 'GET' && logo) return await sendLogo(res, logo[1]);
     if (pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'not found' });
     if (req.method === 'GET') return await sendStatic(res, pathname);
     sendJson(res, 405, { error: 'method not allowed' });

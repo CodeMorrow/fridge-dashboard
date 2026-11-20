@@ -44,7 +44,11 @@ export function createData(cfg, mock) {
       results.forEach((r, i) => { if (r.status === 'rejected') logProblem('calendar ' + cfg.ical[i].name, r.reason); });
       const stale = ok.length < results.length || ok.some((r) => r.stale);
       status.calendar = ok.length === 0 ? 'down' : stale ? 'stale' : 'ok';
-      const value = ok.flatMap((r) => r.events).sort((a, b) => (a.allDay === b.allDay ? Date.parse(a.start) - Date.parse(b.start) : a.allDay ? -1 : 1));
+      // an event from a team's schedule feed (cfg.teams: lower-cased calendar name -> team id) is that team's game
+      const value = ok.flatMap((r) => r.events).map((e) => {
+        const team = cfg.teams && cfg.teams.get(e.calendarName.toLowerCase());
+        return team ? { ...e, team } : e;
+      }).sort((a, b) => (a.allDay === b.allDay ? Date.parse(a.start) - Date.parse(b.start) : a.allDay ? -1 : 1));
       // the data is as old as its oldest source; none loaded at all means unknown (null)
       const ats = ok.map((r) => r.at).filter(Boolean);
       return { value, stale, at: ats.length ? Math.min(...ats) : null };

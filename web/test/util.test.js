@@ -1,7 +1,7 @@
 import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow } from '../src/util.js';
+import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow, gamesByDay } from '../src/util.js';
 
 test('Chicago dates: the date changes at Chicago midnight, not UTC midnight', () => {
   assert.equal(keyOf(Date.parse('2026-10-22T04:30:00Z')), '2026-10-21'); // 11:30 PM CDT
@@ -41,6 +41,22 @@ test('events on a day: all-day first, then by start time', () => {
   const b = { id: 'b', allDay: false, start: '2026-10-21T09:00:00-05:00', end: '2026-10-21T10:00:00-05:00' };
   const c = { id: 'c', allDay: true, start: '2026-10-21', end: '2026-10-22' };
   assert.deepEqual(eventsOn([a, b, c], '2026-10-21').map((e) => e.id), ['c', 'b', 'a']);
+});
+
+test('game days: by local start day, lower priority first, schedule merged, unknown or missing teams ignored', () => {
+  const teams = [{ id: 'packer', priority: 2 }, { id: 'husker', priority: 1 }];
+  const ev = (team, start, end) => ({ team, allDay: false, start, end });
+  const events = [
+    ev('packer', '2026-10-31T19:15:00-05:00', '2026-10-31T22:30:00-05:00'),
+    ev('husker', '2026-10-31T14:30:00-05:00', '2026-10-31T18:00:00-05:00'),
+    ev('husker', '2026-10-24T19:00:00-05:00', '2026-10-24T22:30:00-05:00'), // 00:00Z on the 25th: still Saturday's game in Chicago
+    ev('cubs', '2026-10-26T18:00:00-05:00', '2026-10-26T21:00:00-05:00'), // not a team of this display
+    { allDay: false, start: '2026-10-27T18:00:00-05:00', end: '2026-10-27T19:00:00-05:00' }, // an ordinary event
+  ];
+  const schedule = [{ date: '2026-10-25', team: 'packer' }, { date: '2026-10-24', team: 'husker' }, { date: '2026-10-28', team: 'toString' }];
+  assert.deepEqual(gamesByDay(events, teams, schedule), { '2026-10-31': ['husker', 'packer'], '2026-10-24': ['husker'], '2026-10-25': ['packer'] });
+  assert.deepEqual(gamesByDay(events, [], schedule), {});
+  assert.deepEqual(gamesByDay([], teams, [{ date: '2026-11-28', team: 'husker' }]), { '2026-11-28': ['husker'] }); // the fallback alone
 });
 
 test('out-of-date note: the real age of the data, not the time of the page', () => {

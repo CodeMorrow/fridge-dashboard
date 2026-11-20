@@ -3,6 +3,7 @@ import { now, calendar } from '../store.js';
 import { N, go } from '../nav.js';
 import { clock, pill, roundBtn } from './shared.js';
 import { daySheet } from './sheets.js';
+import { games, isGame, gameTag, gameNames, gameStyle, gameLogo } from '../theme.js';
 
 const short = (e) => (e.allDay ? e.title : fmtTime(new Date(e.start)).replace(/ [AP]M/, '') + ' ' + e.title);
 const shiftMonth = (ym, n) => { const t = (+ym.slice(0, 4)) * 12 + (+ym.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + pad((t % 12) + 1); };
@@ -25,16 +26,25 @@ export function month() {
     calendar(gridStart, gridEnd).then((ev) => done(ev, false), () => done(params.events || [], true));
   }
   const events = params.events || [];
-  if (params.byDayOf !== events) { params.byDayOf = events; params.byDay = bucketByDay(events, gridStart, gridEnd); } // once per fetch, not once per redraw
+  if (params.byDayOf !== events) { // once per fetch, not once per redraw
+    params.byDayOf = events;
+    params.byDay = bucketByDay(events.filter((e) => !isGame(e)), gridStart, gridEnd); // a game shows as its team tag instead
+    params.games = games(events);
+  }
   const cells = [];
   for (let i = 0; i < rows * 7; i++) {
     const k = addKey(gridStart, i);
     const out = k.slice(0, 7) !== ym;
     const evs = out ? [] : params.byDay[k] || [];
-    cells.push(h('button', { class: 'btn cell' + (out ? ' out' : '') + (k === today ? ' today' : ''), type: 'button', 'aria-label': longDate(k), onclick: () => daySheet(k, events) },
+    const g = out ? [] : params.games[k] || [];
+    const room = Math.max(0, 2 - g.length); // two lines per cell, tags first
+    cells.push(h('button', { class: 'btn cell' + (out ? ' out' : '') + (k === today ? ' today' : '') + (g.length ? ' game' : ''), style: g.length ? gameStyle(g) : null,
+      type: 'button', 'aria-label': longDate(k) + (g.length ? ', ' + gameNames(g) : ''), onclick: () => daySheet(k, events) },
       h('span', { class: 'num' + (k === today ? ' today' : '') }, dayNum(k)),
-      evs.slice(0, 2).map((e) => h('span', { class: 'ev' }, short(e))),
-      evs.length > 2 && h('span', { class: 'more' }, '+' + (evs.length - 2) + ' more')));
+      g.length > 0 && h('span', { class: 'ml' }, g.map((id) => gameLogo(id, 'mlg'))),
+      g.map((id) => h('span', { class: 'ev gtag', style: gameStyle([id]) }, gameTag(id))),
+      evs.slice(0, room).map((e) => h('span', { class: 'ev' }, short(e))),
+      evs.length > room && h('span', { class: 'more' }, '+' + (evs.length - room) + ' more')));
   }
   const go2 = (n) => () => go('month', { ym: shiftMonth(ym, n) });
   return h('div', { class: 'screen' },

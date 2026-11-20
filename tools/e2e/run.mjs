@@ -42,6 +42,18 @@ try {
   const state = async () => (await fetch(base + '/api/state')).json();
   const groceries = async () => (await state()).lists.groceries;
   const byName = async (n) => (await groceries()).items.find((i) => i.content === n);
+  // Change the page's /api/state answers until unpatch(): fn edits the parsed body.
+  const patchState = async (fn) => {
+    await send('Fetch.enable', { patterns: [{ urlPattern: '*api/state*', requestStage: 'Response' }] });
+    onEvent = async (d) => {
+      if (d.method !== 'Fetch.requestPaused') return;
+      const id = d.params.requestId;
+      const body = JSON.parse(Buffer.from((await send('Fetch.getResponseBody', { requestId: id })).result.body, 'base64').toString());
+      fn(body);
+      await send('Fetch.fulfillRequest', { requestId: id, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify(body)).toString('base64') });
+    };
+  };
+  const unpatch = async () => { await send('Fetch.disable'); onEvent = null; };
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); // a fixed, known viewport: headless windows are not exactly the size asked for
 
@@ -52,7 +64,7 @@ try {
   ok('home: tapping Milk checks it on the server', (await byName('Milk')).checked === true);
 
   // ---------- sizes: every tap target at least 56 px high, list checkboxes at least 44 px (stage px; this window is 1:1)
-  const tooSmall = await ev(`(() => { const bad = []; for (const sel of ['.evb', '.moreln', '.lhead', '.hd', '.pill', '.round', '.lcard .mini .btn', '.cell']) for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.height && r.height < 55.5) bad.push(sel + ' ' + Math.round(r.height)); } return bad; })()`);
+  const tooSmall = await ev(`(() => { const bad = []; for (const sel of ['.evb', '.moreln', '.gtags', '.lhead', '.hd', '.pill', '.round', '.lcard .mini .btn', '.cell']) for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.height && r.height < 55.5) bad.push(sel + ' ' + Math.round(r.height)); } return bad; })()`);
   ok('home: tap targets are at least 56 px high', tooSmall.length === 0, tooSmall.slice(0, 4).join(', '));
   ok('home: checkboxes are 44 px', (await ev(`[...document.querySelectorAll('.cb')].every((e) => e.getBoundingClientRect().width >= 43.5)`)));
 
@@ -131,6 +143,37 @@ try {
   await ev(`document.querySelector('.hdr .round').click()`); await sleep(300);
   ok('theme toggle flips light/dark at once', (await ev(`document.getElementById('stage').className`)) !== before);
 
+  // ---------- game days (sample data: Huskers Sat Oct 24 at 7 PM, Packers Sun Oct 25, both on Sat Oct 31; "now" is Wed Oct 21)
+  const HUSKER = 'rgb(228, 28, 56)', PACKER = 'rgb(32, 55, 49)';
+  const col = (label) => `[...document.querySelectorAll('.day')].find((c) => c.querySelector('.dn').textContent === ${JSON.stringify(label)})`;
+  const colInfo = (label) => ev(`(() => { const c = ${col(label)}; const box = c.querySelector('.evs').getBoundingClientRect(); return { game: c.classList.contains('game'), bg: getComputedStyle(c).backgroundImage, hd: getComputedStyle(c.querySelector('.hd')).backgroundImage, tags: [...c.querySelectorAll('.gtag')].map((t) => t.textContent), aria: c.querySelector('.gtags') ? c.querySelector('.gtags').getAttribute('aria-label') : '', text: c.textContent, fits: [...c.querySelectorAll('.evs > *')].every((b) => b.getBoundingClientRect().bottom <= box.bottom + 1) }; })()`);
+  const accent = () => ev(`document.getElementById('stage').style.getPropertyValue('--ac').trim()`);
+  await open('/?view=home');
+  let c = await colInfo('Sat 24');
+  ok('game day: a week column days ahead is tinted, tagged and labelled, without the long game title', c.game && c.bg.includes(HUSKER) && c.tags.join() === 'Husker game' && c.aria === 'Saturday, October 24, Husker game' && !c.text.includes('Nebraska') && c.text.includes('Birthday party') && c.fits, JSON.stringify(c).slice(0, 300));
+  ok('game day: before the day itself the screen keeps its blue accent', (await accent()) === '#1D5FD6');
+  await ev(`${col('Sat 24')}.querySelector('.gtags').click()`); await sleep(200);
+  ok('game day: the day sheet still lists the game with its real title and time', (await ev(`[...document.querySelectorAll('.sheet .nrow')].some((r) => r.textContent === '7:00 PMNebraska vs. Iowa')`)));
+  await open('/?view=month');
+  const cell = (aria) => ev(`(() => { const c = [...document.querySelectorAll('.cell')].find((x) => x.getAttribute('aria-label') === ${JSON.stringify(aria)}); return c && { bg: getComputedStyle(c).backgroundImage, tags: [...c.querySelectorAll('.gtag')].map((t) => t.textContent), text: c.textContent }; })()`);
+  const m24 = await cell('Saturday, October 24, Husker game');
+  ok('game day: the month cell is tinted and tagged instead of showing the game title', !!m24 && m24.bg.includes(HUSKER) && m24.tags.join() === 'Husker game' && !m24.text.includes('Nebraska'), JSON.stringify(m24));
+  const m31 = await cell('Saturday, October 31, Husker game and Packer game');
+  ok('game day: two games on one day split the month cell, Husker side first', !!m31 && m31.bg.indexOf(HUSKER) >= 0 && m31.bg.indexOf(HUSKER) < m31.bg.indexOf(PACKER) && m31.tags.join() === 'Husker game,Packer game', JSON.stringify(m31));
+  await patchState((body) => { body.calendar.events.push({ id: 'x1', title: 'Packers at Bears', start: '2026-10-24T11:00:00-05:00', end: '2026-10-24T14:15:00-05:00', allDay: false, location: '', calendarName: 'Packers', team: 'packer' }); });
+  await open('/?view=home');
+  c = await colInfo('Sat 24');
+  ok('game day: two games on one day split the week column, header and tags, Husker side first', c.bg.indexOf(HUSKER) >= 0 && c.bg.indexOf(HUSKER) < c.bg.indexOf(PACKER) && c.hd.indexOf(HUSKER) < c.hd.indexOf(PACKER) && c.hd.indexOf(HUSKER) >= 0 && c.tags.join() === 'Husker game,Packer game' && c.aria === 'Saturday, October 24, Husker game and Packer game' && c.fits, JSON.stringify(c).slice(0, 300));
+  await open('/?view=home&now=2026-10-24T09:00:00-05:00');
+  ok('game day: with two games today the lower priority number (Huskers) takes the screen', (await accent()) === '#E41C38');
+  await unpatch();
+  await open('/?view=home&now=2026-10-24T09:00:00-05:00');
+  c = await colInfo('Sun 25');
+  ok('game day: on the day the whole screen takes the team accent and the chip shows', (await accent()) === '#E41C38' && (await ev(`[...document.querySelectorAll('.hdr .chip')].some((x) => x.textContent === 'Husker game day')`)));
+  ok('game day: the other team\'s later game stays tinted in its own color', c.game && c.bg.includes(PACKER) && c.tags.join() === 'Packer game');
+  await open('/?view=home&game=packer');
+  ok('game day: ?game=packer still forces the Packer accent for demos', (await accent()) === '#203731');
+
   // ---------- night layout and idle rules
   await open('/?now=2026-10-21T21:42:00-05:00');
   ok('evening boots into the dark night layout', (await ev(`document.getElementById('stage').className`)) === 't-dark' && (await ev(`!!document.querySelector('.bigclock')`)));
@@ -149,22 +192,14 @@ try {
   ok('keyboard: an abandoned draft is dropped after a longer idle time', (await ev(`!document.querySelector('.kbd') && !!document.querySelector('.week')`)));
 
   // ---------- data the page doesn't expect: the state without any weather section must not blank a screen
-  await send('Fetch.enable', { patterns: [{ urlPattern: '*api/state*', requestStage: 'Response' }] });
-  onEvent = async (d) => {
-    if (d.method !== 'Fetch.requestPaused') return;
-    const id = d.params.requestId;
-    const body = JSON.parse(Buffer.from((await send('Fetch.getResponseBody', { requestId: id })).result.body, 'base64').toString());
-    delete body.weather;
-    await send('Fetch.fulfillRequest', { requestId: id, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify(body)).toString('base64') });
-  };
+  await patchState((body) => { delete body.weather; });
   await open('/?view=forecast');
   ok('forecast: without weather data it shows a page, not a blank screen', (await ev(`!!document.querySelector('h1') && document.querySelector('h1').textContent === 'Forecast' && document.body.textContent.includes('No more hourly data')`)));
   await open('/?theme=dark&view=night');
   ok('night: without weather data it shows dashes, not a blank screen', (await ev(`!!document.querySelector('.bigclock') && document.body.textContent.includes('–')`)));
   await open('/?view=home');
   ok('home: without weather data the week still shows', (await ev(`document.querySelectorAll('.day').length === 7`)));
-  await send('Fetch.disable');
-  onEvent = null;
+  await unpatch();
 
   // ---------- failure handling
   await open('/?view=list&list=nope');
