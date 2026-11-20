@@ -1,5 +1,5 @@
 import { S, weatherOf } from './store.js';
-import { keyOf, minutesOf } from './util.js';
+import { keyOf, minutesOf, gamesByDay } from './util.js';
 
 const sunMin = (s) => +s.slice(11, 13) * 60 + +s.slice(14, 16); // 'YYYY-MM-DDTHH:MM' (no zone, already Omaha time)
 const hm = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
@@ -25,12 +25,39 @@ const contrast = (a, b) => { const p = lum(a), q = lum(b); return (Math.max(p, q
 const game = () => (S.game && S.profile.gameDay && S.profile.gameDay[S.game]) || null;
 export const gameLabel = () => (game() ? game().label : '');
 
+// Game days of the profile's teams in these events (and its hand-typed gameSchedule): date key -> team ids, priority first.
+// Only teams that also have colors in gameDay count: a half-configured team must not break the week and month views.
+const teams = () => (S.profile.teams || []).filter((t) => S.profile.gameDay && S.profile.gameDay[t.id]);
+export const games = (events) => gamesByDay(events, teams(), S.profile.gameSchedule);
+export const isGame = (e) => !!e.team && teams().some((t) => t.id === e.team); // shown as its day's tag, not as a line
+export const gameTag =(id) => S.profile.gameDay[id].tag || S.profile.gameDay[id].label; // "Husker game"
+export const gameNames = (ids) => ids.map(gameTag).join(' and ');
+// Inline style that tints an element in its teams' colors (the stage holds --gc-<id> etc.); a second team makes it a diagonal split.
+export const gameStyle = (ids) => {
+  const v = (n, id) => 'var(--' + n + '-' + id + ')';
+  const b = ids[1] || ids[0];
+  return '--gc:' + v('gc', ids[0]) + ';--gs:' + v('gs', ids[0]) + ';--gon:' + v('gon', ids[0]) + ';--gc2:' + v('gc', b) + ';--gs2:' + v('gs', b);
+};
+
+// The pale tint of a color pair: the profile's own `soft` if it gives one (the mockup values), else mixed toward the card color.
+const soft = (c, dark) => { const m = dark ? 'dark' : 'light'; return (c.soft && c.soft[m]) || mix(c[m], dark ? '#18222A' : '#FFFFFF', dark ? 0.16 : 0.14); };
+const onOf = (ac) => (contrast(ac, '#FFFFFF') >= contrast(ac, '#0B1220') ? '#FFFFFF' : '#0B1220');
+
 // One accent per theme; a game-day override swaps it (per theme). Neutrals come from CSS (.t-light / .t-dark).
+// Every team's colors are also set as --gc-<id> / --gs-<id> / --gon-<id> for tinting game days on the week and month.
 export function applyTheme(stage, dark) {
   const g = game();
-  const ac = (g || S.profile.accent)[dark ? 'dark' : 'light'];
+  const c = g || S.profile.accent;
+  const ac = c[dark ? 'dark' : 'light'];
   stage.className = dark ? 't-dark' : 't-light';
   stage.style.setProperty('--ac', ac);
-  stage.style.setProperty('--soft', dark ? mix(ac, '#18222A', 0.16) : mix(ac, '#FFFFFF', 0.14));
-  stage.style.setProperty('--on', contrast(ac, '#FFFFFF') >= contrast(ac, '#0B1220') ? '#FFFFFF' : '#0B1220');
+  stage.style.setProperty('--soft', soft(c, dark));
+  stage.style.setProperty('--on', onOf(ac));
+  const gd = S.profile.gameDay || {};
+  for (const id in gd) {
+    const tc = gd[id][dark ? 'dark' : 'light'];
+    stage.style.setProperty('--gc-' + id, tc);
+    stage.style.setProperty('--gs-' + id, soft(gd[id], dark));
+    stage.style.setProperty('--gon-' + id, onOf(tc));
+  }
 }

@@ -282,6 +282,16 @@
         "notes": "Bring a gift."
       },
       {
+        "id": "e42",
+        "title": "Nebraska vs. Iowa",
+        "start": "2026-10-24T19:00:00-05:00",
+        "end": "2026-10-24T22:30:00-05:00",
+        "allDay": false,
+        "location": "Memorial Stadium, Lincoln",
+        "calendarName": "Huskers",
+        "team": "husker"
+      },
+      {
         "id": "e50",
         "title": "Family brunch",
         "start": "2026-10-25T10:30:00-05:00",
@@ -289,6 +299,16 @@
         "allDay": false,
         "location": "",
         "calendarName": "Family"
+      },
+      {
+        "id": "e51",
+        "title": "Packers vs. Bears",
+        "start": "2026-10-25T12:00:00-05:00",
+        "end": "2026-10-25T15:15:00-05:00",
+        "allDay": false,
+        "location": "Lambeau Field",
+        "calendarName": "Packers",
+        "team": "packer"
       },
       {
         "id": "e60",
@@ -316,6 +336,26 @@
         "allDay": false,
         "location": "Neighbors",
         "calendarName": "Family"
+      },
+      {
+        "id": "e91",
+        "title": "Nebraska at Wisconsin",
+        "start": "2026-10-31T14:30:00-05:00",
+        "end": "2026-10-31T18:00:00-05:00",
+        "allDay": false,
+        "location": "Camp Randall Stadium",
+        "calendarName": "Huskers",
+        "team": "husker"
+      },
+      {
+        "id": "e92",
+        "title": "Packers at Lions",
+        "start": "2026-10-31T19:15:00-05:00",
+        "end": "2026-10-31T22:30:00-05:00",
+        "allDay": false,
+        "location": "Ford Field",
+        "calendarName": "Packers",
+        "team": "packer"
       }
     ]
   },

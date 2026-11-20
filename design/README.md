@@ -15,4 +15,4 @@ Known differences from the current plan (see ../PLAN.md): the plan uses one acce
 
 ## How the design evolves
 
-New or changed screens are mocked on the canvas first and reviewed before they are built. Existing boards are never edited; each change gets new boards in a new row, so the history stays visible. `phase1/` holds screenshots of the built app (not mockups); `sheet-src/` holds the canvas source as of Nov 18, 2026.
+New or changed screens are mocked on the canvas first and reviewed before they are built. Existing boards are never edited; each change gets new boards in a new row, so the history stays visible. `phase1/` holds screenshots of the built app (not mockups); `sheet-src/` holds the canvas source as of Nov 18, 2026. Game days (Nov 19) are built from the canvas boards WeekGame, GameDayHusker, GameDayPacker, MonthGame, GameMonth and GameWeekSplit, which are not copied into `sheet-src/`; their dashed logo boxes are placeholders for a later change.
