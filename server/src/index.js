@@ -124,11 +124,18 @@ async function sendStatic(res, pathname) {
 
 // Team logos are the owner's own files (git-ignored): server/team-logos/<team id>.png. The type comes from the file's first bytes,
 // since a logo saved from the web is often WebP under a .png name. A team without a file is a 404 and the screen just omits the logo.
+export function logoType(b) {
+  const head = b.subarray(0, 12).toString('latin1');
+  if (head.startsWith('RIFF') && head.slice(8) === 'WEBP') return 'image/webp';
+  if (head.startsWith('\x89PNG')) return 'image/png';
+  if (head.startsWith('\xff\xd8\xff')) return 'image/jpeg';
+  if (/^(\xef\xbb\xbf)?\s*<(\?xml|svg)/.test(b.subarray(0, 64).toString('latin1'))) return 'image/svg+xml';
+  return 'application/octet-stream';
+}
 async function sendLogo(res, id) {
   let body;
   try { body = await readFile(join(LOGOS, id + '.png')); } catch { return sendJson(res, 404, { error: 'not found' }); }
-  const type = body.subarray(0, 4).toString('latin1') === 'RIFF' ? 'image/webp' : body[0] === 0x3c ? 'image/svg+xml' : 'image/png';
-  res.writeHead(200, { 'content-type': type, 'cache-control': 'max-age=3600' });
+  res.writeHead(200, { 'content-type': logoType(body), 'cache-control': 'max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': 'sandbox' });
   res.end(body);
 }
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { server, resetLists, resetWriteBudget } from '../src/index.js';
+import { server, resetLists, resetWriteBudget, logoType } from '../src/index.js';
 
 let base;
 before(() => new Promise((r) => server.listen(0, '127.0.0.1', () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
@@ -135,7 +135,19 @@ test('team logos: type from the file bytes, a missing or odd name is a 404', asy
     const ok = await fetch(`${base}/team-logos/zz-test-logo.png`);
     assert.equal(ok.status, 200);
     assert.equal(ok.headers.get('content-type'), 'image/webp');
+    assert.equal(ok.headers.get('x-content-type-options'), 'nosniff');
   } finally { rmSync(f, { force: true }); }
   assert.equal((await fetch(`${base}/team-logos/zz-test-logo.png`)).status, 404);
   assert.equal((await fetch(`${base}/team-logos/..%2Fdisplays.png`)).status, 404);
+});
+
+test('logoType recognises WebP, PNG, JPEG and SVG (with BOM or blank lines) and nothing else', () => {
+  const t = (x) => logoType(Buffer.from(x, 'latin1'));
+  assert.equal(t('RIFF0000WEBPVP8 '), 'image/webp');
+  assert.equal(t('\x89PNG\r\n\x1a\n'), 'image/png');
+  assert.equal(t('\xff\xd8\xff\xe0'), 'image/jpeg');
+  assert.equal(t('\xef\xbb\xbf\n  <svg xmlns="x"/>'), 'image/svg+xml');
+  assert.equal(t('<?xml version="1.0"?><svg/>'), 'image/svg+xml');
+  assert.equal(t('<html>'), 'application/octet-stream');
+  assert.equal(t('RIFF0000WAVEfmt '), 'application/octet-stream');
 });
