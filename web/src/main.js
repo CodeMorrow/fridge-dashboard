@@ -97,6 +97,14 @@ function gameToday() {
   return (games(S.st.calendar.events)[keyOf(now())] || [])[0] || null;
 }
 
+// A game added to today's calendar after boot switches the accent on the next refresh, not at the next reload.
+function syncGame() {
+  const g = gameToday();
+  if (g === S.game) return;
+  S.game = g;
+  applyTheme(stage, dark);
+}
+
 function tick() {
   tickClock();
   const k = keyOf(now());
@@ -129,6 +137,7 @@ function softRender() {
   render();
 }
 function onChange(kind) {
+  syncGame();
   if (kind === 'local') { if (N.view !== 'keyboard') render(); } else softRender();
 }
 
