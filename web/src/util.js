@@ -79,6 +79,20 @@ export function bucketByDay(events, from, to) {
 }
 export const evTime = (e) => (e.allDay ? 'All day' : fmtTime(new Date(e.start)));
 
+// Game days: date key -> team ids, lower priority number first. A game belongs to the local day it starts on (an evening kickoff
+// stays on its day). Events carry `team` from the team schedule feeds; the profile's hand-typed gameSchedule [{ date, team }] adds
+// to them. Only ids in `teams` count (they are the ones with colors).
+export function gamesByDay(events, teams, schedule) {
+  const prio = Object.create(null);
+  (teams || []).forEach((t) => { prio[t.id] = t.priority; });
+  const map = {};
+  const put = (k, id) => { if (id in prio && (map[k] = map[k] || []).indexOf(id) < 0) map[k].push(id); };
+  (events || []).forEach((e) => { if (e.team) put(evStartKey(e), e.team); });
+  (schedule || []).forEach((g) => put(g.date, g.team));
+  for (const k in map) map[k].sort((a, b) => prio[a] - prio[b]);
+  return map;
+}
+
 export function toast(msg) {
   const el = h('div', { class: 'toast' }, msg);
   document.getElementById('stage').appendChild(el);
