@@ -1,6 +1,8 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { writeFileSync, rmSync, mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { server, resetLists, resetWriteBudget } from '../src/index.js';
 
 let base;
@@ -123,4 +125,17 @@ test('validation: malformed URL escapes and impossible dates are 400, not 500', 
 test('state says when each source was really fetched', async () => {
   const s = await (await fetch(`${base}/api/state`)).json();
   for (const k of ['weather', 'calendar', 'lists']) assert.match(s.asOf[k], /^\d{4}-\d{2}-\d{2}T/);
+});
+
+test('team logos: type from the file bytes, a missing or odd name is a 404', async () => {
+  const dir = fileURLToPath(new URL('../team-logos/', import.meta.url)), f = dir + 'zz-test-logo.png';
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(f, Buffer.from('RIFF0000WEBPVP8 ', 'latin1')); // WebP saved under a .png name
+  try {
+    const ok = await fetch(`${base}/team-logos/zz-test-logo.png`);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.headers.get('content-type'), 'image/webp');
+  } finally { rmSync(f, { force: true }); }
+  assert.equal((await fetch(`${base}/team-logos/zz-test-logo.png`)).status, 404);
+  assert.equal((await fetch(`${base}/team-logos/..%2Fdisplays.png`)).status, 404);
 });

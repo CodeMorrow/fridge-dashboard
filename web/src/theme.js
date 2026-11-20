@@ -1,5 +1,5 @@
 import { S, weatherOf } from './store.js';
-import { keyOf, minutesOf, gamesByDay } from './util.js';
+import { keyOf, minutesOf, gamesByDay, h } from './util.js';
 
 const sunMin = (s) => +s.slice(11, 13) * 60 + +s.slice(14, 16); // 'YYYY-MM-DDTHH:MM' (no zone, already Omaha time)
 const hm = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
@@ -31,6 +31,8 @@ const teams = () => (S.profile.teams || []).filter((t) => S.profile.gameDay && S
 export const games = (events) => gamesByDay(events, teams(), S.profile.gameSchedule);
 export const isGame = (e) => !!e.team && teams().some((t) => t.id === e.team); // shown as its day's tag, not as a line
 export const gameTag =(id) => S.profile.gameDay[id].tag || S.profile.gameDay[id].label; // "Husker game"
+// A team's logo (server/team-logos/<id>.png); it removes itself when the owner has not added one.
+export const gameLogo = (id, cls) => h('img', { class: 'glogo ' + cls, src: '/team-logos/' + id + '.png', alt: '', onerror: (e) => e.target.remove() });
 export const gameNames = (ids) => ids.map(gameTag).join(' and ');
 // Inline style that tints an element in its teams' colors (the stage holds --gc-<id> etc.); a second team makes it a diagonal split.
 export const gameStyle = (ids) => {
