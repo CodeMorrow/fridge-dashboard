@@ -14,7 +14,7 @@ Rule for the whole phase: John is at the machine, we stop at the first surprise,
 ## B. Have on hand
 - USB stick, 8 GB or more, for the installer.
 - Wired keyboard, display with the right adapter, Ethernet cable (no Wi-Fi during install).
-- Optional: a USB Wi-Fi adapter. The built-in Broadcom chip usually needs a non-free driver (unverified on this unit).
+- Optional: a USB Wi-Fi adapter. The built-in Broadcom chip usually needs an out-of-tree driver that may not build on the 26.04 kernel (unverified on this unit).
 - A second computer with SSH.
 - Optional: an external drive for photo or backup copies.
 
@@ -23,9 +23,9 @@ Rule for the whole phase: John is at the machine, we stop at the first surprise,
 - `server/displays.json` and any local config changes. Write limit default is 60 a minute (one frame is one IP).
 
 ## D. Decisions needed first
-1. Debian 13 or Ubuntu Server 24.04 LTS (Claude Code checks which is current).
+1. ~~Debian or Ubuntu~~ Decided: **Ubuntu Server 26.04 LTS**.
 2. Dashboard port (`.env.example` says 8080).
-3. Login or per-display token now, or later (anyone on the LAN can edit lists today).
+3. Login or per-display token: later, after the frame works. Once `ufw` is in place (E.2) it limits which networks can reach the server, not which devices: any device on an allowed network can edit lists.
 4. Disk use: flash drive for the system, hard drive for nightly backups and, if wanted, photos.
 
 ## E. To build as PRs before the wipe
