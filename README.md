@@ -1,6 +1,6 @@
 # Fridge Dashboard
 
-Touchscreen family dashboard for a 15.6" Android photo frame, served by a small home server. See PLAN.md.
+Touchscreen family dashboard for a 15.6" Android photo frame, served by a small home server.
 
 ## Run
 
@@ -65,7 +65,7 @@ Work happens in pull requests: one task per branch, small commits that each buil
 
 ## Who can change the lists (read this before the frame goes on the network)
 
-The dashboard has no login, by design: it is meant for an isolated segment of the home network (the frame's own guest network, see PLAN.md section 4). **Any device that can reach the server can add, rename, check off and delete items in the shared Todoist lists, and a delete cannot be undone from the dashboard.** What is in place: writes must come from the dashboard page itself (a custom header, JSON bodies; other web pages cannot forge them), requests addressed to unknown host names are refused, and each client may make at most `WRITE_LIMIT` changes a minute (default 60; the frame counts as one client, so that is the household's budget there). The limit is per IP address: behind a reverse proxy every device shares one budget, and an IPv6 client can rotate through the addresses of its /64 to get a fresh one, so run the server without a proxy. What is not: authentication. Keep the frame and the server off any network that guests use.
+The dashboard has no login, by design: it is meant for an isolated segment of the home network (the frame's own guest network). **Any device that can reach the server can add, rename, check off and delete items in the shared Todoist lists, and a delete cannot be undone from the dashboard.** What is in place: writes must come from the dashboard page itself (a custom header, JSON bodies; other web pages cannot forge them), requests addressed to unknown host names are refused, and each client may make at most `WRITE_LIMIT` changes a minute (default 60; the frame counts as one client, so that is the household's budget there). The limit is per IP address: behind a reverse proxy every device shares one budget, and an IPv6 client can rotate through the addresses of its /64 to get a fresh one, so run the server without a proxy. What is not: authentication. Keep the frame and the server off any network that guests use.
 
 ## Install on the Mac mini (Ubuntu Server 26.04)
 

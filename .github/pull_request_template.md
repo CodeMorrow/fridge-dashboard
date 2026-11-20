@@ -16,4 +16,4 @@
 - [ ] No secrets, tokens, calendar URLs, personal data or backups in the diff
 - [ ] Tests added or updated for the behavior that changed
 - [ ] New or changed screens were mocked first (or this is a small tweak with no new layout)
-- [ ] `PLAN.md` / `README.md` updated if a decision, setting or command changed
+- [ ] `README.md` updated if a decision, setting or command changed
