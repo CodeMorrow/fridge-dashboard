@@ -3,7 +3,7 @@ import { now, calendar } from '../store.js';
 import { N, go } from '../nav.js';
 import { clock, pill, roundBtn } from './shared.js';
 import { daySheet } from './sheets.js';
-import { games, isGame, gameTag, gameNames, gameStyle } from '../theme.js';
+import { games, isGame, gameTag, gameNames, gameStyle, gameLogo } from '../theme.js';
 
 const short = (e) => (e.allDay ? e.title : fmtTime(new Date(e.start)).replace(/ [AP]M/, '') + ' ' + e.title);
 const shiftMonth = (ym, n) => { const t = (+ym.slice(0, 4)) * 12 + (+ym.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + pad((t % 12) + 1); };
@@ -41,6 +41,7 @@ export function month() {
     cells.push(h('button', { class: 'btn cell' + (out ? ' out' : '') + (k === today ? ' today' : '') + (g.length ? ' game' : ''), style: g.length ? gameStyle(g) : null,
       type: 'button', 'aria-label': longDate(k) + (g.length ? ', ' + gameNames(g) : ''), onclick: () => daySheet(k, events) },
       h('span', { class: 'num' + (k === today ? ' today' : '') }, dayNum(k)),
+      g.length > 0 && h('span', { class: 'ml' }, g.map((id) => gameLogo(id, 'mlg'))),
       g.map((id) => h('span', { class: 'ev gtag', style: gameStyle([id]) }, gameTag(id))),
       evs.slice(0, room).map((e) => h('span', { class: 'ev' }, short(e))),
       evs.length > room && h('span', { class: 'more' }, '+' + (evs.length - room) + ' more')));

@@ -106,6 +106,13 @@ svg { flex: none; }
 .hd.game { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%); color: var(--gon); }
 /* dark theme: white text would sit on the yellow half, so the split header keeps its neutral color with a split stripe on top */
 .t-dark .hd.split { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) top / 100% 8px no-repeat, var(--alt); color: var(--tx); padding-top: 20px; }
+.glogo { object-fit: contain; flex: none; }
+.glogo.hl { width: 44px; height: 44px; }
+.grow2 { display: flex; align-items: center; }
+.glogo.wl { width: 30px; height: 30px; margin-right: 8px; }
+.cell { position: relative; }
+.cell > .ml { position: absolute; top: 6px; right: 6px; display: flex; margin-top: 0; }
+.glogo.mlg { width: 30px; height: 30px; margin-left: 4px; }
 .gtags { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; width: 100%; min-height: 56px; }
 .gtags > * + * { margin-top: 6px; }
 .gtag { background: var(--gc); color: var(--gon); border-radius: 8px; padding: 3px 10px; font-size: 14px; font-weight: 700; white-space: nowrap; }

@@ -3,13 +3,13 @@ import { wx } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go } from '../nav.js';
 import { ico, clock, pill, roundBtn, box, openItems, sortedOpen, staleNote } from './shared.js';
-import { gameLabel, games, isGame, gameTag, gameNames, gameStyle } from '../theme.js';
+import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo } from '../theme.js';
 import { eventSheet, daySheet } from './sheets.js';
 
 function chips() {
   const st = S.st, today = keyOf(now());
   const out = [];
-  if (gameLabel()) out.push(h('span', { class: 'chip' }, gameLabel()));
+  if (gameLabel()) out.push(gameLogo(S.game, 'hl'), h('span', { class: 'chip' }, gameLabel()));
   st.headsUp.forEach((x) => out.push(h('span', { class: 'chip soft' }, x.label)));
   st.countdowns.forEach((c) => {
     const n = Math.round((Date.parse(c.date) - Date.parse(today)) / 864e5);
@@ -31,7 +31,7 @@ function dayCard(k, i, w, events, g) {
       h('div', { class: 'tp' }, w ? [w.hi + '° ', h('span', null, w.lo + '°')] : '–')),
     h('div', { class: 'evs' },
       g.length > 0 && h('button', { class: 'btn gtags', type: 'button', 'aria-label': longDate(k) + ', ' + gameNames(g), onclick: () => daySheet(k, events) },
-        g.map((id) => h('span', { class: 'gtag', style: gameStyle([id]) }, gameTag(id)))),
+        g.map((id) => h('span', { class: 'grow2' }, gameLogo(id, 'wl'), h('span', { class: 'gtag', style: gameStyle([id]) }, gameTag(id))))),
       shown.map((e) => h('button', { class: 'btn evb', type: 'button', onclick: () => eventSheet(e) }, h('div', { class: 't' }, evTime(e)), h('div', { class: 'n' }, e.title))),
       evs.length > shown.length && h('button', { class: 'btn moreln', type: 'button', onclick: () => daySheet(k, events) }, '+' + (evs.length - shown.length) + ' more')),
     h('div', { class: 'dinner' }, dinner && [h('div', { class: 'lab' }, 'Dinner'), h('div', null, dinner)]));
