@@ -3,9 +3,10 @@
 #   sudo deploy/install-linux.sh
 # Safe to re-run: it updates the code, keeps server/.env, and restarts the service.
 # Optional firewall (skipped unless BOTH are set; read the note below first):
-#   SSH_ALLOW=192.168.1.0/24 APP_ALLOW=192.168.50.0/24 sudo -E deploy/install-linux.sh
+#   sudo SSH_ALLOW=192.168.1.0/24 APP_ALLOW=192.168.50.0/24 deploy/install-linux.sh
 # Other settings: NODE_VERSION (default below), APP_DIR (default /opt/fridge-dashboard).
 set -euo pipefail
+unset NODE_ENV   # a NODE_ENV=production in root's shell would make npm ci skip the build tools
 
 NODE_VERSION="${NODE_VERSION:-v24.21.0}"   # keep in step with CI; bump on purpose
 APP_DIR="${APP_DIR:-/opt/fridge-dashboard}"
@@ -16,6 +17,7 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo $0"
+case "$APP_DIR" in /home/*|/root/*) die "APP_DIR under /home or /root is hidden from the service (ProtectHome); use /opt";; esac
 [ "$(uname -m)" = x86_64 ] || die "this script downloads the x86-64 Node build; this machine is $(uname -m)"
 [ -f "$SRC/package.json" ] && [ -d "$SRC/server" ] || die "run this from a checkout of the repo ($SRC does not look like one)"
 if ! grep -qi '^ID=ubuntu' /etc/os-release; then echo "WARNING: not Ubuntu; continuing, but only Ubuntu Server is tested"; fi
@@ -35,25 +37,32 @@ if [ "$(/usr/local/bin/node -v 2>/dev/null || true)" != "$NODE_VERSION" ]; then
   rm -rf "/usr/local/lib/node-$NODE_VERSION"; mkdir -p "/usr/local/lib/node-$NODE_VERSION"
   tar -xJf "$tmp/$tar" -C "/usr/local/lib/node-$NODE_VERSION" --strip-components=1
   for b in node npm npx; do ln -sf "/usr/local/lib/node-$NODE_VERSION/bin/$b" "/usr/local/bin/$b"; done
+  find /usr/local/lib -maxdepth 1 -name 'node-v*' ! -name "node-$NODE_VERSION" -exec rm -rf {} +   # old versions
 fi
 node -v
 
 say "service user and code in $APP_DIR"
 id fridge >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin fridge
 mkdir -p "$APP_DIR"
-# Never copy secrets, personal backups, git history or build output from the checkout; keep the target's own .env.
-rsync -a --delete --exclude /.git --exclude /node_modules --exclude /server/.env --exclude /backups --exclude /design --exclude /web/dist "$SRC/" "$APP_DIR/"
+# Stop first so the live service never runs on a half-replaced tree; a failure below leaves it stopped, with the error shown.
+systemctl stop "$SVC" 2>/dev/null || true
+# Never copy secrets, dumps, backups, git history or build output from the checkout. Keep the target's own .env and
+# team logos (git-ignored, John's own files): the P rule stops --delete from removing them. Code ends up root-owned.
+rsync -a --delete --chown=root:root --filter='P /server/team-logos/' \
+  --exclude /.git --exclude /node_modules --exclude .env --exclude /backups --exclude /design --exclude /web/dist \
+  --exclude /tools/frame/backups --exclude '*.dump' --exclude '*.img' --exclude '*.bin' "$SRC/" "$APP_DIR/"
 cd "$APP_DIR"
 npm ci --no-audit --no-fund
 npm run build
 npm prune --omit=dev --no-audit --no-fund
 
 if [ ! -f server/.env ]; then
-  cp server/.env.example server/.env
+  install -m 600 -o fridge -g fridge server/.env.example server/.env
   echo "Created $APP_DIR/server/.env from the example. Fill it in (secrets go here only)."
 fi
-chown -R fridge:fridge "$APP_DIR"
+chown fridge:fridge server/.env   # the only thing the service owns; the code is read-only to it
 chmod 600 server/.env
+[ -d server/team-logos ] && chown -R root:root server/team-logos
 
 say "systemd unit"
 cat > "/etc/systemd/system/$SVC.service" <<UNIT
@@ -82,8 +91,9 @@ systemctl daemon-reload
 systemctl enable "$SVC" >/dev/null
 systemctl restart "$SVC"
 
-env_get() { grep -E "^$1=" server/.env | tail -1 | cut -d= -f2- | tr -d "\"'" || true; }
+env_get() { grep -E "^$1=" server/.env | tail -1 | cut -d= -f2- | tr -d "\"'\r" || true; }
 PORT="$(env_get PORT)"; PORT="${PORT:-8080}"
+[ "$PORT" -ge 1024 ] 2>/dev/null || die "PORT must be a number of 1024 or more (the service is not allowed to bind lower ports); fix server/.env"
 HOST="$(env_get HOST)"; HOST="${HOST:-127.0.0.1}"
 CHECK_HOST="$HOST"; [ "$HOST" = 0.0.0.0 ] && CHECK_HOST=127.0.0.1
 
@@ -97,11 +107,20 @@ done
 echo "Service is up."
 
 if [ -n "${SSH_ALLOW:-}" ] && [ -n "${APP_ALLOW:-}" ]; then
-  say "firewall (SSH from $SSH_ALLOW, dashboard port $PORT from $APP_ALLOW)"
-  ufw --force reset >/dev/null
+  SSHP="$(sshd -T 2>/dev/null | awk '$1=="port"{print $2; exit}')"; SSHP="${SSHP:-22}"
+  # Lockout guard: every ssh session connected right now must come from inside SSH_ALLOW (set FORCE_FW=1 to skip).
+  in_net() { python3 -c 'import ipaddress,sys; sys.exit(0 if ipaddress.ip_address(sys.argv[1]) in ipaddress.ip_network(sys.argv[2], False) else 1)' "$1" "$2"; }
+  if [ "${FORCE_FW:-}" != 1 ]; then
+    for peer in $(ss -Htn state established "( sport = :$SSHP )" | awk '{print $4}'); do
+      ip="${peer%:*}"; ip="${ip#[}"; ip="${ip%]}"; ip="${ip#::ffff:}"
+      in_net "$ip" "$SSH_ALLOW" || die "ssh session from $ip is outside SSH_ALLOW=$SSH_ALLOW; the firewall would lock you out. Fix SSH_ALLOW, or FORCE_FW=1 to override."
+    done
+  fi
+  say "firewall (SSH port $SSHP from $SSH_ALLOW, dashboard port $PORT from $APP_ALLOW)"
+  # Rules are added before enabling, and existing rules are kept (re-running adds no duplicates).
   ufw default deny incoming >/dev/null
   ufw default allow outgoing >/dev/null
-  ufw allow from "$SSH_ALLOW" to any port 22 proto tcp >/dev/null
+  ufw allow from "$SSH_ALLOW" to any port "$SSHP" proto tcp >/dev/null
   ufw allow from "$APP_ALLOW" to any port "$PORT" proto tcp >/dev/null
   ufw --force enable >/dev/null
   ufw status
