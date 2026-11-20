@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { parseIcs, expand, calendarSource, resetLogOnce } from '../src/adapters/calendar-ics.js';
 import { normalize, wmoText } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
-import { parseIcalUrls } from '../src/config.js';
+import { parseIcalUrls, parseTeams, teamFeeds } from '../src/config.js';
 import { dayStart, keyOf, addKey, wallToUtc } from '../src/tz.js';
 import { createData, resetProblemLog } from '../src/data.js';
 
@@ -393,4 +393,50 @@ test('tz: Chicago midnight across DST changes', () => {
   assert.equal(new Date(dayStart('2026-03-09')).toISOString(), '2026-03-09T05:00:00.000Z');
   assert.equal(keyOf(Date.parse('2026-10-22T04:30:00Z')), '2026-10-21');
   assert.equal(addKey('2026-10-31', 1), '2026-11-01');
+});
+
+// Team schedule feeds: a named ICAL_URLS entry (e.g. Huskers=...) linked to a team by the display profile's "teams".
+const profile = (teams) => ({ gameDay: { husker: {}, packer: {} }, teams });
+const HP = [{ id: 'packer', calendar: 'Packers', priority: 2 }, { id: 'husker', calendar: 'Huskers', priority: 1 }];
+
+test('teams: events from a team feed get the team id (name matched case-insensitively), other feeds get none', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url) => new Response(fixture(String(url).includes('team') ? 'team' : 'allday'));
+  try {
+    const cfg = { weatherLive: false, teams: teamFeeds({ fridge: profile(HP) }), ical: [{ name: 'HUSKERS', url: 'https://x.test/team.ics' }, { name: 'Family', url: 'https://x.test/family.ics' }] };
+    const data = createData(cfg, { weather: {}, calendar: { events: [] } });
+    const evs = (await data.events('2026-10-01', '2026-11-30')).value;
+    assert.deepEqual(evs.map((e) => [e.title, e.team]), [
+      ['Book fair', undefined], ['Fall break', undefined], ['Nebraska at Iowa (time TBA)', 'husker'], ['(No title)', 'husker'], ['Nebraska vs Colorado', 'husker'],
+    ]); // the cancelled game is hidden; an untitled one still counts
+    assert.ok(evs.filter((e) => e.calendarName === 'Family').every((e) => !('team' in e)));
+    // a 7:30 pm Chicago kickoff is the next day in UTC but stays on its local date
+    const night = evs.find((e) => e.title === 'Nebraska vs Colorado');
+    assert.equal(night.start, '2026-11-29T01:30:00.000Z');
+    assert.equal(keyOf(Date.parse(night.start)), '2026-11-28');
+    assert.ok((await data.events('2026-11-28', '2026-11-28')).value.some((e) => e.title === 'Nebraska vs Colorado'));
+  } finally { globalThis.fetch = real; }
+});
+
+test('teams: sorted by priority; no teams is an empty list', () => {
+  assert.deepEqual(parseTeams(profile(HP), 'fridge').map((t) => t.id), ['husker', 'packer']);
+  assert.deepEqual(parseTeams({}, 'fridge'), []);
+  assert.deepEqual([...teamFeeds({ a: profile(HP), b: profile([HP[1]]) })], [['huskers', 'husker'], ['packers', 'packer']]);
+});
+
+test('teams: a bad list is refused with a message that names the field, never the value', () => {
+  const url = 'https://calendar.example/private-secret/basic.ics';
+  const cases = [
+    [{ teams: {} }, /teams must be a list/],
+    [profile([{ id: 'husker', calendar: url, priority: 1 }]), /teams\[0\]\.calendar/],
+    [profile([{ id: 'husker', calendar: 'Huskers', priority: '1' }]), /teams\[0\]\.priority/],
+    [profile([{ id: 'hawkeye', calendar: 'Hawks', priority: 1 }]), /teams\[0\]\.id must be one of the gameDay keys/],
+    [profile([{ id: 'husker', calendar: 'Huskers', priority: 1, url }]), /teams\[0\] must be/],
+    [profile(['husker']), /teams\[0\] must be/],
+    [profile([HP[1], { id: 'husker', calendar: 'Other', priority: 3 }]), /teams\[1\]\.id repeats/],
+    [profile([HP[1], { id: 'packer', calendar: 'huskers ', priority: 3 }]), /teams\[1\]\.calendar repeats/],
+    [profile([HP[1], { id: 'packer', calendar: 'Packers', priority: 1 }]), /teams\[1\]\.priority repeats/],
+  ];
+  for (const [p, re] of cases) assert.throws(() => parseTeams(p, 'fridge'), (e) => re.test(e.message) && !/https|secret|example/.test(e.message), re.source);
+  assert.throws(() => teamFeeds({ a: profile([HP[1]]), b: profile([{ id: 'packer', calendar: 'Huskers', priority: 1 }]) }), /two different teams/);
 });

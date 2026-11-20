@@ -18,7 +18,9 @@ test('state matches the contract shape', async () => {
 });
 
 test('display profile found and unknown 404s', async () => {
-  assert.equal((await (await fetch(`${base}/api/display/fridge`)).json()).layout, 'C');
+  const fridge = await (await fetch(`${base}/api/display/fridge`)).json();
+  assert.equal(fridge.layout, 'C');
+  assert.deepEqual(fridge.teams, [{ id: 'husker', priority: 1 }, { id: 'packer', priority: 2 }]); // the page picks the winner of a two-game day
   assert.equal((await fetch(`${base}/api/display/nope`)).status, 404);
 });
 
