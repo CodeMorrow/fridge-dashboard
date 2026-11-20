@@ -104,6 +104,8 @@ svg { flex: none; }
 .day.game, .cell.game { border: 2px solid transparent; background: linear-gradient(135deg, var(--gs) 50%, var(--gs2) 50%) padding-box, linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) border-box; }
 .cell.game { padding: 7px; }
 .hd.game { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%); color: var(--gon); }
+/* dark theme: white text would sit on the yellow half, so the split header keeps its neutral color with a split stripe on top */
+.t-dark .hd.split { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) top / 100% 8px no-repeat, var(--alt); color: var(--tx); padding-top: 20px; }
 .gtags { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; width: 100%; min-height: 56px; }
 .gtags > * + * { margin-top: 6px; }
 .gtag { background: var(--gc); color: var(--gon); border-radius: 8px; padding: 3px 10px; font-size: 14px; font-weight: 700; white-space: nowrap; }

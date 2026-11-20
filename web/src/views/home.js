@@ -25,7 +25,7 @@ function dayCard(k, i, w, events, g) {
   const d = S.st.dinner;
   const dinner = (d.week && d.week[k]) || (i === 0 ? d.tonight : null);
   return h('div', { class: 'card day' + (g.length ? ' game' : ''), style: g.length ? gameStyle(g) : null },
-    h('button', { class: 'btn hd' + (i === 0 ? ' today' : '') + (g.length ? ' game' : ''), type: 'button', onclick: () => go('forecast') },
+    h('button', { class: 'btn hd' + (i === 0 ? ' today' : '') + (g.length ? ' game' : '') + (g.length > 1 ? ' split' : ''), type: 'button', onclick: () => go('forecast') },
       h('div', { class: 'dn' }, dayLabel(k)),
       w ? ico(wx(w.code)[0], 30, 1.8) : h('div', { style: 'height:30px' }),
       h('div', { class: 'tp' }, w ? [w.hi + '° ', h('span', null, w.lo + '°')] : '–')),
