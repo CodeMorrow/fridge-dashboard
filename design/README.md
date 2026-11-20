@@ -7,7 +7,7 @@ Mockups from the design tool. Reference only: replicate the values in the app's 
 | Night, dark (layout B) | `night-dark.png` | `night-src/night.dc.html` |
 | Week planner, light (layout C) | `week-light.png` | `week-src/week.dc.html` |
 
-Known differences from the current app: the plan uses one accent hue in both themes (mockups differ), a "Next up" card showing the whole next day, and adds month and 10-day views.
+Known differences from the current app: the app uses one accent hue in both themes (mockups differ), a "Next up" card showing the whole next day, and adds month and 10-day views.
 
 ## Combined mockup sheet (Nov 18, 2026)
 
