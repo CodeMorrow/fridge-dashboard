@@ -441,6 +441,15 @@ test('teams: a bad list is refused with a message that names the field, never th
   assert.throws(() => teamFeeds({ a: profile([HP[1]]), b: profile([{ id: 'packer', calendar: 'Huskers', priority: 1 }]) }), /two different teams/);
 });
 
+test('an event UID that names an inherited object key still pairs a moved instance with its series', () => {
+  for (const uid of ['constructor', '__proto__', 'toString']) {
+    const ev = (...lines) => ['BEGIN:VEVENT', `UID:${uid}`, 'DTSTAMP:20260801T000000Z', ...lines, `SUMMARY:${uid}`, 'END:VEVENT'];
+    const text = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...ev('DTSTART:20261120T150000Z', 'DTEND:20261120T160000Z', 'RRULE:FREQ=DAILY;COUNT=3'),
+      ...ev('RECURRENCE-ID:20261121T150000Z', 'DTSTART:20261121T170000Z', 'DTEND:20261121T180000Z'), 'END:VCALENDAR'].join('\n');
+    assert.equal(parseIcs(text).length, 1, uid); // the exception attaches to the series; it is not shown as a separate "lone" event
+  }
+});
+
 test('a TZID that names an inherited object key is an unknown zone, not a crash', () => {
   for (const k of ['constructor', '__proto__', 'toString']) {
     assert.equal(knownZone(k), false, k);

@@ -25,7 +25,7 @@ export function parseIcs(text) {
   let root;
   try { root = new ICAL.Component(ICAL.parse(text)); } catch (e) { root = new ICAL.Component(ICAL.parse(dropUnreadable(text))); } // some block has text the parser rejects; retried once, never recursively
   root.getAllSubcomponents('vtimezone').forEach((z) => { try { ICAL.TimezoneService.register(z); } catch (e) { logOnce('vtz', `calendar: a time zone definition was ignored: ${short(e.message)}`); } });
-  const masters = [], byUid = {}, lone = [], exceptions = [];
+  const masters = [], byUid = Object.create(null), lone = [], exceptions = [];
   root.getAllSubcomponents('vevent').forEach((c) => {
     try {
       // ical.js would otherwise attach EVERY moved/edited instance in the file to EVERY series (ignoring UID); an empty list switches that off
