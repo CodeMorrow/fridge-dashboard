@@ -148,10 +148,15 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     const isWrite = req.method !== 'GET' && req.method !== 'HEAD';
     if (isWrite && req.headers['x-dashboard'] !== '1') return sendJson(res, 403, { error: 'missing x-dashboard header' });
     if (isWrite && !writeAllowed(req.socket.remoteAddress)) return sendJson(res, 429, { error: 'Too many changes, wait a moment' });
-    if (req.method === 'GET' && pathname === '/api/health') return sendJson(res, 200, { ok: true, upstream: { ...data.status, lists: lists.status() } });
+    const now = MOCK_NOW === 'real' ? new Date().toISOString() : MOCK_NOW;
+    const today = keyOf(Date.parse(now));
+    if (req.method === 'GET' && pathname === '/api/health') {
+      // The statuses are set when a source is read, so read each one (cached, so cheap): right after a restart they would otherwise say "down" until a display polls.
+      // Capped at 3 s: the page's own health check (before the 3 AM reload) gives up at 5 s, and a slow upstream must not look like a dead server.
+      await Promise.race([Promise.allSettled([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot()]), new Promise((r) => setTimeout(r, 3000).unref())]);
+      return sendJson(res, 200, { ok: true, upstream: { ...data.status, lists: lists.status() } });
+    }
     if (req.method === 'GET' && pathname === '/api/state') {
-      const now = MOCK_NOW === 'real' ? new Date().toISOString() : MOCK_NOW;
-      const today = keyOf(Date.parse(now));
       const [w, c, l] = await Promise.all([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot()]);
       return sendJson(res, 200, {
         now, weather: w.value, calendar: { events: c.value }, lists: l.value,
