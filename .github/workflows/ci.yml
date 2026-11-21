@@ -37,3 +37,19 @@ jobs:
         env:
           CHROME: google-chrome
           CHROME_ARGS: --no-sandbox
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the scan reads the PR's or push's commit range; it needs those commits present
+      # Scans only the commits in the PR or push, not history already on main. Red does not block a merge (no branch protection on this plan).
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
