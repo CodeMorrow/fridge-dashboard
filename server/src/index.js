@@ -139,7 +139,7 @@ async function sendLogo(res, id) {
   res.end(body);
 }
 
-// Read per request, only by the routes that need it, so a malformed MOCK_NOW cannot break unrelated API calls.
+// Read per request by /api/state only, so a malformed MOCK_NOW cannot break other API calls (health included).
 const clock = () => {
   const now = MOCK_NOW === 'real' ? new Date().toISOString() : MOCK_NOW;
   return { now, today: keyOf(Date.parse(now)) };
@@ -155,7 +155,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     if (isWrite && req.headers['x-dashboard'] !== '1') return sendJson(res, 403, { error: 'missing x-dashboard header' });
     if (isWrite && !writeAllowed(req.socket.remoteAddress)) return sendJson(res, 429, { error: 'Too many changes, wait a moment' });
     if (req.method === 'GET' && pathname === '/api/health') {
-      const { today } = clock();
+      const today = keyOf(Date.now()); // real date: the point is to warm the caches, MOCK_NOW is not involved
       // The statuses are set when a source is read, so read each one (cached, so cheap): right after a restart they would otherwise say "down" until a display polls.
       // Capped at 3 s: the page's own health check (before the 3 AM reload) gives up at 5 s, and a slow upstream must not look like a dead server.
       await Promise.race([Promise.allSettled([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot()]), new Promise((r) => setTimeout(r, 3000).unref())]);

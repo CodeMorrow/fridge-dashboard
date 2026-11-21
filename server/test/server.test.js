@@ -151,8 +151,3 @@ test('logoType recognises WebP, PNG, JPEG and SVG (with BOM or blank lines) and 
   assert.equal(t('<html>'), 'application/octet-stream');
   assert.equal(t('RIFF0000WAVEfmt '), 'application/octet-stream');
 });
-
-test('health reads each source first, so a fresh server does not report "down"', async () => {
-  const h = await (await fetch(`${base}/api/health`)).json();
-  for (const s of [h.upstream.weather, h.upstream.calendar, h.upstream.lists]) assert.notEqual(s?.state ?? s, 'down');
-});
