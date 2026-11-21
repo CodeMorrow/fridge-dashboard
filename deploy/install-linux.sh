@@ -20,6 +20,7 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo $0"
+case "$BACKUP_DIR" in /*) ;; *) die "BACKUP_DIR must be an absolute path";; esac
 case "$APP_DIR" in /home/*|/root/*) die "APP_DIR under /home or /root is hidden from the service (ProtectHome); use /opt";; esac
 [ "$(uname -m)" = x86_64 ] || die "this script downloads the x86-64 Node build; this machine is $(uname -m)"
 [ -f "$SRC/package.json" ] && [ -d "$SRC/server" ] || die "run this from a checkout of the repo ($SRC does not look like one)"
@@ -92,7 +93,8 @@ WantedBy=multi-user.target
 UNIT
 
 # Nightly backup at 03:30 (after the frame's 3 AM reload). Persistent: a run missed while powered off happens at next boot.
-mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR" || echo "WARNING: could not chmod $BACKUP_DIR (vfat/exfat drive?); archives are still mode 600"
 cat > "/etc/systemd/system/$SVC-backup.service" <<UNIT
 [Unit]
 Description=Fridge dashboard nightly backup
