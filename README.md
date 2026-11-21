@@ -81,16 +81,20 @@ It installs Node, creates a `fridge` user, copies the code to `/opt/fridge-dashb
 
 The service is `fridge-dashboard` (systemd, user `fridge`, code in `/opt/fridge-dashboard`, secrets in `/opt/fridge-dashboard/server/.env`).
 
-**Check it.** From any machine on an allowed network: `curl http://<mini-ip>:8080/api/health` (use your `PORT`). Each source shows `ok`, `stale`, `down` or `mock`. On the mini: `systemctl status fridge-dashboard` and `journalctl -u fridge-dashboard -n 50`.
+**Check it.** From any machine on an allowed network: `curl http://<mini-ip>:8080/api/health` (use your `PORT`). Each source shows `ok`, `stale`, `down` or `mock`. After a reboot give it a minute: a source can show `down` until its first fetch. On the mini: `systemctl status fridge-dashboard` and `journalctl -u fridge-dashboard -n 50`.
 
-**Reboot or restart.** `sudo reboot` is safe: the service starts by itself and the frame keeps retrying until the server answers, then reloads. To restart only the service: `sudo systemctl restart fridge-dashboard`. Do this after every change to `server/.env`.
+**Reboot or restart.** `sudo reboot` is safe: the service starts by itself. The frame stays on its page, shows its offline state while the server is down, and picks the data back up on its own within about a minute; no reload or tap is needed. To restart only the service: `sudo systemctl restart fridge-dashboard`. Do this after every change to `server/.env`.
 
-**Restore after a wipe or a dead disk.** Nothing in Todoist or Google Calendar is lost; the mini holds only configuration. Reinstall Ubuntu, clone this repo, run `sudo deploy/install-linux.sh` (see above), then recreate `server/.env` from `server/.env.example`. You need:
-- the `server/.env` values (iCal URLs, Todoist token and project IDs, `HOST`, `PORT`). Keep a copy of this file somewhere safe off the mini, such as a password manager. Nothing backs it up automatically.
-- `server/team-logos/*.png`, if you added any (they are not in the repo).
-- `npm run todoist:projects` lists the Todoist project IDs again if you lost them; the token can be regenerated.
+**Back these up off the mini** (nothing does it automatically): `server/.env` (iCal URLs, Todoist token and project IDs, `HOST`, `PORT`; a password manager works) and any `server/team-logos/*.png` (they are git-ignored, so they exist only on the mini). Nothing in Todoist or Google Calendar is lost if the mini dies; it holds only configuration.
 
-**Rotate a secret.** Edit `/opt/fridge-dashboard/server/.env` (as root; keep mode 600), then restart the service.
+**Restore after a wipe or a dead disk.**
+1. Install Ubuntu Server 26.04 (x86-64), clone this repo and run `sudo deploy/install-linux.sh`. Pass `SSH_ALLOW` and `APP_ALLOW` again to get the firewall back (see above), and redo key-only SSH login by hand.
+2. The installer creates `server/.env` from the example. Put your backup over it (mode 600, owner `fridge`) or fill it in, then `sudo systemctl restart fridge-dashboard`. If you only lost the Todoist project IDs: with the token in that `.env`, run `npm run todoist:projects` from `/opt/fridge-dashboard`.
+3. Logos: `sudo mkdir -p /opt/fridge-dashboard/server/team-logos`, copy the files in, and keep them world-readable (644).
+4. The frame's URL uses the mini's IP, and `HOST` is the mini's LAN address. Give the mini a DHCP reservation so they do not change; if the address did change, update `HOST` and the frame's URL.
+5. Check `/api/health`.
+
+**Rotate a secret.** Edit `/opt/fridge-dashboard/server/.env` with `sudoedit` (a file copied over it as root loses its `fridge` owner, and the service can then not read it), then restart the service and check `/api/health`.
 - *Todoist token:* Todoist > Settings > Integrations > Developer, generate a new token, replace `TODOIST_TOKEN`.
-- *Google Calendar iCal URL:* in Google Calendar, open the calendar's settings > Integrate calendar > "Reset" the secret address, then replace that entry in `ICAL_URLS`. The old URL stops working at once.
+- *Google Calendar iCal URL (Google calendars only; team feeds have nothing to reset):* in Google Calendar, open the calendar's settings > Integrate calendar > "Reset" the secret address, then replace that entry in `ICAL_URLS`. The old URL stops working at once.
 - Do this right away if a URL or token was pasted somewhere it should not be.
