@@ -4,13 +4,14 @@
 # Safe to re-run: it updates the code, keeps server/.env, and restarts the service.
 # Optional firewall (skipped unless BOTH are set; read the note below first):
 #   sudo SSH_ALLOW=192.168.1.0/24 APP_ALLOW=192.168.50.0/24 deploy/install-linux.sh
-# Other settings: NODE_VERSION (default below), APP_DIR (default /opt/fridge-dashboard).
+# Other settings: NODE_VERSION (default below), APP_DIR (default /opt/fridge-dashboard), BACKUP_DIR (default /var/backups/fridge-dashboard).
 set -euo pipefail
 unset NODE_ENV   # a NODE_ENV=production in root's shell would make npm ci skip the build tools
 
 NODE_VERSION="${NODE_VERSION:-v24.21.0}"   # keep in step with CI; bump on purpose
 APP_DIR="${APP_DIR:-/opt/fridge-dashboard}"
 SVC=fridge-dashboard
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/fridge-dashboard}"   # nightly backups; point at the hard drive
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -87,7 +88,36 @@ PrivateTmp=true
 [Install]
 WantedBy=multi-user.target
 UNIT
+
+# Nightly backup at 03:30 (after the frame's 3 AM reload). Persistent: a run missed while powered off happens at next boot.
+mkdir -p "$BACKUP_DIR"
+cat > "/etc/systemd/system/$SVC-backup.service" <<UNIT
+[Unit]
+Description=Fridge dashboard nightly backup
+
+[Service]
+Type=oneshot
+Environment=APP_DIR=$APP_DIR
+Environment=BACKUP_DIR=$BACKUP_DIR
+ExecStart=$APP_DIR/deploy/backup.sh
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=$BACKUP_DIR
+UNIT
+cat > "/etc/systemd/system/$SVC-backup.timer" <<UNIT
+[Unit]
+Description=Fridge dashboard nightly backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
 systemctl daemon-reload
+systemctl enable --now "$SVC-backup.timer" >/dev/null
 systemctl enable "$SVC" >/dev/null
 systemctl restart "$SVC"
 
