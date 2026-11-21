@@ -1,13 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 
 // Runs the real server with a stubbed fetch and a live calendar, and asks /api/health first thing after start.
 const start = (port, env) => new Promise((resolve, reject) => {
   const p = spawn(process.execPath, ['--import', fileURLToPath(new URL('./fixtures/stub-fetch.mjs', import.meta.url)), fileURLToPath(new URL('../src/index.js', import.meta.url))],
-    { env: { ...process.env, PORT: String(port), ICAL_URLS: 'Fam=https://x.test/a.ics', ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
+    { env: { ...process.env, NODE_ENV: 'test', PORT: String(port), ICAL_URLS: 'Fam=https://x.test/a.ics', ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
   p.once('error', reject);
+  p.once('exit', (c) => reject(new Error(`server exited (${c}) before it was listening; is port ${port} busy?`)));
   p.stdout.on('data', (d) => /fridge-dashboard on/.test(d) && resolve(p));
 });
 
@@ -16,7 +18,7 @@ test('health: reads the sources before answering, so a fresh start is "ok", not 
   try {
     const h = await (await fetch('http://127.0.0.1:28431/api/health')).json();
     assert.equal(h.upstream.calendar, 'ok');
-  } finally { p.kill(); }
+  } finally { p.kill(); await once(p, 'exit').catch(() => {}); }
 });
 
 test('health: a source that never answers cannot hold the answer past about 3 s', async () => {
@@ -28,5 +30,5 @@ test('health: a source that never answers cannot hold the answer past about 3 s'
     assert.equal(h.ok, true);
     assert.equal(h.upstream.calendar, 'down');
     assert.ok(took >= 2500 && took < 4500, `took ${took} ms`);
-  } finally { p.kill(); }
+  } finally { p.kill(); await once(p, 'exit').catch(() => {}); }
 });
