@@ -1,0 +1,20 @@
+name: Full-history secret scan
+
+# Run by hand (Actions tab > Full-history secret scan > Run workflow, or `gh workflow run full-scan.yml`)
+# before going public. The per-PR scan in ci.yml only sees the commits in each PR or push.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Scan all history
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
