@@ -5,7 +5,7 @@ import { parseIcs, expand, calendarSource, resetLogOnce } from '../src/adapters/
 import { normalize, wmoText } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
 import { parseIcalUrls, parseTeams, teamFeeds } from '../src/config.js';
-import { dayStart, keyOf, addKey, wallToUtc } from '../src/tz.js';
+import { dayStart, keyOf, addKey, wallToUtc, zoneFor, knownZone } from '../src/tz.js';
 import { createData, resetProblemLog } from '../src/data.js';
 
 const fixture = (n) => readFileSync(new URL(`./fixtures/${n}.ics`, import.meta.url), 'utf8');
@@ -439,4 +439,11 @@ test('teams: a bad list is refused with a message that names the field, never th
   ];
   for (const [p, re] of cases) assert.throws(() => parseTeams(p, 'fridge'), (e) => re.test(e.message) && !/https|secret|example/.test(e.message), re.source);
   assert.throws(() => teamFeeds({ a: profile([HP[1]]), b: profile([{ id: 'packer', calendar: 'Huskers', priority: 1 }]) }), /two different teams/);
+});
+
+test('a TZID that names an inherited object key is an unknown zone, not a crash', () => {
+  for (const k of ['constructor', '__proto__', 'toString']) {
+    assert.equal(knownZone(k), false, k);
+    assert.equal(zoneFor(k), 'America/Chicago', k);
+  }
 });
