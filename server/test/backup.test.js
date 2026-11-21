@@ -1,0 +1,62 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, statSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const script = fileURLToPath(new URL('../../deploy/backup.sh', import.meta.url));
+
+// A fake install (APP_DIR) and an empty backup folder, both in a temp dir.
+function setup({ env = true } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'fridge-backup-'));
+  const app = join(root, 'app'), out = join(root, 'out');
+  mkdirSync(join(app, 'server', 'team-logos'), { recursive: true });
+  mkdirSync(out);
+  if (env) writeFileSync(join(app, 'server', '.env'), 'SECRET=1\n');
+  writeFileSync(join(app, 'server', 'displays.json'), '{}');
+  writeFileSync(join(app, 'server', 'team-logos', 'a.png'), 'x');
+  const run = (extra = {}) => spawnSync('bash', [script], { env: { ...process.env, APP_DIR: app, BACKUP_DIR: out, ...extra }, encoding: 'utf8' });
+  return { root, out, run, list: () => readdirSync(out).sort() };
+}
+
+test('backup keeps only the newest KEEP archives and leaves other files alone', () => {
+  const t = setup();
+  try {
+    for (let i = 1; i <= 20; i++) writeFileSync(join(t.out, `fridge-backup-2026010${i % 10}-0000${String(i).padStart(2, '0')}.tar.gz`), 'old');
+    writeFileSync(join(t.out, 'notes.txt'), 'mine');
+    const r = t.run({ KEEP: '3' });
+    assert.equal(r.status, 0, r.stderr);
+    const names = t.list();
+    const archives = names.filter((n) => n.startsWith('fridge-backup-'));
+    assert.equal(archives.length, 3);
+    assert.ok(names.includes('notes.txt'));
+    assert.ok(!names.some((n) => n.endsWith('.partial')));
+    const newest = archives[archives.length - 1]; // today's real archive sorts last
+    assert.ok(statSync(join(t.out, newest)).size > 100); // a real archive, not a 3-byte fake
+    assert.equal(statSync(join(t.out, newest)).mode & 0o777, 0o600);
+    const listing = spawnSync('tar', ['-tzf', join(t.out, newest)], { encoding: 'utf8' }).stdout;
+    for (const f of ['server/.env', 'server/displays.json', 'server/team-logos/a.png']) assert.ok(listing.includes(f), f);
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
+
+test('backup refuses bad KEEP or a wrong APP_DIR and deletes nothing', () => {
+  const t = setup();
+  try {
+    writeFileSync(join(t.out, 'fridge-backup-20260101-000001.tar.gz'), 'old');
+    for (const keep of ['0', 'abc', '-1']) assert.notEqual(t.run({ KEEP: keep }).status, 0, 'KEEP=' + keep);
+    assert.deepEqual(t.list(), ['fridge-backup-20260101-000001.tar.gz']);
+    const none = setup({ env: false });
+    try { assert.notEqual(none.run().status, 0); assert.deepEqual(none.list(), []); } finally { rmSync(none.root, { recursive: true, force: true }); }
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
+
+test('KEEP with a leading zero is read as decimal', () => {
+  const t = setup();
+  try {
+    for (let i = 1; i <= 12; i++) writeFileSync(join(t.out, `fridge-backup-20260101-0000${String(i).padStart(2, '0')}.tar.gz`), 'old');
+    assert.equal(t.run({ KEEP: '08' }).status, 0);
+    assert.equal(t.list().length, 8);
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
