@@ -1,5 +1,5 @@
 // Time zone math without a library. The family's zone is America/Chicago; other zones appear only through calendar data.
-const fmts = {};
+const fmts = Object.create(null); // no prototype: a TZID like "constructor" must not find an inherited key
 const fmt = (zone) => fmts[zone] || (fmts[zone] = new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: false }));
 const parts = (ms, zone) => { const o = {}; fmt(zone || 'America/Chicago').formatToParts(ms).forEach((x) => { o[x.type] = x.value; }); return o; };
 const pad = (n) => String(n).padStart(2, '0');
@@ -15,11 +15,11 @@ export function dayStart(key) {
 }
 
 // Calendar feeds sometimes use Windows zone names instead of IANA ones.
-const WINDOWS = {
+const WINDOWS = Object.assign(Object.create(null), {
   'Eastern Standard Time': 'America/New_York', 'Central Standard Time': 'America/Chicago', 'Mountain Standard Time': 'America/Denver',
   'US Mountain Standard Time': 'America/Phoenix', 'Pacific Standard Time': 'America/Los_Angeles', 'Alaskan Standard Time': 'America/Anchorage',
   'Hawaiian Standard Time': 'Pacific/Honolulu', 'UTC': 'UTC',
-};
+});
 const validZone = (z) => { try { fmt(z); return true; } catch { return false; } };
 // Which IANA zone to read a wall-clock time in: the TZID if it is a known IANA or Windows name, otherwise Chicago.
 export function zoneFor(tzid) {

@@ -5,7 +5,7 @@ import { parseIcs, expand, calendarSource, resetLogOnce } from '../src/adapters/
 import { normalize, wmoText } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
 import { parseIcalUrls, parseTeams, teamFeeds } from '../src/config.js';
-import { dayStart, keyOf, addKey, wallToUtc } from '../src/tz.js';
+import { dayStart, keyOf, addKey, wallToUtc, zoneFor, knownZone } from '../src/tz.js';
 import { createData, resetProblemLog } from '../src/data.js';
 
 const fixture = (n) => readFileSync(new URL(`./fixtures/${n}.ics`, import.meta.url), 'utf8');
@@ -447,5 +447,12 @@ test('an event UID that names an inherited object key still pairs a moved instan
     const text = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...ev('DTSTART:20261120T150000Z', 'DTEND:20261120T160000Z', 'RRULE:FREQ=DAILY;COUNT=3'),
       ...ev('RECURRENCE-ID:20261121T150000Z', 'DTSTART:20261121T170000Z', 'DTEND:20261121T180000Z'), 'END:VCALENDAR'].join('\n');
     assert.equal(parseIcs(text).length, 1, uid); // the exception attaches to the series; it is not shown as a separate "lone" event
+  }
+});
+
+test('a TZID that names an inherited object key is an unknown zone, not a crash', () => {
+  for (const k of ['constructor', '__proto__', 'toString']) {
+    assert.equal(knownZone(k), false, k);
+    assert.equal(zoneFor(k), 'America/Chicago', k);
   }
 });
