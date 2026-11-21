@@ -194,7 +194,8 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     }
     const d = pathname.match(/^\/api\/display\/([\w-]+)$/);
     if (req.method === 'GET' && d) {
-      const profile = (await profiles())[d[1]];
+      const all = await profiles();
+      const profile = Object.hasOwn(all, d[1]) ? all[d[1]] : undefined; // own keys only: "constructor" must 404
       return profile ? sendJson(res, 200, { ...profile, teams: parseTeams(profile, d[1]).map(({ id, priority }) => ({ id, priority })) }) : sendJson(res, 404, { error: 'unknown display' });
     }
     const l = pathname.match(/^\/api\/lists\/([a-z0-9_-]+)\/items(?:\/([\w-]+)(?:\/(check|uncheck))?)?$/);
