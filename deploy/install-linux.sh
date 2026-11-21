@@ -51,7 +51,7 @@ mkdir -p "$APP_DIR"
 # Stop first so the live service never runs on a half-replaced tree; a failure below leaves it stopped, with the error shown.
 systemctl stop "$SVC" 2>/dev/null || true
 # Never copy secrets, dumps, backups, git history or build output from the checkout. Keep the target's own .env and
-# team logos (git-ignored, John's own files): the P rule stops --delete from removing them. Code ends up root-owned.
+# team logos (git-ignored, the owner's own files): the P rule stops --delete from removing them. Code ends up root-owned.
 rsync -a --delete --chown=root:root --filter='P /server/team-logos/' \
   --exclude /.git --exclude /node_modules --exclude .env --exclude /backups --exclude /design --exclude /web/dist \
   --exclude /tools/frame/backups --exclude '*.dump' --exclude '*.img' --exclude '*.bin' "$SRC/" "$APP_DIR/"

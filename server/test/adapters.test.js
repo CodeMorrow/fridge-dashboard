@@ -381,7 +381,7 @@ test('config: a URL\'s own "=" is not taken for the name separator, and errors n
 });
 
 test('config: ICAL_URLS parsing', () => {
-  assert.deepEqual(parseIcalUrls('Family=https://x.test/a.ics?k=1, Mary=webcal://y.test/b.ics'), [{ name: 'Family', url: 'https://x.test/a.ics?k=1' }, { name: 'Mary', url: 'https://y.test/b.ics' }]);
+  assert.deepEqual(parseIcalUrls('Family=https://x.test/a.ics?k=1, Partner=webcal://y.test/b.ics'), [{ name: 'Family', url: 'https://x.test/a.ics?k=1' }, { name: 'Partner', url: 'https://y.test/b.ics' }]);
   assert.deepEqual(parseIcalUrls(''), []);
   assert.throws(() => parseIcalUrls('Bad=http://x.test/a.ics'), /not a valid https URL/);
 });

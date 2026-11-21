@@ -26,7 +26,7 @@ Set in `server/.env` (see `.env.example`): `WEATHER=live` for Open-Meteo, `ICAL_
 
 ## Todoist (Phase 3)
 
-1. Create a Todoist account (free plan is enough), make projects "Groceries" and "To-dos", share both with Mary.
+1. Create a Todoist account (free plan is enough), make projects "Groceries" and "To-dos", share both with your partner.
 2. Put the API token in `server/.env` as `TODOIST_TOKEN` (Settings > Integrations > Developer).
 3. `npm run todoist:projects` lists your projects with their IDs; copy the two into `TODOIST_GROCERIES_ID` and `TODOIST_TODOS_ID`.
 4. Restart the server. `GET /api/health` shows `lists: ok`. Without these three settings the page uses sample lists.
@@ -61,7 +61,7 @@ The server caches each list for 55 s, so every display polling within the same m
 
 ## Workflow
 
-Work happens in pull requests: one task per branch, small commits that each build and pass `npm test`, the PR template filled in, CI green, and a review before merge (never straight to `main`, and never merged by the author without independent review or John's approval). New or changed screens are mocked on the design canvas first; see `design/README.md`.
+Work happens in pull requests: one task per branch, small commits that each build and pass `npm test`, the PR template filled in, CI green, and a review before merge (never straight to `main`, and never merged by the author without independent review or the owner's approval). New or changed screens are mocked on the design canvas first; see `design/README.md`.
 
 ## Who can change the lists (read this before the frame goes on the network)
 
