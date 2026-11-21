@@ -5,11 +5,11 @@ Companion to `PREFLIGHT.md`. You are at the machine; stop at the first surprise;
 
 ## A. In macOS, before anything is erased
 
-- [ ] **Hardware.** `system_profiler SPHardwareDataType SPStorageDataType SPNetworkDataType` and `diskutil list`. Write down model, serial, RAM, Wi-Fi chip, flash size.
+- [ ] **Hardware.** `system_profiler SPHardwareDataType SPStorageDataType SPNetworkDataType` and `diskutil list`. Write down model, serial, RAM, Wi-Fi chip, flash size (keep these notes outside the repo).
 - [ ] **MAC addresses.** `ifconfig en0 | grep ether` and `ifconfig en1 | grep ether` (or System Settings > Network). Mark which is Ethernet: it gets the DHCP reservation. Also note the router address and subnet (`netstat -nr | grep default`).
 - [ ] **Auto-restart.** `pmset -g | grep autorestart`. If 0: `sudo pmset -a autorestart 1`.
 - [ ] **Copy off anything worth keeping** (the installer erases both Fusion Drive disks). Open the copy and check it. Photos: keep a second copy on an external drive.
-- [ ] **Carry-over files**, copied somewhere off the mini (a password manager works for `.env`): `server/.env`, `server/displays.json` if you changed it locally, `server/team-logos/*.png`.
+- [ ] **Carry-over files**, copied somewhere off the mini (a password manager works for `.env`): `server/.env`, `server/displays.json` if you changed it locally (commit it to the checkout: the installer copies it from there, not from `/opt`), `server/team-logos/*.png`.
 - [ ] **Sign out** of iCloud and Find My Mac; deauthorize Music/iTunes.
 - [ ] **Gear on hand:** USB stick (8 GB+) with the Ubuntu Server 26.04 installer, wired keyboard, display with adapter, Ethernet cable, a second computer with SSH. Optional: USB Wi-Fi adapter, external drive.
 - [ ] **Decisions made:** dashboard port; which drive holds nightly backups (pass `sudo BACKUP_DIR=/mnt/<drive>/fridge deploy/install-linux.sh`); whether to also copy backups off the mini.
@@ -17,12 +17,12 @@ Companion to `PREFLIGHT.md`. You are at the machine; stop at the first surprise;
 
 ## F. After install
 
-Install itself: `sudo deploy/install-linux.sh` from a checkout (add `SSH_ALLOW` and `APP_ALLOW` for the firewall; see README). Then fill in `/opt/fridge-dashboard/server/.env` (`sudoedit`), restore logos (644), and `sudo systemctl restart fridge-dashboard`.
+Install itself: `sudo deploy/install-linux.sh` from a checkout (add `SSH_ALLOW` and `APP_ALLOW` for the firewall; see README). Then fill in `/opt/fridge-dashboard/server/.env` (`sudoedit`), set `HOST` to the mini's LAN address (the default `127.0.0.1` answers only on the mini itself), restore logos (644), and `sudo systemctl restart fridge-dashboard`.
 
 - [ ] **1. Health from another machine.** `curl http://<mini>:<port>/api/health`. Each source should read `ok` (not `down`, `stale` or `mock`). Open the page: calendar, weather and Todoist show real data. Allow a minute after a restart.
 - [ ] **2. Reboot test, nobody logged in.** `sudo reboot`, wait a minute, repeat check 1 from another machine. `systemctl status fridge-dashboard` should say active.
 - [ ] **3. Power-pull test.** Pull the plug, plug it back in, and see whether it boots on its own and the dashboard answers. If it stays off, auto-restart did not hold on Linux; researching `setpci` for this model is the known next step (unverified).
 - [ ] **4. Fixed IP.** Set the DHCP reservation for the Ethernet MAC from section A. Confirm `<mini>` did not change, `HOST` in `.env` matches it, and the frame's network reaches the port.
 - [ ] **5. The 3 AM reload.** After a night, confirm the frame shows a live page, not an error. If not: `journalctl -u fridge-dashboard --since "02:50" --until "03:15"`.
-- [ ] **6. Nightly backup.** `sudo systemctl start fridge-dashboard-backup`, then `journalctl -u fridge-dashboard-backup -n 20` and `ls -l <BACKUP_DIR>` (one root-only `.tar.gz`). `systemctl list-timers fridge-dashboard-backup.timer` shows the 03:30 run. Not yet tested on a real mini.
+- [ ] **6. Nightly backup.** `sudo systemctl start fridge-dashboard-backup`, then `journalctl -u fridge-dashboard-backup -n 20` and `sudo ls -l <BACKUP_DIR>` (one root-only `.tar.gz`). `systemctl list-timers fridge-dashboard-backup.timer` shows the 03:30 run. Not yet tested on a real mini.
 - [ ] **7. Firewall and SSH** (if enabled). `sudo ufw status`: SSH only from `SSH_ALLOW`, the port only from `APP_ALLOW`. Only after confirming your key works, switch SSH to key-only by hand.
