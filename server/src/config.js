@@ -78,8 +78,8 @@ export const config = {
   port: num('PORT', 8080, 1, 65535),
   host: process.env.HOST ?? '127.0.0.1',
   weatherLive: process.env.WEATHER === 'live',
-  lat: num('LAT', 41.2565, -90, 90), // Omaha city center
-  lon: num('LON', -95.9345, -180, 180),
+  lat: num('LAT', 41.26, -90, 90), // Omaha city center
+  lon: num('LON', -95.93, -180, 180),
   ical: parseIcalUrls(process.env.ICAL_URLS),
   todoist: parseTodoist(process.env),
   writeLimit: num('WRITE_LIMIT', 30, 1, 100000), // list changes per minute per client (the frame is one client); a change costs Todoist about 5 requests with the reads around it
