@@ -2,11 +2,11 @@
 
 Decision (Nov 19, 2026): the dashboard runs on the spare Mac mini. It becomes a headless Linux server: no macOS, no desktop. It may also serve family photos later; if so, keep a second copy of the photos on an external drive.
 
-Rule for the whole phase: John is at the machine, we stop at the first surprise, and nothing is erased until John says go.
+Rule for the whole phase: you are at the machine, we stop at the first surprise, and nothing is erased until you say go.
 
 ## A. In macOS, before anything is erased
 1. Hardware: `system_profiler SPHardwareDataType SPStorageDataType SPNetworkDataType` and `diskutil list`. Note model, serial, RAM (16 GB expected), Wi-Fi chip, flash size.
-2. Power: `pmset -g | grep autorestart`. If 0, John runs `sudo pmset -a autorestart 1`.
+2. Power: `pmset -g | grep autorestart`. If 0, run `sudo pmset -a autorestart 1`.
 3. Copy off anything worth keeping. The installer erases both Fusion Drive disks. Confirm the copy opens.
 4. Sign out of iCloud and Find My Mac; deauthorize Music/iTunes.
 5. Write down both MAC addresses (Ethernet for the DHCP reservation), router address and subnet.

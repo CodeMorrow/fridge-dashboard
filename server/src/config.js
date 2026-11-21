@@ -11,7 +11,7 @@ try {
   }
 } catch { /* no .env yet, fine */ }
 
-// ICAL_URLS="Family=https://...,Mary=https://..." (name before the first "="). webcal:// is read as https://.
+// ICAL_URLS="Family=https://...,Partner=https://..." (name before the first "="). webcal:// is read as https://.
 // The name can't contain : / ? # so a URL's own "=" (for example ?cid=1) is never mistaken for the separator.
 // Errors never include any part of the value: it is a credential.
 export function parseIcalUrls(s) {
