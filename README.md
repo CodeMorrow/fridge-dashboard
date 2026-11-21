@@ -76,3 +76,25 @@ sudo deploy/install-linux.sh
 ```
 
 It installs Node, creates a `fridge` user, copies the code to `/opt/fridge-dashboard`, builds it and starts a systemd service that restarts itself. It keeps `server/.env` between runs; fill it in on the mini (secrets live there only) and set `HOST` to the mini's LAN address. To also set up the firewall, pass both networks (and keep a second SSH session open): `sudo SSH_ALLOW=192.168.1.0/24 APP_ALLOW=192.168.50.0/24 deploy/install-linux.sh`. SSH key-only login is a manual step after you have confirmed your key works. The script refuses to enable the firewall if a current SSH session is outside `SSH_ALLOW`. Re-running replaces the code but keeps `server/.env` and `server/team-logos/` (copy your logos to `/opt/fridge-dashboard/server/team-logos/`); `server/displays.json` comes from the checkout, so commit profile changes there rather than editing the copy in `/opt`.
+
+## Running it: reboot, restore, rotate secrets
+
+The service is `fridge-dashboard` (systemd, user `fridge`, code in `/opt/fridge-dashboard`, secrets in `/opt/fridge-dashboard/server/.env`).
+
+**Check it.** From any machine on an allowed network: `curl http://<mini-ip>:8080/api/health` (use your `PORT`). Each source shows `ok`, `stale`, `down` or `mock`. After a reboot give it a minute: a source can show `down` until its first fetch. On the mini: `systemctl status fridge-dashboard` and `journalctl -u fridge-dashboard -n 50`.
+
+**Reboot or restart.** `sudo reboot` is safe: the service starts by itself. The frame stays on its page, shows its offline state while the server is down, and picks the data back up on its own within about a minute; no reload or tap is needed. To restart only the service: `sudo systemctl restart fridge-dashboard`. Do this after every change to `server/.env`.
+
+**Back these up off the mini** (nothing does it automatically): `server/.env` (iCal URLs, Todoist token and project IDs, `HOST`, `PORT`; a password manager works) and any `server/team-logos/*.png` (they are git-ignored, so they exist only on the mini). Nothing in Todoist or Google Calendar is lost if the mini dies; it holds only configuration.
+
+**Restore after a wipe or a dead disk.**
+1. Install Ubuntu Server 26.04 (x86-64), clone this repo and run `sudo deploy/install-linux.sh`. Pass `SSH_ALLOW` and `APP_ALLOW` again to get the firewall back (see above), and redo key-only SSH login by hand.
+2. The installer creates `server/.env` from the example. Put your backup over it (mode 600, owner `fridge`) or fill it in, then `sudo systemctl restart fridge-dashboard`. If you only lost the Todoist project IDs: with the token in that `.env`, run `npm run todoist:projects` from `/opt/fridge-dashboard`.
+3. Logos: `sudo mkdir -p /opt/fridge-dashboard/server/team-logos`, copy the files in, and keep them world-readable (644).
+4. The frame's URL uses the mini's IP, and `HOST` is the mini's LAN address. Give the mini a DHCP reservation so they do not change; if the address did change, update `HOST` and the frame's URL.
+5. Check `/api/health`.
+
+**Rotate a secret.** Edit `/opt/fridge-dashboard/server/.env` with `sudoedit` (a file copied over it as root loses its `fridge` owner, and the service can then not read it), then restart the service and check `/api/health`.
+- *Todoist token:* Todoist > Settings > Integrations > Developer, generate a new token, replace `TODOIST_TOKEN`.
+- *Google Calendar iCal URL (Google calendars only; team feeds have nothing to reset):* in Google Calendar, open the calendar's settings > Integrate calendar > "Reset" the secret address, then replace that entry in `ICAL_URLS`. The old URL stops working at once.
+- Do this right away if a URL or token was pasted somewhere it should not be.
