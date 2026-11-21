@@ -11,7 +11,7 @@ Known differences from the current app: the app uses one accent hue in both them
 
 ## Combined mockup sheet (Nov 18, 2026)
 
-`sheet-src/` holds the source of the canvas "Fridge Dashboard Mockups" (17 boards, 1280x720): home, month, 10-day forecast, night, groceries and to-do lists, on-screen keyboard, and rename/delete sheets, in light and dark, plus game-day accents. `*.dc.html` files hold the exact colors, sizes and spacing in inline styles and the `<helmet><style>` block (CSS custom-property tokens: `--ac`, `--soft`, `--bg`, `--sf`, ...). They render only inside the design tool (needs its `support.js`), so read them as values, not as a runnable page. This sheet supersedes the two older mockups where they differ (single accent, Next up card, month and 10-day views).
+`sheet-src/` holds the source of the canvas "Fridge Dashboard Mockups" (17 boards, 1280x720): home, month, 10-day forecast, night, groceries and to-do lists, on-screen keyboard, and rename/delete sheets, in light and dark, plus game-day accents. `*.dc.html` files hold the exact colors, sizes and spacing in inline styles and the `<helmet><style>` block (CSS custom-property tokens: `--ac`, `--soft`, `--bg`, `--sf`, ...). They load the shared runtime in `../shared/` like the other mockups, but have not been checked to render outside the design tool, so read them as values. This sheet supersedes the two older mockups where they differ (single accent, Next up card, month and 10-day views).
 
 ## How the design evolves
 
