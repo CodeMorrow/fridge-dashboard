@@ -19,9 +19,10 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 export function lastGood(load, log = console.error) {
   let good = null, said = '';
   return async () => {
-    try { const p = await load(); Object.entries(p).forEach(([k, v]) => parseTeams(v, k)); good = p; said = ''; } catch (e) {
+    try { const p = await load(); teamFeeds(p); good = p; said = ''; } catch (e) {
       if (!good) throw e;
-      if (e.message !== said) { said = e.message; log('displays.json ignored, serving the last good copy: ' + e.message); }
+      const why = e instanceof SyntaxError ? 'not valid JSON' : e.message; // a JSON error message quotes the file's text
+      if (why !== said) { said = why; log('displays.json ignored, serving the last good copy: ' + why); }
     }
     return good;
   };

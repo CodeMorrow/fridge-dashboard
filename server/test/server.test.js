@@ -164,4 +164,14 @@ test('a displays.json that stops validating keeps serving the last good copy', a
   const next = { fridge: { gameDay: {} } };
   file = next; assert.equal(await read(), next); // a fixed file is picked up again
   await assert.rejects(lastGood(async () => bad, () => {})()); // nothing good yet: fail loudly
+  // one calendar linked to two teams across displays is refused on reload, like at start; a bad file's text is never logged
+  const t = (id) => ({ gameDay: {}, teams: [{ id, calendar: 'same@x', priority: 1 }] });
+  const two = { a: t('lions'), b: t('bears') };
+  const log2 = []; file = 'junk';
+  const read2 = lastGood(async () => (file === 'junk' ? JSON.parse('{"secret": oops}') : file), (m) => log2.push(m));
+  file = next; await read2(); file = 'junk'; await read2();
+  const log3 = []; file = next;
+  const read3 = lastGood(async () => file, (m) => log3.push(m));
+  await read3(); file = two; assert.equal(await read3(), next); assert.equal(log3.length, 1);
+  assert.ok(log2.every((m) => !m.includes('secret')), log2.join());
 });
