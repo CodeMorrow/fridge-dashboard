@@ -11,7 +11,9 @@ unset NODE_ENV   # a NODE_ENV=production in root's shell would make npm ci skip 
 NODE_VERSION="${NODE_VERSION:-v24.21.0}"   # keep in step with CI; bump on purpose
 APP_DIR="${APP_DIR:-/opt/fridge-dashboard}"
 SVC=fridge-dashboard
-BACKUP_DIR="${BACKUP_DIR:-/var/backups/fridge-dashboard}"   # nightly backups; point at the hard drive
+# Nightly backups; point at the hard drive. A re-run without BACKUP_DIR keeps the value already in the unit.
+BACKUP_DIR="${BACKUP_DIR:-$(sed -n 's/^Environment=BACKUP_DIR=//p' "/etc/systemd/system/$SVC-backup.service" 2>/dev/null || true)}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/fridge-dashboard}"
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -90,10 +92,11 @@ WantedBy=multi-user.target
 UNIT
 
 # Nightly backup at 03:30 (after the frame's 3 AM reload). Persistent: a run missed while powered off happens at next boot.
-mkdir -p "$BACKUP_DIR"
+mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
 cat > "/etc/systemd/system/$SVC-backup.service" <<UNIT
 [Unit]
 Description=Fridge dashboard nightly backup
+RequiresMountsFor=$BACKUP_DIR
 
 [Service]
 Type=oneshot
