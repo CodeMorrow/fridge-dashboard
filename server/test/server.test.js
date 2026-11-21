@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { server, resetLists, resetWriteBudget, logoType } from '../src/index.js';
+import { server, resetLists, resetWriteBudget, logoType, lastGood } from '../src/index.js';
 
 let base;
 before(() => new Promise((r) => server.listen(0, '127.0.0.1', () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
@@ -150,4 +150,28 @@ test('logoType recognises WebP, PNG, JPEG and SVG (with BOM or blank lines) and 
   assert.equal(t('<?xml version="1.0"?><svg/>'), 'image/svg+xml');
   assert.equal(t('<html>'), 'application/octet-stream');
   assert.equal(t('RIFF0000WAVEfmt '), 'application/octet-stream');
+});
+
+test('a displays.json that stops validating keeps serving the last good copy', async () => {
+  const good = { fridge: { gameDay: { husker: {} }, teams: [{ id: 'husker', calendar: 'Huskers', priority: 1 }] } };
+  const bad = { fridge: { gameDay: {}, teams: [{ id: 'nope', calendar: 'x', priority: 1 }] } };
+  let file = good, logs = [];
+  const read = lastGood(async () => { if (file === 'junk') throw new SyntaxError('bad json'); return file; }, (m) => logs.push(m));
+  assert.equal(await read(), good);
+  file = bad; assert.equal(await read(), good); assert.equal(await read(), good);
+  file = 'junk'; assert.equal(await read(), good);
+  assert.equal(logs.length, 2); // each new problem once, not on every poll
+  const next = { fridge: { gameDay: {} } };
+  file = next; assert.equal(await read(), next); // a fixed file is picked up again
+  await assert.rejects(lastGood(async () => bad, () => {})()); // nothing good yet: fail loudly
+  // one calendar linked to two teams across displays is refused on reload, like at start; a bad file's text is never logged
+  const t = (id) => ({ gameDay: {}, teams: [{ id, calendar: 'same@x', priority: 1 }] });
+  const two = { a: t('lions'), b: t('bears') };
+  const log2 = []; file = 'junk';
+  const read2 = lastGood(async () => (file === 'junk' ? JSON.parse('{"secret": oops}') : file), (m) => log2.push(m));
+  file = next; await read2(); file = 'junk'; await read2();
+  const log3 = []; file = next;
+  const read3 = lastGood(async () => file, (m) => log3.push(m));
+  await read3(); file = two; assert.equal(await read3(), next); assert.equal(log3.length, 1);
+  assert.ok(log2.every((m) => !m.includes('secret')), log2.join());
 });

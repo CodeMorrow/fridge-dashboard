@@ -14,9 +14,23 @@ const LOGOS = here('../team-logos');
 const loadJson = async (p) => JSON.parse(await readFile(here(p), 'utf8'));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
 
+// displays.json is re-read on every display request (a reload picks up edits). A copy that no longer reads or validates is
+// ignored, logged once, and the last good one keeps being served: a typo must not blank the fridge. The first read must succeed.
+export function lastGood(load, log = console.error) {
+  let good = null, said = '';
+  return async () => {
+    try { const p = await load(); teamFeeds(p); good = p; said = ''; } catch (e) {
+      if (!good) throw e;
+      const why = e instanceof SyntaxError ? 'not valid JSON' : e.message; // a JSON error message quotes the file's text
+      if (why !== said) { said = why; log('displays.json ignored, serving the last good copy: ' + why); }
+    }
+    return good;
+  };
+}
+const profiles = lastGood(() => loadJson('../displays.json'));
 const mock = await loadJson('../mock/state.json');
 // Team feeds are read once at start (a bad "teams" list stops the server with a clear message); changing them needs a restart.
-const data = createData({ ...config, teams: teamFeeds(await loadJson('../displays.json')) }, mock);
+const data = createData({ ...config, teams: teamFeeds(await profiles()) }, mock);
 // Sample data pins "now" to the sample week; with any live source (or MOCK_NOW=real) the real clock is used.
 const MOCK_NOW = process.env.MOCK_NOW ?? (data.live || config.todoist ? 'real' : '2026-10-21T07:42:00-05:00');
 // Lists: Todoist when configured, otherwise in-memory sample lists (shared by every display, reset on restart).
@@ -169,7 +183,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     }
     const d = pathname.match(/^\/api\/display\/([\w-]+)$/);
     if (req.method === 'GET' && d) {
-      const profile = (await loadJson('../displays.json'))[d[1]];
+      const profile = (await profiles())[d[1]];
       return profile ? sendJson(res, 200, { ...profile, teams: parseTeams(profile, d[1]).map(({ id, priority }) => ({ id, priority })) }) : sendJson(res, 404, { error: 'unknown display' });
     }
     const l = pathname.match(/^\/api\/lists\/([a-z0-9_-]+)\/items(?:\/([\w-]+)(?:\/(check|uncheck))?)?$/);
