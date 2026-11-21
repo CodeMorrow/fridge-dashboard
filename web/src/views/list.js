@@ -16,7 +16,7 @@ export function layoutOf(name) {
 }
 
 // sub-tasks sit right under their parent (one level); a sub-task whose parent isn't in the group is shown as a normal row
-function nest(items) {
+export function nest(items) {
   const ids = {};
   items.forEach((i) => { ids[i.id] = 1; });
   const kids = {};
