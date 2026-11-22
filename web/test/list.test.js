@@ -10,6 +10,9 @@ test('layoutOf: the profile override wins, otherwise the Todoist view style deci
   assert.deepEqual(['a', 'b', 'c'].map(layoutOf), ['columns', 'agenda', 'grouped']);
   S.profile = { listLayout: { a: 'agenda', b: 'auto' } };
   assert.deepEqual(['a', 'b', 'c'].map(layoutOf), ['agenda', 'agenda', 'grouped']);
+  S.st = { lists: { a: { viewStyle: 'surprise' }, b: {} } };
+  S.profile = {};
+  assert.deepEqual(['a', 'b'].map(layoutOf), ['grouped', 'grouped']); // an unknown or missing view style falls back to grouped
 });
 
 test('nest: sub-tasks follow their parent; one whose parent is missing stays a normal row', () => {
@@ -21,3 +24,5 @@ test('nest: a sub-sub-task is kept (shown at the sub-task indent), and ids named
   const p = { id: 'p' }, k = { id: 'k', parentId: 'p' }, g = { id: 'g', parentId: 'k' }, c = { id: 'c', parentId: 'constructor' };
   assert.deepEqual(nest([p, k, g, c]), [[p, 0], [k, 1], [g, 1], [c, 0]]);
 });
+
+test('nest: empty input gives no rows', () => assert.deepEqual(nest([]), []));

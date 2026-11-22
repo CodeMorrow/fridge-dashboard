@@ -447,6 +447,8 @@ test('an event UID that names an inherited object key still pairs a moved instan
     const text = ['BEGIN:VCALENDAR', 'VERSION:2.0', ...ev('DTSTART:20261120T150000Z', 'DTEND:20261120T160000Z', 'RRULE:FREQ=DAILY;COUNT=3'),
       ...ev('RECURRENCE-ID:20261121T150000Z', 'DTSTART:20261121T170000Z', 'DTEND:20261121T180000Z'), 'END:VCALENDAR'].join('\n');
     assert.equal(parseIcs(text).length, 1, uid); // the exception attaches to the series; it is not shown as a separate "lone" event
+    const evs = expand(parseIcs(text), '2026-11-21', '2026-11-21', 'X');
+    assert.deepEqual(evs.map((e) => e.start), ['2026-11-21T17:00:00.000Z'], uid); // the moved instance shows; the original 15:00 slot is suppressed
   }
 });
 
@@ -455,4 +457,12 @@ test('a TZID that names an inherited object key is an unknown zone, not a crash'
     assert.equal(knownZone(k), false, k);
     assert.equal(zoneFor(k), 'America/Chicago', k);
   }
+});
+
+test('a TZID that names an inherited key reads as Chicago time in a whole feed, and a Windows zone name still resolves', () => {
+  const cal = (tz) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:z', 'DTSTAMP:20260801T000000Z', `DTSTART;TZID=${tz}:20261120T090000`, `DTEND;TZID=${tz}:20261120T100000`, 'SUMMARY:Z', 'END:VEVENT', 'END:VCALENDAR'].join('\n');
+  const start = (tz) => expand(parseIcs(cal(tz)), '2026-11-20', '2026-11-20', 'X').map((e) => e.start);
+  assert.deepEqual(start('constructor'), ['2026-11-20T15:00:00.000Z']); // 09:00 CST
+  assert.deepEqual(start('Pacific Standard Time'), ['2026-11-20T17:00:00.000Z']); // 09:00 PST: not the Chicago fallback
+  assert.equal(zoneFor('Pacific Standard Time'), 'America/Los_Angeles');
 });
