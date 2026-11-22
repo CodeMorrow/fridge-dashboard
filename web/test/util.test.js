@@ -1,7 +1,7 @@
 import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow, gamesByDay, deg, gameStarts, dayEntries, cardLines } from '../src/util.js';
+import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow, gamesByDay, deg, monthLines, gameStarts, dayEntries, cardLines } from '../src/util.js';
 
 test('Chicago dates: the date changes at Chicago midnight, not UTC midnight', () => {
   assert.equal(keyOf(Date.parse('2026-10-22T04:30:00Z')), '2026-10-21'); // 11:30 PM CDT
@@ -105,4 +105,17 @@ test('cardLines: games always show, the earliest events fill the rest, "+N more"
   assert.deepEqual(names(two), ['p', 'h']); assert.equal(two.hidden, 2);
   assert.deepEqual(names(cardLines([g('p'), g('h'), g('x')])), ['p', 'h', 'x']); // three games: all show, no "more"
   assert.deepEqual(cardLines([]), { shown: [], hidden: 0 });
+});
+
+test('monthLines: "+N more" takes a line of its own and is never cut off', () => {
+  assert.deepEqual(monthLines(5, 0, 2), { shown: 2, more: 0 }); // fits, no "more"
+  assert.deepEqual(monthLines(5, 0, 3), { shown: 1, more: 2 }); // 1 event + "+2 more" = 2 lines
+  assert.deepEqual(monthLines(5, 1, 1), { shown: 1, more: 0 }); // game tag + one event
+  assert.deepEqual(monthLines(5, 1, 2), { shown: 0, more: 2 }); // tag + "+2 more"
+  assert.deepEqual(monthLines(5, 2, 3), { shown: 0, more: 0 }); // two tags fill the cell: neither fits
+  assert.deepEqual(monthLines(6, 0, 1), { shown: 1, more: 0 }); // a 6-row month has one line
+  assert.deepEqual(monthLines(6, 0, 2), { shown: 0, more: 2 });
+  assert.deepEqual(monthLines(6, 1, 1), { shown: 0, more: 0 });
+  assert.deepEqual(monthLines(4, 0, 4), { shown: 2, more: 2 }); // 4 rows: three lines
+  assert.deepEqual(monthLines(5, 0, 0), { shown: 0, more: 0 });
 });

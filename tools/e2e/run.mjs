@@ -136,6 +136,7 @@ try {
   await ev(`document.querySelector('[aria-label="Next month"]').click()`); await wait(`document.querySelector('h1').textContent === 'November 2026'`, 'November');
   ok('month: Next shows November 2026', (await ev(`document.querySelector('h1').textContent`)) === 'November 2026');
   await open('/?view=month');
+  ok('month: no cell clips its content (a cut-off "+N more" or chip)', (await ev(`[...document.querySelectorAll('.cell')].filter((c) => c.scrollHeight > c.clientHeight + 1 || [...c.querySelectorAll('.ev,.more')].some((e) => e.getBoundingClientRect().bottom > c.getBoundingClientRect().bottom)).length`)) === 0);
   ok('month: cells have readable labels', (await ev(`[...document.querySelectorAll('.cell')].some((c) => c.getAttribute('aria-label') === 'Thursday, October 22')`)));
   await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label') === 'Thursday, October 22').click()`); await wait(`document.querySelectorAll('.sheet .nrow').length > 0`, 'day sheet');
   ok('month: day sheet lists 4 events', (await ev(`document.querySelectorAll('.sheet .nrow').length`)) === 4);
