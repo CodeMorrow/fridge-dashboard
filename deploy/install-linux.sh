@@ -8,7 +8,7 @@
 set -euo pipefail
 unset NODE_ENV   # a NODE_ENV=production in root's shell would make npm ci skip the build tools
 
-NODE_VERSION="${NODE_VERSION:-v24.21.0}"   # keep in step with CI; bump on purpose
+NODE_VERSION="${NODE_VERSION:-v24.21.0}"   # keep in step with CI: .nvmrc is the source (CI checks this); bump on purpose
 APP_DIR="${APP_DIR:-/opt/fridge-dashboard}"
 SVC=fridge-dashboard
 # Nightly backups; point at the hard drive. A re-run without BACKUP_DIR keeps the value already in the unit.
