@@ -111,6 +111,7 @@ test('cached: serves stale on upstream failure and does not retry right away', a
   { const r = await get(); assert.equal(r.value, 'good'); assert.equal(r.stale, false); } // served at once; the refresh runs behind it
   await new Promise((r) => setTimeout(r, 5));
   { const r = await get(); assert.equal(r.value, 'good'); assert.equal(r.stale, true); }
+  { const r = await get(); assert.equal(r.value, 'good'); assert.equal(r.stale, true); }
   assert.equal(n, 2); // second stale read did not call upstream again
   const never = cached(1, async () => { throw new Error('down'); });
   await assert.rejects(never(), /down/);
@@ -138,6 +139,25 @@ test('cached: an expired value is served at once while one background refresh ru
   assert.deepEqual([a.value, a.stale, b.value, n], ['v1', false, 'v1', 2]);
   release(); await new Promise((r) => setTimeout(r, 1));
   assert.equal((await get()).value, 'v2');
+});
+
+test('cached: stays stale on every read while the upstream is down, across retry backoffs, until a fetch succeeds', async () => {
+  const realNow = Date.now; let t = realNow.call(Date), fail = false, n = 0;
+  Date.now = () => t;
+  try {
+    const get = cached(1000, async () => { n++; if (fail) throw new Error('down'); return 'good'; });
+    assert.equal((await get()).stale, false);
+    fail = true; t += 2000;
+    assert.equal((await get()).stale, false); // first read after expiry: outcome not known yet
+    const seen = [];
+    for (let i = 0; i < 30; i++) { t += 5000; await new Promise((r) => setImmediate(r)); seen.push((await get()).stale); } // 150 s: five backoff windows
+    assert.deepEqual(seen, Array(30).fill(true));
+    assert.ok(n >= 5, `retries happened (${n})`);
+    fail = false; t += 31_000;
+    await get(); await new Promise((r) => setImmediate(r)); // retry window open: this read starts the refresh that now succeeds
+    const r = await get();
+    assert.deepEqual([r.value, r.stale], ['good', false]);
+  } finally { Date.now = realNow; }
 });
 
 test('cached: after reset() a read waits for fresh data, never the pre-reset value', async () => {
@@ -275,6 +295,7 @@ test('stale data carries the time it was really fetched', async () => {
     const stale = await c();
     assert.equal(stale.stale, true);
     assert.equal(stale.at, first.at); // the age of the data, not of the failed attempt
+    assert.equal((await c()).stale, true);
   } finally { globalThis.fetch = real; }
 });
 

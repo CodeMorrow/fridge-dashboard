@@ -4,6 +4,7 @@
 //   callers during the backoff get the last error instead of hammering the upstream.
 // - Once the TTL expires, the old value is served at once (stale: false, at says its age) while one fetch refreshes it in the
 //   background; only the first-ever load, and a read after reset(), wait for the fetch.
+// - After a failed refresh, the old value stays stale: true on every read (including the ones that start a retry) until a fetch succeeds.
 // - Every result says when its value was fetched (at), so a stale copy can be shown with its real age.
 // - reset() forces a refetch on the next read (it clears the TTL clock, not fetchedAt: the cached value's age is unchanged). A fetch that was already running when reset() was called may predate a write,
 //   so its result is returned to its callers but never cached.
@@ -15,13 +16,13 @@ export function cached(ttlMs, fn) {
     const now = Date.now();
     if (has && now - at < ttlMs) return Promise.resolve({ value, stale: false, at: fetchedAt });
     if (now < retryAt) return has ? Promise.resolve({ value, stale: true, at: fetchedAt }) : Promise.reject(lastErr);
-    if (inflight) return has && !dirty ? Promise.resolve({ value, stale: false, at: fetchedAt }) : inflight;
+    if (inflight) return has && !dirty ? Promise.resolve({ value, stale: !!lastErr, at: fetchedAt }) : inflight;
     const myGen = gen;
     let p, settled = false;
     p = (async () => {
       try {
         const v = await fn();
-        if (myGen === gen) { value = v; has = true; dirty = false; at = fetchedAt = Date.now(); }
+        if (myGen === gen) { value = v; has = true; dirty = false; lastErr = null; at = fetchedAt = Date.now(); }
         return { value: v, stale: false, at: Date.now() };
       } catch (err) {
         if (myGen !== gen) { // started before reset(): its failure says nothing about the fetch that replaced it
@@ -38,7 +39,7 @@ export function cached(ttlMs, fn) {
       }
     })();
     if (!settled) inflight = p; // a fetcher that throws synchronously has already settled: don't leave a finished promise parked here
-    return has && !dirty ? Promise.resolve({ value, stale: false, at: fetchedAt }) : p;
+    return has && !dirty ? Promise.resolve({ value, stale: !!lastErr, at: fetchedAt }) : p;
   };
   get.reset = () => { gen++; dirty = true; at = 0; retryAt = 0; inflight = null; };
   return get;
