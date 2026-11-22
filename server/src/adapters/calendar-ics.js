@@ -90,6 +90,16 @@ function shape(h, calName) {
 // gives the same events as walking the whole series.
 function fastStart(ev, fromKey, dur) {
   const rr = ev.component.getFirstPropertyValue('rrule');
+  const sub = { HOURLY: 3600, MINUTELY: 60, SECONDLY: 1 }[rr && rr.freq];
+  if (sub && !rr.count) { // sub-daily: jump a whole number of intervals (clock fields, as ical.js steps them) to a day before the window
+    const s = ev.startDate, step = sub * (rr.interval || 1);
+    const [y, m, d] = addKey(fromKey, -(1 + Math.ceil(dur / 864e5)) - 1).split('-').map(Number); // extra day covers the zone difference
+    const k = Math.floor((Date.UTC(y, m - 1, d) - Date.UTC(s.year, s.month - 1, s.day, s.hour, s.minute, s.second)) / 1000 / step) - 1;
+    if (k <= 0) return undefined;
+    const t = s.clone();
+    t.adjust(0, 0, 0, k * step);
+    return t;
+  }
   if (!rr || rr.count || (rr.freq !== 'DAILY' && rr.freq !== 'WEEKLY')) return undefined;
   const step = (rr.freq === 'DAILY' ? 1 : 7) * (rr.interval || 1);
   const s = ev.startDate;

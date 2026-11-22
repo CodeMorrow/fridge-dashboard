@@ -68,8 +68,9 @@ export function parseTodoist(env) {
   return { token, lists: { groceries: g, todos: t } };
 }
 
-const num = (key, dflt, lo, hi) => {
-  const v = Number(process.env[key] ?? dflt);
+export const num = (key, dflt, lo, hi) => {
+  const raw = process.env[key]?.trim(); // LAT= (empty) means unset, not 0
+  const v = Number(raw ? raw : dflt);
   if (!Number.isFinite(v) || v < lo || v > hi) throw new Error(`Bad ${key}: ${process.env[key]}`);
   return v;
 };

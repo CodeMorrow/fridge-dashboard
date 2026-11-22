@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { parseIcs, expand, calendarSource, resetLogOnce } from '../src/adapters/calendar-ics.js';
 import { normalize, wmoText } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
-import { parseIcalUrls, parseTeams, teamFeeds } from '../src/config.js';
+import { parseIcalUrls, parseTeams, teamFeeds, num } from '../src/config.js';
 import { dayStart, keyOf, addKey, wallToUtc, zoneFor, knownZone } from '../src/tz.js';
 import { createData, resetProblemLog } from '../src/data.js';
 
@@ -472,4 +472,14 @@ test('ics: a feed with two VCALENDAR blocks keeps the events of both', () => {
   const cal = (e) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${e}\r\nEND:VCALENDAR\r\n`;
   const evs = expand(parseIcs(cal(ev('a')) + cal(ev('b'))), '2026-11-20', '2026-11-20', 'X');
   assert.deepEqual(evs.map((e) => e.title).sort(), ['a', 'b']);
+});
+
+test('config: an empty or blank numeric env var uses the default, not 0', () => {
+  for (const v of ['', '  ']) {
+    process.env.TEST_NUM = v;
+    assert.equal(num('TEST_NUM', 41.26, -90, 90), 41.26);
+  }
+  process.env.TEST_NUM = '12';
+  assert.equal(num('TEST_NUM', 41.26, -90, 90), 12);
+  delete process.env.TEST_NUM;
 });
