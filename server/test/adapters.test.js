@@ -467,6 +467,13 @@ test('a TZID that names an inherited key reads as Chicago time in a whole feed, 
   assert.equal(zoneFor('Pacific Standard Time'), 'America/Los_Angeles');
 });
 
+test('ics: a feed with two VCALENDAR blocks keeps the events of both', () => {
+  const ev = (u) => `BEGIN:VEVENT\r\nUID:${u}\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20261120T100000Z\r\nSUMMARY:${u}\r\nEND:VEVENT`;
+  const cal = (e) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${e}\r\nEND:VCALENDAR\r\n`;
+  const evs = expand(parseIcs(cal(ev('a')) + cal(ev('b'))), '2026-11-20', '2026-11-20', 'X');
+  assert.deepEqual(evs.map((e) => e.title).sort(), ['a', 'b']);
+});
+
 test('config: an empty or blank numeric env var uses the default, not 0', () => {
   for (const v of ['', '  ']) {
     process.env.TEST_NUM = v;
