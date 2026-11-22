@@ -1,4 +1,4 @@
-import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, gameStarts, dayEntries } from '../util.js';
+import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, gameStarts, dayEntries, cardLines } from '../util.js';
 import { wx } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go } from '../nav.js';
@@ -22,8 +22,7 @@ export function chips() {
 function dayCard(k, i, w, events, g, evs, kick) {
   // a game shows as its team tag with its kickoff time, in time order with the day's events (the feed's titles are long and carry scores);
   // the day sheet behind the tag lists it in full
-  const entries = dayEntries(k, evs, g, kick);
-  const shown = entries.length <= (g.length ? 3 : 2) ? entries : entries.slice(0, 2); // "+ more" takes a line, so one fewer fits
+  const { shown, hidden } = cardLines(dayEntries(k, evs, g, kick));
   const d = S.st.dinner;
   const dinner = (d.week && d.week[k]) || (i === 0 ? d.tonight : null);
   return h('div', { class: 'card day' + (g.length ? ' game' : ''), style: g.length ? gameStyle(g) : null },
@@ -37,7 +36,7 @@ function dayCard(k, i, w, events, g, evs, kick) {
           x.start && h('div', { class: 't' }, fmtTime(new Date(x.start))),
           h('span', { class: 'grow2' }, gameLogo(x.game, 'wl'), h('span', { class: 'gtag', style: gameStyle([x.game]) }, gameTag(x.game))))
         : h('button', { class: 'btn evb', type: 'button', onclick: () => eventSheet(x.ev) }, h('div', { class: 't' }, evTime(x.ev)), h('div', { class: 'n' }, x.ev.title))),
-      entries.length > shown.length && h('button', { class: 'btn moreln', type: 'button', onclick: () => daySheet(k, events) }, '+' + (entries.length - shown.length) + ' more')),
+      hidden > 0 && h('button', { class: 'btn moreln', type: 'button', onclick: () => daySheet(k, events) }, '+' + hidden + ' more')),
     h('div', { class: 'dinner' }, dinner && [h('div', { class: 'lab' }, 'Dinner'), h('div', null, dinner)]));
 }
 
