@@ -266,6 +266,17 @@ test('lists: if the read after a check fails, the answer follows the request, no
   assert.deepEqual(await lists.check('groceries', 'a', true), { id: 'a', checked: true, due: null });
 });
 
+test('lists: a failed completed-today read still shows the open tasks', async () => {
+  const f = fakeTodoist();
+  f.seed('a', 'Eggs', 'pg');
+  const real = f.fetch;
+  f.fetch = async (url, init) => (/completed/.test(url) ? json(403, { error: 'Forbidden', http_code: 403 }) : real(url, init));
+  const { lists } = setup(f);
+  const { value } = await lists.snapshot();
+  assert.deepEqual(value.groceries.items.map((i) => i.id), ['a']);
+  assert.notEqual(lists.status(), 'down');
+});
+
 test('lists: an add whose answer is lost is found, not duplicated; a refused add (4xx) is not searched for', async () => {
   const f = fakeTodoist();
   const { lists } = setup(f);
