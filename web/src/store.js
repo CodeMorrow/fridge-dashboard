@@ -89,10 +89,11 @@ const write = (fn) => {
   return fn().then((r) => { done(); return r; }, (e) => { done(); throw e; });
 };
 // A sheet opened on a new row still holds its temporary id. Row objects are replaced by every refresh, so the link lives here, not on the row.
-// shortcut: oldest entries are dropped past 200, so a sheet left open across 200 later adds loses its link.
+// shortcut: past 200 entries the oldest link whose row is gone is dropped; links to rows still on screen are kept, so the map is bounded by the row count. Revisit if rows ever number in the thousands.
 const moved = new Map(), failedAdds = new Set();
-const remember = (m, k, v) => { m.set(k, v); if (m.size > 200) m.delete(m.keys().next().value); };
-const find = (l, id) => { const real = moved.get(id) || id; return items(l).find((i) => i.id === real); };
+const live = (id) => Object.keys(S.st.lists).some((l) => items(l).some((i) => i.id === id));
+const remember = (m, k, v) => { m.set(k, v); if (m.size > 200) for (const [a, b] of m) if (!live(b)) { m.delete(a); break; } };
+export const find = (l, id) => { const real = moved.get(id) || id; return items(l).find((i) => i.id === real); };
 // Said at most once per second per item, since one Save runs several edits in a row; silent for an add that already said it failed.
 let goneId = null, goneAt = 0;
 function gone(id, what) {

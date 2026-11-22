@@ -1,7 +1,7 @@
 import { toasts, toastEls } from './dom-stub.js';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { S, setState, init, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue } from '../src/store.js';
+import { S, setState, init, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue, find as resolve } from '../src/store.js';
 
 // A small fake of the dashboard server, with delays and failures we control.
 let db, log, fail, failOnce, delay, stateDelay, repeating, n, stateNow, stateUpdatedAt, hang, releaseHang, stateGets, completedDueNull;
@@ -322,4 +322,26 @@ test('after a failed add, its stale id gives no second toast', async () => {
   await remove('groceries', tmpId, 0);
   assert.equal(toasts.length, 1);
   assert.match(toasts[0], /Couldn't add/);
+});
+
+test('keyboard round trip: a sheet opened on a temp id re-opens with the real id and the rename lands', async () => {
+  const p = addItem('groceries', 'Bread');
+  const tmpId = items()[2].id; // the sheet opens on this
+  assert.ok(resolve('groceries', tmpId));
+  await p; // the add resolves while the keyboard is up
+  refreshed();
+  const row = resolve('groceries', tmpId); // editSheet(list, id, draft) on return
+  assert.equal(row.id, 'real1');
+  refreshed();
+  await rename('groceries', row.id, 'Rye'); // real id from then on
+  assert.equal(db.find((x) => x.id === 'real1').content, 'Rye');
+  assert.equal(toasts.length, 0);
+});
+
+test('past the 200 cap, links to rows still on the list are kept', async () => {
+  const p = addItem('groceries', 'Bread');
+  const tmpId = items()[2].id;
+  await p;
+  for (let i = 0; i < 205; i++) await addItem('groceries', 'x' + i);
+  assert.equal(resolve('groceries', tmpId).id, 'real1');
 });
