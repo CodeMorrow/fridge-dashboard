@@ -288,19 +288,38 @@ test('remove without Undo: the delete is sent when the window ends; a second del
   assert.deepEqual(items(), []);
 });
 
-test('a stale temporary id still edits and deletes the new row after the server answered', async () => {
+const refreshed = () => setState({ lists: { groceries: { items: JSON.parse(JSON.stringify(db)) } } }); // what a background refresh does: fresh row objects
+
+test('a stale temporary id still edits and deletes the new row, even after a refresh replaced the rows', async () => {
   const p = addItem('groceries', 'Bread');
   const tmpId = items()[2].id;
   await p;
+  refreshed();
   await rename('groceries', tmpId, 'Rye');
   assert.equal(find('real1').content, 'Rye');
   assert.equal(db.find((x) => x.id === 'real1').content, 'Rye');
+  refreshed();
   await remove('groceries', tmpId, 0);
   assert.equal(find('real1'), undefined);
   assert.equal(db.find((x) => x.id === 'real1'), undefined);
+  assert.ok(!toasts.some((t) => /isn't on the list/.test(t)), JSON.stringify(toasts));
 });
 
-test('editing an item that is truly gone toasts instead of failing silently', async () => {
+test('editing an item that is truly gone toasts once, with a true message, however many edits follow', async () => {
   await rename('groceries', 'nope', 'x');
+  await rename('groceries', 'nope', 'y');
   assert.equal(toasts.length, 1);
+  assert.match(toasts[0], /Couldn't save that change: that item isn't on the list any more/);
+});
+
+test('after a failed add, its stale id gives no second toast', async () => {
+  fail = 'POST';
+  const p = addItem('groceries', 'Bread');
+  const tmpId = items()[2].id;
+  await p;
+  assert.equal(toasts.length, 1); // "Couldn't add Bread"
+  await rename('groceries', tmpId, 'Rye');
+  await remove('groceries', tmpId, 0);
+  assert.equal(toasts.length, 1);
+  assert.match(toasts[0], /Couldn't add/);
 });
