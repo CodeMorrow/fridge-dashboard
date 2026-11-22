@@ -182,6 +182,16 @@ test('cached: a failure of a fetch started before reset() does not start a backo
   assert.equal(n, 2);
 });
 
+test('cached: the fresh reply and the stored copy carry the same fetch time even if the clock ticks between reads', async () => {
+  const real = Date.now; let t = 1000;
+  Date.now = () => t++; // every read differs, as two reads straddling a millisecond would
+  try {
+    const get = cached(60_000, async () => 'good');
+    const first = await get();
+    assert.equal((await get()).at, first.at);
+  } finally { Date.now = real; }
+});
+
 test('weather: Open-Meteo response maps to the contract', () => {
   const hours = Array.from({ length: 24 }, (_, i) => `2026-10-21T${String(i).padStart(2, '0')}:00`);
   const w = normalize({
