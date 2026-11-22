@@ -181,15 +181,19 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
 
 // ical.js can loop forever on a rule that never matches (e.g. MINUTELY;BYMONTHDAY=31;BYMONTH=2), and a sync loop cannot be interrupted
 // from inside. So a window is expanded in a worker thread (calendar-worker.js) that is killed after timeoutMs; the series it was
-// working on is dropped (remembered in `dropped`, which the caller keeps per feed) and the window is expanded again without it.
+// working on (more than timeoutMs on that one series) is dropped (remembered in `dropped`, which the caller keeps per feed) and the window is expanded again without it.
 const WORKER = new URL('./calendar-worker.js', import.meta.url);
 function runWorker(text, fromKey, toKey, calName, skip, timeoutMs) {
   return new Promise((resolve, reject) => {
     const slot = new Int32Array(new SharedArrayBuffer(4)); // 1 + index of the series the worker is on; 0 while still parsing
     const w = new Worker(WORKER, { workerData: { text, fromKey, toKey, calName, skip: [...skip], slot } });
-    let uids = [], done = false, t;
-    const end = (fn) => (v) => { if (done) return; done = true; clearTimeout(t); w.terminate(); fn(v); };
-    t = setTimeout(end(() => { const i = Atomics.load(slot, 0); resolve({ hung: i > 0 ? uids[i - 1] ?? null : null }); }), timeoutMs);
+    let uids = [], done = false, last = 0, since = Date.now();
+    const end = (fn) => (v) => { if (done) return; done = true; clearInterval(t); w.terminate(); fn(v); };
+    // The limit is per series: it is the time the worker has stayed on one series (or in the parse), not the whole window.
+    const t = setInterval(() => {
+      const i = Atomics.load(slot, 0);
+      if (i !== last) { last = i; since = Date.now(); } else if (Date.now() - since >= timeoutMs) end(() => resolve({ hung: i > 0 ? uids[i - 1] ?? null : null }))();
+    }, Math.max(10, Math.min(100, timeoutMs / 4)));
     w.on('message', (m) => { if (m.uids) uids = m.uids; else end(resolve)({ out: m.out }); });
     w.on('error', end((e) => reject(new Error(short(e && e.message || e)))));
     w.on('exit', end(() => reject(new Error('calendar expansion stopped unexpectedly'))));
@@ -227,8 +231,11 @@ export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs }) {
     const k = fromKey + '|' + toKey;
     if (!memo.has(k)) {
       if (memo.size >= 20) memo.delete(memo.keys().next().value);
-      memo.set(k, await expandBounded(r.value, fromKey, toKey, name, { timeoutMs, dropped }));
+      // the promise is stored, so concurrent requests share one worker; a failure is forgotten so the next request retries
+      const m = memo, p = expandBounded(r.value, fromKey, toKey, name, { timeoutMs, dropped });
+      m.set(k, p);
+      p.catch(() => { if (m.get(k) === p) m.delete(k); });
     }
-    return { events: memo.get(k), stale: r.stale, at: r.at };
+    return { events: await memo.get(k), stale: r.stale, at: r.at };
   };
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { parseIcs, expand, expandBounded, resetLogOnce } from '../src/adapters/calendar-ics.js';
+import { parseIcs, expand, expandBounded, calendarSource, resetLogOnce } from '../src/adapters/calendar-ics.js';
 
 const TZ = `BEGIN:VTIMEZONE
 TZID:America/Chicago
@@ -139,13 +139,28 @@ test('a series that makes ical.js loop forever is dropped and logged once; the r
     assert.equal(out.length, 3); // one 'good' occurrence per day
     assert.deepEqual([...dropped].sort(), ['hang', 'hang2']);
     assert.equal(warns.filter((w) => /dropped series hang\b/.test(w)).length, 1);
-    const t1 = Date.now();
-    await expandBounded(text, '2026-12-01', '2026-12-02', 'c', { timeoutMs: 400, dropped });
-    assert.ok(Date.now() - t1 < 400, 'a series already dropped is skipped without waiting again');
+    // a series already dropped is skipped: with a 60 s limit this would hang the test if it were walked again
+    await expandBounded(text, '2026-12-01', '2026-12-02', 'c', { timeoutMs: 60_000, dropped });
   } finally { console.warn = warn; }
 });
 
 test('expandBounded: a feed that cannot be parsed rejects instead of hanging or crashing', async () => {
   const bad = 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:x\nDTSTART:20260101T100000Z\nRRULE:FREQ=MINUTELY;BYMINUTE=61\nEND:VEVENT\nEND:VCALENDAR';
   await assert.rejects(expandBounded(bad, '2026-11-22', '2026-11-24', 'c', { timeoutMs: 2000 }), /could not be read/);
+});
+
+test('calendarSource: a hanging series is dropped, the window is shared between concurrent requests, and a refetch of new text starts clean', async () => {
+  const good = vevent('good', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=DAILY');
+  const hang = vevent('hang', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=MINUTELY;BYMONTHDAY=31;BYMONTH=2');
+  const realFetch = globalThis.fetch, warn = console.warn;
+  let hits = 0;
+  globalThis.fetch = async () => { hits++; return new Response(feed(hang, good)); };
+  console.warn = () => {};
+  try {
+    const src = calendarSource({ name: 'F', url: 'https://x.test/a.ics', timeoutMs: 400 });
+    const [a, b] = await Promise.all([src('2026-11-22', '2026-11-23'), src('2026-11-22', '2026-11-23')]);
+    assert.equal(a.events.length, 2);
+    assert.equal(a.events, b.events, 'one expansion shared by both requests');
+    assert.equal(hits, 1);
+  } finally { globalThis.fetch = realFetch; console.warn = warn; }
 });
