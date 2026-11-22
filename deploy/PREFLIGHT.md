@@ -16,7 +16,7 @@ Rule for the whole phase: you are at the machine, we stop at the first surprise,
 - Wired keyboard, display with the right adapter, Ethernet cable (no Wi-Fi during install).
 - Optional: a USB Wi-Fi adapter. The built-in Broadcom chip usually needs an out-of-tree driver that may not build on the 26.04 kernel (unverified on this unit).
 - A second computer with SSH.
-- Optional: an external drive for photo or backup copies.
+- Optional: an external drive for photo or backup copies. If backups go there, mount it first (fstab with `nofail`); the installer creates the backup folder once, and the nightly job fails if the folder is missing rather than writing to the root disk.
 
 ## C. Carry over
 - `server/.env` (iCal URL, Todoist token and project IDs, coordinates, PORT). Never printed; copied over SSH.
