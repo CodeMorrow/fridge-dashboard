@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { parseIcs, expand, calendarSource, resetLogOnce } from '../src/adapters/calendar-ics.js';
 import { normalize, wmoText } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
-import { parseIcalUrls, parseTeams, teamFeeds } from '../src/config.js';
+import { parseIcalUrls, parseTeams, teamFeeds, num } from '../src/config.js';
 import { dayStart, keyOf, addKey, wallToUtc, zoneFor, knownZone } from '../src/tz.js';
 import { createData, resetProblemLog } from '../src/data.js';
 
@@ -465,4 +465,14 @@ test('a TZID that names an inherited key reads as Chicago time in a whole feed, 
   assert.deepEqual(start('constructor'), ['2026-11-20T15:00:00.000Z']); // 09:00 CST
   assert.deepEqual(start('Pacific Standard Time'), ['2026-11-20T17:00:00.000Z']); // 09:00 PST: not the Chicago fallback
   assert.equal(zoneFor('Pacific Standard Time'), 'America/Los_Angeles');
+});
+
+test('config: an empty or blank numeric env var uses the default, not 0', () => {
+  for (const v of ['', '  ']) {
+    process.env.TEST_NUM = v;
+    assert.equal(num('TEST_NUM', 41.26, -90, 90), 41.26);
+  }
+  process.env.TEST_NUM = '12';
+  assert.equal(num('TEST_NUM', 41.26, -90, 90), 12);
+  delete process.env.TEST_NUM;
 });
