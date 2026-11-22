@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, statSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, existsSync, statSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,5 +58,18 @@ test('KEEP with a leading zero is read as decimal', () => {
     for (let i = 1; i <= 12; i++) writeFileSync(join(t.out, `fridge-backup-20260101-0000${String(i).padStart(2, '0')}.tar.gz`), 'old');
     assert.equal(t.run({ KEEP: '08' }).status, 0);
     assert.equal(t.list().length, 8);
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
+
+test('backup refuses a missing BACKUP_DIR unless BACKUP_CREATE_DIR=1', () => {
+  const t = setup();
+  try {
+    const missing = join(t.root, 'not-mounted', 'fridge');
+    const r = t.run({ BACKUP_DIR: missing });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /does not exist/);
+    assert.equal(existsSync(join(t.root, 'not-mounted')), false);
+    assert.equal(t.run({ BACKUP_DIR: missing, BACKUP_CREATE_DIR: '1' }).status, 0);
+    assert.equal(readdirSync(missing).length, 1);
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });

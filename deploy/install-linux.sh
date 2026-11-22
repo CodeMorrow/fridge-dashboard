@@ -93,6 +93,7 @@ WantedBy=multi-user.target
 UNIT
 
 # Nightly backup at 03:30 (after the frame's 3 AM reload). Persistent: a run missed while powered off happens at next boot.
+echo "NOTE: creating $BACKUP_DIR now (install time only). If it is an external drive, make sure it is mounted first (fstab with nofail); nightly backups refuse to run if the folder is missing."
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR" || echo "WARNING: could not chmod $BACKUP_DIR (vfat/exfat drive?); archives are still mode 600"
 cat > "/etc/systemd/system/$SVC-backup.service" <<UNIT
