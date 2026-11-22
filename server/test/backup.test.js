@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, statSync, rmSync, utimesSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, existsSync, statSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -74,5 +74,18 @@ test('backup prunes stale .partial files of our own name only', () => {
     assert.ok(!names.includes('fridge-backup-20260101-000001.tar.gz.partial'));
     assert.ok(names.includes('other.tar.gz.partial'));
     assert.ok(names.includes('fridge-backup-20260102-000001.tar.gz.partial'));
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
+
+test('backup refuses a missing BACKUP_DIR unless BACKUP_CREATE_DIR=1', () => {
+  const t = setup();
+  try {
+    const missing = join(t.root, 'not-mounted', 'fridge');
+    const r = t.run({ BACKUP_DIR: missing });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /does not exist/);
+    assert.equal(existsSync(join(t.root, 'not-mounted')), false);
+    assert.equal(t.run({ BACKUP_DIR: missing, BACKUP_CREATE_DIR: '1' }).status, 0);
+    assert.equal(readdirSync(missing).length, 1);
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });

@@ -7,7 +7,7 @@ Touchscreen family dashboard for a 15.6" Android photo frame, served by a small 
 ```
 npm install
 npm run dev     # server on :8080 (node --watch) + Vite on :5173, /api proxied
-npm test        # server tests
+npm test        # server and web tests
 npm run build && npm start   # production-style: server serves web/dist
 ```
 
@@ -85,7 +85,7 @@ The service is `fridge-dashboard` (systemd, user `fridge`, code in `/opt/fridge-
 
 **Reboot or restart.** `sudo reboot` is safe: the service starts by itself. The frame stays on its page, shows its offline state while the server is down, and picks the data back up on its own within about a minute; no reload or tap is needed. To restart only the service: `sudo systemctl restart fridge-dashboard`. Do this after every change to `server/.env`.
 
-**Nightly backup.** A systemd timer (`fridge-dashboard-backup.timer`, 03:30; a run missed while the mini was off happens at next boot) runs `deploy/backup.sh`, which writes `server/.env`, `server/displays.json` and `server/team-logos/` to a root-only `fridge-backup-<date>.tar.gz` in `/var/backups/fridge-dashboard` and keeps the newest 14. Point it at the hard drive by installing with `sudo BACKUP_DIR=/mnt/<drive>/fridge deploy/install-linux.sh` (later re-runs keep it). Run it now: `sudo systemctl start fridge-dashboard-backup`; results: `journalctl -u fridge-dashboard-backup -n 20`; next run: `systemctl list-timers fridge-dashboard-backup.timer`. To restore, extract an archive over `/opt/fridge-dashboard` with `sudo tar -xzf <archive> -C /opt/fridge-dashboard`, then `sudo chown fridge:fridge /opt/fridge-dashboard/server/.env` and restart the service.
+**Nightly backup.** A systemd timer (`fridge-dashboard-backup.timer`, 03:30; a run missed while the mini was off happens at next boot) runs `deploy/backup.sh`, which writes `server/.env`, `server/displays.json` and `server/team-logos/` to a root-only `fridge-backup-<date>.tar.gz` in `/var/backups/fridge-dashboard` and keeps the newest 14. Point it at the hard drive by installing with `sudo BACKUP_DIR=/mnt/<drive>/fridge deploy/install-linux.sh` (later re-runs keep it). Mount the drive first (fstab with `nofail`): the installer creates the folder once, but the nightly job refuses to run if `BACKUP_DIR` is missing (so an unmounted drive fails loudly instead of filling the root disk); `BACKUP_CREATE_DIR=1` overrides that. Run it now: `sudo systemctl start fridge-dashboard-backup`; results: `journalctl -u fridge-dashboard-backup -n 20`; next run: `systemctl list-timers fridge-dashboard-backup.timer`. To restore, extract an archive over `/opt/fridge-dashboard` with `sudo tar -xzf <archive> -C /opt/fridge-dashboard`, then `sudo chown fridge:fridge /opt/fridge-dashboard/server/.env` and restart the service.
 
 **Back these up off the mini** (the nightly backup stays on the mini, so it does not survive a dead disk): `server/.env` (iCal URLs, Todoist token and project IDs, `HOST`, `PORT`; a password manager works) and any `server/team-logos/*.png` (they are git-ignored, so they exist only on the mini). Nothing in Todoist or Google Calendar is lost if the mini dies; it holds only configuration.
 
