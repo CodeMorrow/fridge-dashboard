@@ -310,7 +310,7 @@ test('lists: a section created on a phone is found by sectionOk even after load(
   await lists.snapshot(); // meta cached with no sections
   f.sections.push({ id: 'sNew', name: 'Target', project_id: 'pg', section_order: 1 });
   f.seed('9', 'Socks', 'pg', { section_id: 'sNew' });
-  await lists.check('groceries', '9', true).catch(() => {}); // forces a reload: load() refetches the sections and spends its budget
+  await lists.check('groceries', '9', true); // forces a reload: load() refetches the sections and spends its budget
   f.sections.push({ id: 'sNewer', name: 'Later', project_id: 'pg', section_order: 2 });
   assert.equal(await lists.sectionOk('groceries', 'sNewer'), true);
 });
