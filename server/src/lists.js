@@ -34,7 +34,9 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
   const limits = { addMs: 19_000, baselineMs: 4_000, recoverMs: 4_000, sectionMs: 2_000, ...limitsIn };
   const names = Object.keys(projects);
   let status = 'down';
-  const toItem = (t) => ({ id: t.id, content: t.content, checked: false, due: (t.due && t.due.date && t.due.date.slice(0, 10)) || null, sectionId: t.section_id || null, parentId: t.parent_id || null, order: t.child_order || 0 });
+  // a datetime with Z or an offset is an instant: its date is the local one (20:00 Chicago is already the next day in UTC); plain dates and floating times keep their own date
+  const dueKey = (s) => (/T.*(Z|[+-]\d\d:?\d\d)$/i.test(s) ? keyOf(Date.parse(s)) : s.slice(0, 10));
+  const toItem = (t) => ({ id: t.id, content: t.content, checked: false, due: (t.due && t.due.date && dueKey(t.due.date)) || null, sectionId: t.section_id || null, parentId: t.parent_id || null, order: t.child_order || 0 });
 
   // Project layout (list / board / calendar) and sections change rarely: cached for 5 minutes, refetched early if a task points at an unknown section.
   const meta = {};

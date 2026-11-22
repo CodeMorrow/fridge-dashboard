@@ -266,6 +266,17 @@ test('lists: if the read after a check fails, the answer follows the request, no
   assert.deepEqual(await lists.check('groceries', 'a', true), { id: 'a', checked: true, due: null });
 });
 
+test('lists: a UTC due datetime shows its Chicago date; plain dates and floating times are unchanged', async () => {
+  const f = fakeTodoist();
+  f.seed('a', 'A', 'pg', { due: { date: '2026-11-22T02:00:00Z' } }); // 8 pm on Nov 21 in Chicago
+  f.seed('b', 'B', 'pg', { due: { date: '2026-11-22T02:00:00.000000+00:00' } });
+  f.seed('c', 'C', 'pg', { due: { date: '2026-11-22T02:00:00' } });
+  f.seed('d', 'D', 'pg', { due: { date: '2026-11-22' } });
+  const { lists } = setup(f);
+  const { value } = await lists.snapshot();
+  assert.deepEqual(value.groceries.items.map((i) => i.due), ['2026-11-21', '2026-11-21', '2026-11-22', '2026-11-22']);
+});
+
 test('lists: a section created on a phone is found by sectionOk even after load() used its own refetch', async () => {
   const f = fakeTodoist();
   const { lists } = setup(f);
