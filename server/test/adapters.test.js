@@ -383,6 +383,17 @@ test('an unreadable time zone block costs only itself, and a file with no readab
   } finally { console.warn = quiet; }
 });
 
+test('an unreadable event in the middle of a feed leaves both neighbours, and an empty calendar is just empty', () => {
+  const quiet = console.warn; console.warn = () => {};
+  const ev = (uid, line = '') => ['BEGIN:VEVENT', `UID:${uid}`, 'DTSTAMP:20260801T000000Z', 'DTSTART:20261120T150000Z', 'DTEND:20261120T160000Z', line, `SUMMARY:${uid}`, 'END:VEVENT'].filter(Boolean).join('\n');
+  const cal = (...parts) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...parts, 'END:VCALENDAR'].join('\n');
+  try {
+    const evs = expand(parseIcs(cal(ev('first'), ev('bad', 'GARBAGE LINE'), ev('last'))), '2026-11-20', '2026-11-20', 'X');
+    assert.deepEqual(evs.map((e) => e.title).sort(), ['first', 'last']);
+    assert.deepEqual(parseIcs(cal()), []);
+  } finally { console.warn = quiet; }
+});
+
 test('a UTF-8 byte-order mark, CRLF line endings and folded lines are all read correctly', async () => {
   const base = fixture('allday');
   const crlf = base.replace(/\n/g, '\r\n').replace('SUMMARY:Book fair', 'SUMMARY:Book fair with a very long title\r\n  that continues on the next line');
