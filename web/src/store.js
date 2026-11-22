@@ -20,7 +20,7 @@ const snap = (st) => {
 };
 
 // Adopt a state from the server: the page shows it, and it becomes the truth that failed saves are undone to.
-export function setState(st) { const srv = snap(st); S.st = st; S.srv = srv; } // snap first: a malformed state throws before anything changes
+export function setState(st) { if (!st || typeof st.lists !== 'object' || !st.lists) throw new Error('state has no lists'); const srv = snap(st); S.st = st; S.srv = srv; } // snap first: a malformed state throws before anything changes
 
 // The time to set the clock to. "now" is taken before the server's upstream fetches (up to ~10 s), so a live server's updatedAt,
 // stamped as the reply went out, is the better anchor. A pinned sample "now" sits far from updatedAt (real time): use the sample.
@@ -49,7 +49,8 @@ export async function refresh() {
     const st = await get('/api/state');
     S.offline = false; // the network answered
     if (busy || wseq !== mine) return;
-    try { setState(st); } catch (e) { console.error('Ignoring a malformed state', e); return; } // bad payload: keep the old state, not "offline"
+    // bad payload (no lists, or a "now" that gives a NaN clock): keep the old state, not "offline"; redraw so a stale offline badge clears
+    try { if (!Number.isFinite(anchor(st))) throw new Error('state has no usable now'); setState(st); } catch (e) { console.error('Ignoring a malformed state', e); emit('bg'); return; }
     // a pinned "now" never changes: leave the local clock alone (a restart with another sample time does change it, and re-anchors)
     if (!S.fixedClock && st.now !== S.lastNow) S.skew = anchor(st) - Date.now();
     S.lastNow = st.now;

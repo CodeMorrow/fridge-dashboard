@@ -298,6 +298,23 @@ test('a malformed state keeps the old data and does not mark the app offline', a
   assert.equal(items().length, 2);
 });
 
+test('a payload with no lists, or an unusable now, is ignored like any malformed state; subscribers still hear it', async () => {
+  const real = globalThis.fetch, err = console.error;
+  console.error = () => {};
+  const heard = [];
+  subscribe((k) => heard.push(k));
+  S.offline = true;
+  try {
+    for (const body of [{ now: new Date().toISOString() }, { now: 'garbage', lists: { groceries: { items: [] } } }, null]) {
+      globalThis.fetch = async () => new Response(JSON.stringify(body));
+      await refresh();
+    }
+  } finally { globalThis.fetch = real; console.error = err; }
+  assert.equal(S.offline, false);
+  assert.equal(items().length, 2);
+  assert.equal(heard.length, 3);
+});
+
 const refreshed = () => setState({ lists: { groceries: { items: JSON.parse(JSON.stringify(db)) } } }); // what a background refresh does: fresh row objects
 
 test('a stale temporary id still edits and deletes the new row, even after a refresh replaced the rows', async () => {
