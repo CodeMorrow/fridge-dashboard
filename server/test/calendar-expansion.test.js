@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { parseIcs, expand } from '../src/adapters/calendar-ics.js';
+import { parseIcs, expand, expandBounded, resetLogOnce } from '../src/adapters/calendar-ics.js';
 
 const TZ = `BEGIN:VTIMEZONE
 TZID:America/Chicago
@@ -121,4 +121,31 @@ test('a MINUTELY/SECONDLY rule whose BYHOUR can never be reached is skipped; rea
   for (const rule of ['FREQ=MINUTELY;INTERVAL=1440;BYHOUR=9,14,22', 'FREQ=MINUTELY;INTERVAL=720;BYHOUR=9', 'FREQ=SECONDLY;INTERVAL=86400;BYHOUR=9']) assert.equal(count(rule), 0, rule);
   for (const rule of ['FREQ=MINUTELY;INTERVAL=720;BYHOUR=0,12', 'FREQ=MINUTELY;INTERVAL=1440;BYHOUR=0,9', 'FREQ=MINUTELY;INTERVAL=7;BYHOUR=9']) assert.ok(count(rule) > 0, rule);
   assert.ok(count('FREQ=MINUTELY;INTERVAL=1440;BYHOUR=9;BYMINUTE=30', '20200101T080000Z') > 0, 'BYMINUTE lets ical.js reach 09:30'); // was wrongly skipped
+});
+
+test('a series that makes ical.js loop forever is dropped and logged once; the rest of the window and later windows are unaffected', async () => {
+  resetLogOnce();
+  const good = vevent('good', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=DAILY');
+  const hang = vevent('hang', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=MINUTELY;BYMONTHDAY=31;BYMONTH=2');
+  const hang2 = vevent('hang2', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=HOURLY;BYMONTHDAY=31;BYMONTH=2');
+  const text = feed(hang, good, hang2);
+  const warns = [], warn = console.warn;
+  console.warn = (m) => warns.push(m);
+  const dropped = new Set();
+  try {
+    const t0 = Date.now();
+    const out = await expandBounded(text, '2026-11-22', '2026-11-24', 'c', { timeoutMs: 400, dropped });
+    assert.ok(Date.now() - t0 < 5000);
+    assert.equal(out.length, 3); // one 'good' occurrence per day
+    assert.deepEqual([...dropped].sort(), ['hang', 'hang2']);
+    assert.equal(warns.filter((w) => /dropped series hang\b/.test(w)).length, 1);
+    const t1 = Date.now();
+    await expandBounded(text, '2026-12-01', '2026-12-02', 'c', { timeoutMs: 400, dropped });
+    assert.ok(Date.now() - t1 < 400, 'a series already dropped is skipped without waiting again');
+  } finally { console.warn = warn; }
+});
+
+test('expandBounded: a feed that cannot be parsed rejects instead of hanging or crashing', async () => {
+  const bad = 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:x\nDTSTART:20260101T100000Z\nRRULE:FREQ=MINUTELY;BYMINUTE=61\nEND:VEVENT\nEND:VCALENDAR';
+  await assert.rejects(expandBounded(bad, '2026-11-22', '2026-11-24', 'c', { timeoutMs: 2000 }), /could not be read/);
 });

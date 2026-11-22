@@ -1,5 +1,6 @@
 // Google Calendar "secret address in iCal format" (read only). The URL is a credential: never log it or put it in an error message.
 import ICAL from 'ical.js';
+import { Worker } from 'node:worker_threads';
 import { addKey, dayStart, wallToUtc, zoneFor, knownZone } from '../tz.js';
 import { cached } from '../cache.js';
 import { readCapped } from '../http-util.js';
@@ -17,7 +18,7 @@ function logOnce(key, msg) {
   if (!logged.has(key)) { logged.add(key); console.warn(short(msg, 200)); }
 }
 export const resetLogOnce = () => logged.clear(); // tests only
-const uidOf = (comp) => short(comp.getFirstPropertyValue('uid') || '?', 60);
+export const uidOf = (comp) => short(comp.getFirstPropertyValue('uid') || '?', 60);
 
 // One unreadable event (bad date, bad rule, no start) must never take the rest of the calendar with it.
 export function parseIcs(text) {
@@ -132,7 +133,10 @@ const cancelled = (item) => item.component.getFirstPropertyValue('status') === '
 export function expand(events, fromKey, toKey, calName, opts = {}) {
   const from = dayStart(fromKey), to = dayStart(addKey(toKey, 1));
   const out = [];
-  for (const ev of events) {
+  for (let i = 0; i < events.length; i++) {
+    const ev = events[i];
+    if (opts.skip && opts.skip.has(uidOf(ev.component))) continue;
+    if (opts.onEach) opts.onEach(i);
     try {
     if (cancelled(ev)) continue;
     const hits = [];
@@ -175,9 +179,36 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
   return out;
 }
 
+// ical.js can loop forever on a rule that never matches (e.g. MINUTELY;BYMONTHDAY=31;BYMONTH=2), and a sync loop cannot be interrupted
+// from inside. So a window is expanded in a worker thread (calendar-worker.js) that is killed after timeoutMs; the series it was
+// working on is dropped (remembered in `dropped`, which the caller keeps per feed) and the window is expanded again without it.
+const WORKER = new URL('./calendar-worker.js', import.meta.url);
+function runWorker(text, fromKey, toKey, calName, skip, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const slot = new Int32Array(new SharedArrayBuffer(4)); // 1 + index of the series the worker is on; 0 while still parsing
+    const w = new Worker(WORKER, { workerData: { text, fromKey, toKey, calName, skip: [...skip], slot } });
+    let uids = [], done = false, t;
+    const end = (fn) => (v) => { if (done) return; done = true; clearTimeout(t); w.terminate(); fn(v); };
+    t = setTimeout(end(() => { const i = Atomics.load(slot, 0); resolve({ hung: i > 0 ? uids[i - 1] ?? null : null }); }), timeoutMs);
+    w.on('message', (m) => { if (m.uids) uids = m.uids; else end(resolve)({ out: m.out }); });
+    w.on('error', end((e) => reject(new Error(short(e && e.message || e)))));
+    w.on('exit', end(() => reject(new Error('calendar expansion stopped unexpectedly'))));
+  });
+}
+export async function expandBounded(text, fromKey, toKey, calName, { timeoutMs = 3000, dropped = new Set() } = {}) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const r = await runWorker(text, fromKey, toKey, calName, dropped, timeoutMs);
+    if (r.out) return r.out;
+    if (r.hung == null) throw new Error(`calendar expansion took longer than ${timeoutMs} ms`);
+    dropped.add(r.hung);
+    logOnce('hang:' + r.hung, `calendar: dropped series ${r.hung}, expanding it took longer than ${timeoutMs} ms`);
+  }
+  throw new Error('calendar expansion kept timing out');
+}
+
 // One configured calendar: fetched every 5 minutes, last good copy served if Google is unreachable.
 // Expanded windows are remembered until the feed is refetched, so repeated requests don't re-expand every series.
-export function calendarSource({ name, url, maxBytes = 5_000_000 }) {
+export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs }) {
   const feed = cached(5 * 60_000, async () => {
     let res;
     try { res = await fetch(url, { signal: AbortSignal.timeout(10_000) }); } catch { throw new Error('calendar fetch failed'); }
@@ -185,17 +216,18 @@ export function calendarSource({ name, url, maxBytes = 5_000_000 }) {
     const text = (await readCapped(res, maxBytes, 'calendar feed')).replace(/^\uFEFF/, '');
     // a web page here means the wrong link was copied (e.g. the "add calendar" link instead of the secret iCal address)
     if (!text.trimStart().startsWith('BEGIN:VCALENDAR')) throw new Error(`calendar "${name}" did not return iCal data (is ICAL_URLS the "Secret address in iCal format", ending in basic.ics?)`);
-    return parseIcs(text);
+    parseIcs(text); // reject an unreadable feed here, so the last good copy is served; expansion re-parses it in the worker
+    return text;
   });
-  let parsed = null;
+  let parsed = null, dropped = new Set();
   const memo = new Map();
   return async (fromKey, toKey) => {
     const r = await feed();
-    if (r.value !== parsed) { parsed = r.value; memo.clear(); }
+    if (r.value !== parsed) { parsed = r.value; memo.clear(); dropped = new Set(); }
     const k = fromKey + '|' + toKey;
     if (!memo.has(k)) {
       if (memo.size >= 20) memo.delete(memo.keys().next().value);
-      memo.set(k, expand(r.value, fromKey, toKey, name));
+      memo.set(k, await expandBounded(r.value, fromKey, toKey, name, { timeoutMs, dropped }));
     }
     return { events: memo.get(k), stale: r.stale, at: r.at };
   };
