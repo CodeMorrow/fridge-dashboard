@@ -6,16 +6,17 @@ import { ico, clock, pill, roundBtn, box, openItems, sortedOpen, staleNote } fro
 import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo } from '../theme.js';
 import { eventSheet, daySheet } from './sheets.js';
 
-function chips() {
+export function chips() {
   const st = S.st, today = keyOf(now());
   const out = [];
-  if (gameLabel()) out.push(gameLogo(S.game, 'hl'), h('span', { class: 'chip' }, gameLabel()));
+  if (gameLabel()) out.push(h('span', { class: 'chip' }, gameLabel()));
   st.headsUp.forEach((x) => out.push(h('span', { class: 'chip soft' }, x.label)));
   st.countdowns.forEach((c) => {
     const n = Math.round((Date.parse(c.date) - Date.parse(today)) / 864e5);
     if (n >= 0) out.push(h('span', { class: 'chip soft' }, c.label + (n === 0 ? ' today' : n === 1 ? ' tomorrow' : ' in ' + n + ' days')));
   });
-  return out.slice(0, 2); // header has room for two; a third would be clipped
+  // header has room for two chips; a third would be clipped. The logo is not a chip, so it never takes a slot.
+  return (gameLabel() ? [gameLogo(S.game, 'hl')] : []).concat(out.slice(0, 2));
 }
 
 function dayCard(k, i, w, events, g) {
