@@ -195,27 +195,30 @@ test('a problem in the feed is logged once, not again by every worker', async ()
 });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(cond, ms = 10_000) { const end = Date.now() + ms; while (!cond()) { if (Date.now() > end) throw new Error('timed out waiting'); await sleep(10); } }
 
 test('calendarSource: an identical refetch keeps the dropped series, a refetch of changed text starts clean', async () => {
   const good = vevent('good', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=DAILY');
   const hang = vevent('hang', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=MINUTELY;BYMONTHDAY=31;BYMONTH=2');
   const other = vevent('other', ':20260101T120000Z', ':20260101T130000Z', 'FREQ=DAILY');
-  let body = feed(hang, good), hits = 0;
+  let body = feed(hang, good), hits = 0, closed = 0;
   const realFetch = globalThis.fetch, realNow = Date.now, warn = console.warn;
   let skew = 0;
   Date.now = () => realNow.call(Date) + skew; // jump past the 5 minute feed cache; real time still passes, the worker limit needs it
-  globalThis.fetch = async () => { hits++; return new Response(body); };
+  // the body reports when it has been read to the end, so the test knows the refetch is done (parse and cache write follow at once)
+  globalThis.fetch = async () => { hits++; const bytes = new TextEncoder().encode(body); let sent = false; return new Response(new ReadableStream({ pull(c) { if (sent) { c.close(); closed++; } else { c.enqueue(bytes); sent = true; } } })); };
   console.warn = () => {};
-  const refetch = async () => { const n = hits; skew += 6 * 60_000; await src('2026-11-22', '2026-11-23'); while (hits === n) await sleep(10); await sleep(100); };
+  const src = calendarSource({ name: 'F', url: 'https://x.test/c.ics', timeoutMs: 1500 });
+  const refetch = async () => { const n = closed; skew += 6 * 60_000; await src('2026-11-22', '2026-11-23'); await until(() => closed > n); await sleep(50); };
   const timed = async (a, b) => { const t = Date.now(); await src(a, b); return Date.now() - t; };
-  const src = calendarSource({ name: 'F', url: 'https://x.test/c.ics', timeoutMs: 1000 });
   try {
-    assert.ok(await timed('2026-11-22', '2026-11-23') >= 900, 'first window waits out the hang');
+    assert.ok(await timed('2026-11-22', '2026-11-23') >= 1400, 'first window waits out the hang');
     await refetch(); // same text again
-    assert.ok(await timed('2026-11-24', '2026-11-25') < 900, 'the dropped series is still skipped');
+    assert.ok(await timed('2026-11-24', '2026-11-25') < 1100, 'the dropped series is still skipped');
     body = feed(hang, good, other);
     await refetch();
-    assert.ok(await timed('2026-11-26', '2026-11-27') >= 900, 'new text: the series is tried (and dropped) again');
+    assert.ok(await timed('2026-11-26', '2026-11-27') >= 1400, 'new text: the series is tried (and dropped) again');
+    assert.equal(hits, 3);
   } finally { globalThis.fetch = realFetch; Date.now = realNow; console.warn = warn; }
 });
 
