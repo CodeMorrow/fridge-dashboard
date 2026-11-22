@@ -25,6 +25,9 @@ fi
 files=(server/.env)
 for f in server/displays.json server/team-logos; do [ -e "$APP_DIR/$f" ] && files+=("$f"); done
 
+# A killed run (SIGKILL, power loss) skips the trap and leaves a secret-bearing .partial behind. Swept first so a failing tar cannot keep them.
+find "$BACKUP_DIR" -maxdepth 1 -type f -name 'fridge-backup-*.tar.gz.partial' -mmin +1440 -delete || say "WARNING: could not sweep old .partial files" >&2
+
 out="$BACKUP_DIR/fridge-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
 tmp="$out.partial"; trap 'rm -f "$tmp"' EXIT   # a failed run never leaves a half archive that looks real
 say "backing up ${files[*]} to $out"
@@ -33,7 +36,5 @@ tar -tzf "$tmp" >/dev/null || die "the new archive does not read back"
 mv "$tmp" "$out"
 
 # Names sort by date, so everything past the newest KEEP is old. Only our own pattern is touched.
-find "$BACKUP_DIR" -maxdepth 1 -name 'fridge-backup-*.tar.gz' | sort -r | tail -n +"$((KEEP + 1))" | xargs -r rm -f
-# A killed run (SIGKILL, power loss) skips the trap and leaves a secret-bearing .partial behind.
-find "$BACKUP_DIR" -maxdepth 1 -name 'fridge-backup-*.tar.gz.partial' -mmin +1440 -delete
+find "$BACKUP_DIR" -maxdepth 1 -type f -name 'fridge-backup-*.tar.gz' | sort -r | tail -n +"$((KEEP + 1))" | xargs -r rm -f || say "WARNING: could not prune old archives" >&2
 say "done; $(find "$BACKUP_DIR" -maxdepth 1 -name 'fridge-backup-*.tar.gz' | wc -l) archive(s) in $BACKUP_DIR"
