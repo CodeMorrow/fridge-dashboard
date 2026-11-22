@@ -1,4 +1,4 @@
-import { h, keyOf, addKey, parts, eventsOn, evTime, longDate, monthDay, DAYS, dow } from '../util.js';
+import { h, keyOf, addKey, deg, parts, eventsOn, evTime, longDate, monthDay, DAYS, dow } from '../util.js';
 import { wx } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
@@ -45,12 +45,12 @@ export function night() {
           h('div', { class: 'lab', style: 'font-size:15px' }, 'Right now'),
           h('div', { class: 'hs grow', style: '--g:18px' }, ico(clear ? 'moon' : wx(cur.code)[0], 72, 1.6), h('div', { style: 'font-size:104px;font-weight:700;line-height:1' }, cur.temp == null ? '–' : Math.round(cur.temp) + '°')),
           h('div', { style: 'font-size:28px;font-weight:700' }, cur.temp == null ? '' : clear ? 'Clear' : wx(cur.code)[1]),
-          h('div', { style: 'font-size:20px;color:var(--mu)' }, cur.hi == null ? '' : 'High ' + cur.hi + '° · Low ' + cur.lo + '°')),
+          h('div', { style: 'font-size:20px;color:var(--mu)' }, cur.hi == null && cur.lo == null ? '' : 'High ' + deg(cur.hi) + ' · Low ' + deg(cur.lo))),
         h('div', { class: 'strip' }, week.map((w) => h('div', { class: 'card' },
           h('div', { style: 'font-size:18px;font-weight:700' }, DAYS[dow(w.date)]),
           h('div', { style: 'margin:6px 0;display:flex;justify-content:center' }, ico(wx(w.code)[0], 30, 1.8)),
-          h('div', { style: 'font-size:22px;font-weight:700' }, w.hi + '°'),
-          h('div', { style: 'font-size:17px;color:var(--mu)' }, w.lo + '°')))))),
+          h('div', { style: 'font-size:22px;font-weight:700' }, deg(w.hi)),
+          h('div', { style: 'font-size:17px;color:var(--mu)' }, deg(w.lo))))))),
     h('div', { class: 'bottom' },
       stat(dinLabel, (st.dinner.week && st.dinner.week[dinKey]) || (dinKey === today && st.dinner.tonight) || '–', 1.3),
       stat('Groceries', left + (left === 1 ? ' item left' : ' items left')),

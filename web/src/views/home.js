@@ -1,4 +1,4 @@
-import { h, keyOf, addKey, dayLabel, longDate, eventsOn, evTime } from '../util.js';
+import { h, keyOf, addKey, dayLabel, deg, longDate, eventsOn, evTime } from '../util.js';
 import { wx } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go } from '../nav.js';
@@ -28,7 +28,7 @@ function dayCard(k, i, w, events, g) {
     h('button', { class: 'btn hd' + (i === 0 ? ' today' : '') + (g.length ? ' game' : '') + (g.length > 1 ? ' split' : ''), type: 'button', onclick: () => go('forecast') },
       h('div', { class: 'dn' }, dayLabel(k)),
       w ? ico(wx(w.code)[0], 30, 1.8) : h('div', { style: 'height:30px' }),
-      h('div', { class: 'tp' }, w ? [w.hi + '° ', h('span', null, w.lo + '°')] : '–')),
+      h('div', { class: 'tp' }, w ? [deg(w.hi) + ' ', h('span', null, deg(w.lo))] : '–')),
     h('div', { class: 'evs' },
       g.length > 0 && h('button', { class: 'btn gtags', type: 'button', 'aria-label': longDate(k) + ', ' + gameNames(g), onclick: () => daySheet(k, events) },
         g.map((id) => h('span', { class: 'grow2' }, gameLogo(id, 'wl'), h('span', { class: 'gtag', style: gameStyle([id]) }, gameTag(id))))),

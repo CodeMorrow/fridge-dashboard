@@ -1,7 +1,7 @@
 import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow, gamesByDay } from '../src/util.js';
+import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow, gamesByDay, deg } from '../src/util.js';
 
 test('Chicago dates: the date changes at Chicago midnight, not UTC midnight', () => {
   assert.equal(keyOf(Date.parse('2026-10-22T04:30:00Z')), '2026-10-21'); // 11:30 PM CDT
@@ -64,4 +64,8 @@ test('out-of-date note: the real age of the data, not the time of the page', () 
   assert.equal(ageText('2026-10-21T15:30:00Z', now), '10:30 AM');
   assert.equal(ageText('2026-10-19T14:05:00Z', now), 'Oct 19 9:05 AM');
   assert.equal(ageText(null, now), 'no data yet');
+});
+
+test('deg: a missing temperature is a dash, zero and negatives are real readings', () => {
+  assert.deepEqual([null, undefined, 0, -3, 71].map(deg), ['–', '–', '0°', '-3°', '71°']);
 });

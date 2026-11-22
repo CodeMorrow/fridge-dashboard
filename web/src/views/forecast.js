@@ -1,4 +1,4 @@
-import { h, keyOf, dayLabel, pad } from '../util.js';
+import { h, keyOf, dayLabel, deg, pad } from '../util.js';
 import { wx } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
@@ -15,8 +15,8 @@ function isNight(x, daily) {
 
 export function forecast() {
   const w = weatherOf(S.st), d = now(), today = keyOf(d);
-  const lo = Math.min.apply(null, w.daily.map((x) => x.lo));
-  const hi = Math.max.apply(null, w.daily.map((x) => x.hi));
+  const lo = Math.min.apply(null, w.daily.map((x) => x.lo).filter((v) => v != null));
+  const hi = Math.max.apply(null, w.daily.map((x) => x.hi).filter((v) => v != null));
   const span = Math.max(hi - lo, 1);
   const cur = today + 'T' + pad(+new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hour12: false }).format(d) % 24) + ':00';
   const later = w.hourly.filter((x) => x.time >= cur).slice(0, 8);
@@ -35,9 +35,9 @@ export function forecast() {
           h('span', { style: 'color:var(--ac)' }, ico(wx(x.code)[0], 30, 1.8)),
           h('div', { class: 'mu', style: 'width:96px;font-size:18px' }, wx(x.code)[1]),
           h('div', { class: 'mu hs', style: 'width:64px;font-size:16px;--g:4px' }, ico('drop', 16, 2), (x.precipChance == null ? '–' : x.precipChance + '%')),
-          h('div', { class: 'mu', style: 'width:36px;text-align:right;font-size:20px' }, x.lo + '°'),
-          h('div', { class: 'track' }, h('div', { class: 'fill', style: 'left:' + Math.round((x.lo - lo) / span * 100) + '%;width:' + Math.max(Math.round((x.hi - x.lo) / span * 100), 4) + '%' })),
-          h('div', { style: 'width:36px;font-size:20px;font-weight:700' }, x.hi + '°'))),
+          h('div', { class: 'mu', style: 'width:36px;text-align:right;font-size:20px' }, deg(x.lo)),
+          h('div', { class: 'track' }, x.lo != null && x.hi != null && h('div', { class: 'fill', style: 'left:' + Math.round((x.lo - lo) / span * 100) + '%;width:' + Math.max(Math.round((x.hi - x.lo) / span * 100), 4) + '%' })),
+          h('div', { style: 'width:36px;font-size:20px;font-weight:700' }, deg(x.hi)))),
         h('div', { class: 'credit' }, 'Weather data by Open-Meteo.com')),
       h('div', { class: 'card none', style: 'width:330px;padding:16px 18px' },
         h('div', { class: 'lab', style: 'height:28px' }, 'Next hours'),
@@ -46,5 +46,5 @@ export function forecast() {
           h('div', { class: 'mu', style: 'width:76px;font-size:18px' }, hourLabel(x.time)),
           h('span', { style: 'color:var(--ac)' }, ico(isNight(x, w.daily) && x.code <= 1 ? 'moon' : wx(x.code)[0], 28, 1.8)),
           h('div', { class: 'grow' }),
-          h('div', { style: 'font-size:22px;font-weight:700' }, Math.round(x.temp) + '°'))))));
+          h('div', { style: 'font-size:22px;font-weight:700' }, x.temp == null ? '–' : Math.round(x.temp) + '°'))))));
 }
