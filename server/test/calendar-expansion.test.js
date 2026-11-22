@@ -182,12 +182,14 @@ test('calendarSource: a window that fails is not retried straight away', async (
 test('a problem in the feed is logged once, not again by every worker', async () => {
   resetLogOnce();
   const text = feed(vevent('good', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=DAILY'), vevent('bad', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=MINUTELY;BYMINUTE=61'));
-  const warns = [], warn = console.warn;
-  console.warn = (m) => warns.push(m);
+  // a worker's own console.warn goes straight to stderr, so watch stderr (the main thread's console.warn ends up there too)
+  const seen = [], write = process.stderr.write;
+  process.stderr.write = (c, ...r) => { seen.push(String(c)); return write.call(process.stderr, c, ...r); };
   try {
     parseIcs(text); // what the fetch does
     await expandBounded(text, '2026-11-22', '2026-11-23', 'c');
     await expandBounded(text, '2026-12-01', '2026-12-02', 'c');
-  } finally { console.warn = warn; }
-  assert.equal(warns.filter((w) => /unreadable/.test(w)).length, 1, warns.join(' | '));
+    await new Promise((r) => setTimeout(r, 200)); // a worker's stderr reaches the main thread a moment later
+  } finally { process.stderr.write = write; }
+  assert.equal(seen.join('').split('unreadable').length - 1, 1, seen.join(''));
 });

@@ -195,7 +195,7 @@ function runWorker(text, fromKey, toKey, calName, skip, timeoutMs) {
       const i = Atomics.load(slot, 0);
       if (i !== last) { last = i; since = Date.now(); } else if (Date.now() - since >= (parsed ? timeoutMs : timeoutMs * 5)) end(() => resolve({ hung: i > 0 ? uids[i - 1] ?? null : null }))();
     }, Math.max(10, Math.min(100, timeoutMs / 4)));
-    w.on('message', (m) => { if (m.warn) logOnce('w:' + m.warn, m.warn); else if (m.uids) { uids = m.uids; parsed = true; since = Date.now(); } else end(resolve)({ out: m.out }); });
+    w.on('message', (m) => { if (typeof m.warn === 'string') logOnce('w:' + m.warn, m.warn); else if (m.uids) { uids = m.uids; parsed = true; since = Date.now(); } else end(resolve)({ out: m.out }); });
     w.on('error', end((e) => reject(new Error(short(e && e.message || e)))));
     w.on('exit', end(() => reject(new Error('calendar expansion stopped unexpectedly'))));
   });
