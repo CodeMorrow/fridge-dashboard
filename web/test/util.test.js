@@ -1,7 +1,7 @@
 import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow, gamesByDay, deg, gameStarts } from '../src/util.js';
+import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow, gamesByDay, deg, gameStarts, dayEntries, cardLines } from '../src/util.js';
 
 test('Chicago dates: the date changes at Chicago midnight, not UTC midnight', () => {
   assert.equal(keyOf(Date.parse('2026-10-22T04:30:00Z')), '2026-10-21'); // 11:30 PM CDT
@@ -79,4 +79,30 @@ test('gameStarts: the earliest timed start per team per day; all-day and team-le
   ]);
   assert.deepEqual(r, { '2026-10-24|husker': '2026-10-24T14:00:00-05:00', '2026-10-25|packer': '2026-10-25T12:00:00-05:00' });
   assert.deepEqual(gameStarts(), {});
+});
+
+test('dayEntries: games and events in time order; all-day and untimed games first, a game before an event at the same minute', () => {
+  const ev = (title, start, allDay) => ({ title, start, allDay: !!allDay });
+  const k = '2026-10-24';
+  const evs = [ev('Birthday party', '2026-10-24T14:00:00-05:00'), ev('Farmers market', '2026-10-24T09:00:00-05:00'), ev('Holiday', k, true)];
+  const kick = { [k + '|husker']: '2026-10-24T11:30:00-05:00' };
+  const name = (x) => x.game || x.ev.title;
+  assert.deepEqual(dayEntries(k, evs, ['husker'], kick).map(name), ['Holiday', 'Farmers market', 'husker', 'Birthday party']); // a game in the middle of the day
+  assert.deepEqual(dayEntries(k, evs, ['husker', 'packer'], kick).map(name), ['packer', 'Holiday', 'Farmers market', 'husker', 'Birthday party']); // packer has no time: first
+  assert.deepEqual(dayEntries(k, [ev('Same minute', '2026-10-24T11:30:00-05:00')], ['husker'], kick).map(name), ['husker', 'Same minute']);
+  assert.deepEqual(dayEntries(k, [], [], {}), []);
+});
+
+test('cardLines: games always show, the earliest events fill the rest, "+N more" counts only events', () => {
+  const g = (id) => ({ game: id }), e = (t) => ({ ev: { title: t } });
+  const names = (r) => r.shown.map((x) => x.game || x.ev.title);
+  assert.deepEqual(names(cardLines([e('a'), e('b')])), ['a', 'b']); // 2 events fit
+  assert.equal(cardLines([e('a'), e('b'), e('c')]).hidden, 1); // 3 events: 2 show, +1
+  assert.deepEqual(names(cardLines([e('a'), g('h'), e('b')])), ['a', 'h', 'b']); // game + 2 events fit (3 lines)
+  const late = cardLines([e('a'), e('b'), g('h')].concat(e('c'))); // a late game among 3 events
+  assert.deepEqual(names(late), ['a', 'h']); assert.equal(late.hidden, 2); // 2 lines: the game keeps its place, the earliest event fills the other
+  const two = cardLines([e('a'), g('p'), e('b'), g('h')]); // two games and 2 events
+  assert.deepEqual(names(two), ['p', 'h']); assert.equal(two.hidden, 2);
+  assert.deepEqual(names(cardLines([g('p'), g('h'), g('x')])), ['p', 'h', 'x']); // three games: all show, no "more"
+  assert.deepEqual(cardLines([]), { shown: [], hidden: 0 });
 });

@@ -107,6 +107,24 @@ export function gameStarts(events) {
   return out;
 }
 
+// A day's lines on a week card: its events and its games, in time order. An all-day event, or a game with no known time, comes first
+// (a game before an all-day event); a game that starts at the same minute as an event comes first. Chrome 61's sort is not stable above
+// 10 items, so ties break on the original position.
+export function dayEntries(k, evs, ids, kick) {
+  const out = evs.map((e, i) => ({ ev: e, at: e.allDay ? -Infinity : Date.parse(e.start), i: ids.length + i }));
+  ids.forEach((id, i) => { const start = kick[k + '|' + id]; out.push({ game: id, start, at: start ? Date.parse(start) : -Infinity, i }); });
+  return out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.i - b.i));
+}
+
+// Which of a week card's entries show. A day with a game has room for 3 lines; otherwise 2. If there are more, 2 lines show and "+N more" takes
+// the rest. Games always show (the card is tinted for them, so a hidden game would be a puzzle); the earliest events fill what is left.
+export function cardLines(entries) {
+  const games = entries.filter((x) => x.game).length;
+  let room = Math.max(0, (entries.length <= (games ? 3 : 2) ? entries.length : 2) - games);
+  const shown = entries.filter((x) => x.game || room-- > 0);
+  return { shown, hidden: entries.length - shown.length };
+}
+
 export function toast(msg) {
   const el = h('div', { class: 'toast' }, msg);
   document.getElementById('stage').appendChild(el);
