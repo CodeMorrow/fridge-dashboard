@@ -63,7 +63,7 @@ test('a MINUTELY series that started years ago still yields events in the window
   assert.ok(expand(parsed, '2026-03-05', '2026-03-12', 'X').length > 0);
 });
 
-test('a feed with hundreds of long-running series expands in a fraction of a full walk (about 0.3 s here; walking every series from its start takes about 9 s)', () => {
+test('a feed with hundreds of long-running series expands within the time budget', () => {
   const events = [];
   for (let i = 0; i < 150; i++) events.push(vevent(`d${i}@t`, ';TZID=America/Chicago:20100101T070000', ';TZID=America/Chicago:20100101T071500', 'FREQ=DAILY'));
   for (let i = 0; i < 300; i++) events.push(vevent(`w${i}@t`, ';TZID=America/Chicago:20120102T180000', ';TZID=America/Chicago:20120102T190000', 'FREQ=WEEKLY;BYDAY=MO,WE'));
@@ -73,7 +73,9 @@ test('a feed with hundreds of long-running series expands in a fraction of a ful
   const week = expand(parsed, '2026-11-19', '2026-11-25', 'X');
   const ms = Date.now() - t0;
   assert.equal(week.filter((e) => e.title.startsWith('d')).length, 150 * 7);
-  assert.ok(ms < 3000, `expanding took ${ms} ms`); // 10x the idle time, so a loaded machine passes; a full walk (~9 s) does not
+  // Measured 2026-11-22: about 0.3 s idle with the skip-ahead, about 9 s walking every series from its start. 3 s tolerates a loaded
+  // machine and still catches the full walk; it does not catch a fast-path slowdown to 1-2 s (the differential test guards correctness).
+  assert.ok(ms < 3000, `expanding took ${ms} ms`);
 });
 
 test('when a window has too many events, the earliest are kept whatever order the feed lists them in', () => {
