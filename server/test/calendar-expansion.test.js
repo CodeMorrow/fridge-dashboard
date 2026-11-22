@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { parseIcs, expand } from '../src/adapters/calendar-ics.js';
 
 const TZ = `BEGIN:VTIMEZONE
@@ -103,4 +104,20 @@ test('a moved instance is listed once whatever zone its RECURRENCE-ID is written
     const days = expand(parsed, '2026-11-19', '2026-11-20', 'X', { full }).filter((e) => e.start.startsWith('2026-11-20'));
     assert.deepEqual(days.map((e) => e.title).sort(), ['moved a@t', 'moved b@t', 'moved c@t', 'moved d@t', 'moved e@t', 'moved f@t'], `full=${full}`);
   }
+});
+
+// ical.js never returns from next() for these (a child process with a timeout, so a regression fails the test instead of hanging the suite)
+test('a MINUTELY/SECONDLY rule whose BYHOUR can never be reached is skipped; reachable ones still expand', () => {
+  const script = `
+    import { parseIcs, expand } from ${JSON.stringify(new URL('../src/adapters/calendar-ics.js', import.meta.url).href)};
+    const rule = process.argv[1];
+    const t = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:h', 'DTSTAMP:20260801T000000Z', 'DTSTART:20200101T000000Z', 'DTEND:20200101T010000Z', 'RRULE:' + rule, 'SUMMARY:h', 'END:VEVENT', 'END:VCALENDAR'].join('\\n');
+    console.log(expand(parseIcs(t), '2026-11-19', '2026-11-22', 'X').length);`;
+  const count = (rule) => {
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', script, rule], { encoding: 'utf8', timeout: 10000 });
+    assert.equal(r.status, 0, rule + ' did not finish: ' + (r.error || r.stderr));
+    return Number(r.stdout.trim().split('\n').pop());
+  };
+  for (const rule of ['FREQ=MINUTELY;INTERVAL=1440;BYHOUR=9,14,22', 'FREQ=MINUTELY;INTERVAL=720;BYHOUR=9', 'FREQ=SECONDLY;INTERVAL=86400;BYHOUR=9']) assert.equal(count(rule), 0, rule);
+  for (const rule of ['FREQ=MINUTELY;INTERVAL=720;BYHOUR=0,12', 'FREQ=MINUTELY;INTERVAL=1440;BYHOUR=0,9', 'FREQ=MINUTELY;INTERVAL=7;BYHOUR=9']) assert.ok(count(rule) > 0, rule);
 });

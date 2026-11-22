@@ -88,6 +88,19 @@ function shape(h, calName) {
 // the INTERVAL alignment, to a week or more before the window. Series with COUNT are small, and monthly/yearly ones are cheap, so they
 // are walked normally. Moved/edited instances and EXDATE/RDATE are unaffected (handled separately). A differential test proves this
 // gives the same events as walking the whole series.
+// ical.js never returns from next() for a MINUTELY/SECONDLY rule whose BYHOUR can't be reached: the clock only visits times of day
+// that are start + j*gcd(step, 1 day), and none of them falls in a listed hour (e.g. every 1440 minutes from 00:00 with BYHOUR=9,14,22).
+// A feed with one would stall the whole server, so such a series is skipped (it could never produce an event anyway).
+function unreachableByHour(rr, s) {
+  if (rr.freq !== 'MINUTELY' && rr.freq !== 'SECONDLY') return false;
+  const hours = rr.getComponent('BYHOUR');
+  if (!hours.length) return false;
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const g = gcd((rr.freq === 'MINUTELY' ? 60 : 1) * (rr.interval || 1), 86400);
+  const at = s.hour * 3600 + s.minute * 60 + s.second;
+  return !hours.some((h) => { const lo = h * 3600; return ((at - lo) % g + g) % g < 3600; });
+}
+
 function fastStart(ev, fromKey, dur) {
   const rr = ev.component.getFirstPropertyValue('rrule');
   const sub = { HOURLY: 3600, MINUTELY: 60, SECONDLY: 1 }[rr && rr.freq];
@@ -130,7 +143,8 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
       const rr = ev.component.getFirstPropertyValue('rrule');
       const until = rr && rr.until ? rr.until.toJSDate().getTime() : null;
       // A series that ended before the window has nothing to expand; its moved instances are picked up below.
-      if (until === null || until >= from - dur - 864e5) {
+      if (rr && unreachableByHour(rr, ev.startDate)) logOnce('byhour:' + uidOf(ev.component), `calendar: skipped series ${uidOf(ev.component)}: its BYHOUR can never match`);
+      else if (until === null || until >= from - dur - 864e5) {
         const it = ev.iterator(opts.full ? undefined : fastStart(ev, fromKey, dur)); // opts.full: walk from the start (tests compare the two)
         let next, n = 0;
         while ((next = it.next())) {
