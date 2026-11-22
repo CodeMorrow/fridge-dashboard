@@ -1,7 +1,7 @@
 import { toasts, toastEls } from './dom-stub.js';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { S, setState, init, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue, find as resolve } from '../src/store.js';
+import { S, setState, init, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue, find as resolve, findOrGone } from '../src/store.js';
 
 // A small fake of the dashboard server, with delays and failures we control.
 let db, log, fail, failOnce, delay, stateDelay, repeating, n, stateNow, stateUpdatedAt, hang, releaseHang, stateGets, completedDueNull;
@@ -327,10 +327,9 @@ test('after a failed add, its stale id gives no second toast', async () => {
 test('keyboard round trip: a sheet opened on a temp id re-opens with the real id and the rename lands', async () => {
   const p = addItem('groceries', 'Bread');
   const tmpId = items()[2].id; // the sheet opens on this
-  assert.ok(resolve('groceries', tmpId));
   await p; // the add resolves while the keyboard is up
   refreshed();
-  const row = resolve('groceries', tmpId); // editSheet(list, id, draft) on return
+  const row = findOrGone('groceries', tmpId, 'edit that item'); // what editSheet does on return
   assert.equal(row.id, 'real1');
   refreshed();
   await rename('groceries', row.id, 'Rye'); // real id from then on
@@ -338,10 +337,27 @@ test('keyboard round trip: a sheet opened on a temp id re-opens with the real id
   assert.equal(toasts.length, 0);
 });
 
-test('past the 200 cap, links to rows still on the list are kept', async () => {
+test('keyboard round trip: a row that vanished meanwhile toasts once; a failed add stays silent', async () => {
+  assert.equal(findOrGone('groceries', 'vanished', 'edit that item'), undefined);
+  assert.equal(findOrGone('groceries', 'vanished', 'edit that item'), undefined);
+  assert.equal(toasts.length, 1);
+  assert.match(toasts[0], /Couldn't edit that item: that item isn't on the list any more/);
+  fail = 'POST';
   const p = addItem('groceries', 'Bread');
   const tmpId = items()[2].id;
   await p;
-  for (let i = 0; i < 205; i++) await addItem('groceries', 'x' + i);
-  assert.equal(resolve('groceries', tmpId).id, 'real1');
+  assert.equal(toasts.length, 2); // "Couldn't add Bread"
+  assert.equal(findOrGone('groceries', tmpId, 'edit that item'), undefined);
+  assert.equal(toasts.length, 2);
+});
+
+test('with no cap, the oldest and the newest links both still work after 250 adds', async () => {
+  const p = addItem('groceries', 'Bread');
+  const first = items()[2].id;
+  await p;
+  let last;
+  for (let i = 0; i < 250; i++) { const q = addItem('groceries', 'x' + i); last = items()[items().length - 1].id; await q; }
+  assert.equal(resolve('groceries', first).id, 'real1');
+  assert.ok(resolve('groceries', last));
+  assert.notEqual(resolve('groceries', last).id, last);
 });

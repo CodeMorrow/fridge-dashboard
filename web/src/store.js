@@ -89,10 +89,8 @@ const write = (fn) => {
   return fn().then((r) => { done(); return r; }, (e) => { done(); throw e; });
 };
 // A sheet opened on a new row still holds its temporary id. Row objects are replaced by every refresh, so the link lives here, not on the row.
-// shortcut: past 200 entries the oldest link whose row is gone is dropped; links to rows still on screen are kept, so the map is bounded by the row count. Revisit if rows ever number in the thousands.
+// shortcut: moved and failedAdds are unbounded for the life of the page (a tiny string pair per add); fine because the page reloads nightly. Cap them only if a page can live for weeks.
 const moved = new Map(), failedAdds = new Set();
-const live = (id) => Object.keys(S.st.lists).some((l) => items(l).some((i) => i.id === id));
-const remember = (m, k, v) => { m.set(k, v); if (m.size > 200) for (const [a, b] of m) if (!live(b)) { m.delete(a); break; } };
 export const find = (l, id) => { const real = moved.get(id) || id; return items(l).find((i) => i.id === real); };
 // Said at most once per second per item, since one Save runs several edits in a row; silent for an add that already said it failed.
 let goneId = null, goneAt = 0;
@@ -101,6 +99,8 @@ function gone(id, what) {
   goneId = id; goneAt = Date.now();
   toast("Couldn't " + what + ": that item isn't on the list any more");
 }
+// The row for an id, or (after one truthful toast) nothing.
+export function findOrGone(l, id, what) { const it = find(l, id); if (!it) gone(id, what); return it; }
 const isTemp = (it) => String(it.id).indexOf('tmp') === 0;
 
 export async function addItem(list, content, sectionId) {
@@ -111,7 +111,7 @@ export async function addItem(list, content, sectionId) {
   tmp.pending = write(() => req('POST', '/api/lists/' + list + '/items', sectionId ? { content, sectionId } : { content }));
   try {
     const r = await tmp.pending;
-    remember(moved, tmp.id, r.id);
+    moved.set(tmp.id, r.id);
     tmp.id = r.id; // only the id (and date) from the reply: a rename or check made while the add was out must stay on screen
     if (r.due !== undefined) tmp.due = r.due;
     if (S.srv && S.srv[list]) S.srv[list][tmp.id] = { content: r.content === undefined ? content : r.content, checked: !!r.checked, due: r.due === undefined ? null : r.due, sectionId: r.sectionId === undefined ? sectionId || null : r.sectionId };
@@ -119,7 +119,6 @@ export async function addItem(list, content, sectionId) {
     const arr = items(list), i = arr.indexOf(tmp);
     if (i >= 0) arr.splice(i, 1); // never splice(-1): that would remove the last real row
     failedAdds.add(tmp.id);
-    if (failedAdds.size > 200) failedAdds.delete(failedAdds.values().next().value);
     toast("Couldn't add " + content);
   }
   delete tmp.pending;
@@ -127,8 +126,8 @@ export async function addItem(list, content, sectionId) {
 }
 
 async function change(list, id, patch, call) {
-  const it = find(list, id);
-  if (!it) { gone(id, 'save that change'); return null; }
+  const it = findOrGone(list, id, 'save that change');
+  if (!it) return null;
   const old = {};
   for (const k in patch) { old[k] = it[k]; it[k] = patch[k]; }
   emit('local');
@@ -176,8 +175,8 @@ let held = null;
 export function remove(list, id, ms = UNDO_MS) {
   if (held) held();
   const arr = items(list);
-  const it = find(list, id);
-  if (!it) { gone(id, 'delete'); return Promise.resolve(); }
+  const it = findOrGone(list, id, 'delete');
+  if (!it) return Promise.resolve();
   const at = arr.indexOf(it);
   arr.splice(at, 1);
   it.removed = true; // queued edits for this item are dropped

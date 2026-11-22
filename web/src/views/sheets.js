@@ -1,5 +1,5 @@
 import { h, fmtTime, evStartKey, evEndKey, evTime, longDate, monthDay, keyOf, addKey, eventsOn } from '../util.js';
-import { S, now, rename, setDue, setSection, remove, find } from '../store.js';
+import { S, now, rename, setDue, setSection, remove, findOrGone } from '../store.js';
 import { N, go, openSheet, closeSheet } from '../nav.js';
 import { ico, dueLabel } from './shared.js';
 
@@ -26,7 +26,7 @@ export function daySheet(k, events) {
 
 // Rename / delete (and due date for to-dos). `draft` carries edits across a trip to the keyboard.
 export function editSheet(list, id, draft) {
-  const item = find(list, id);
+  const item = findOrGone(list, id, 'edit that item');
   if (!item) return;
   id = item.id; // the real id from here on, so the keyboard round trip and Delete use it
   const d = draft || { name: item.content, due: item.due, sectionId: item.sectionId || null };
