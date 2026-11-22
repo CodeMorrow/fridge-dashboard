@@ -287,3 +287,20 @@ test('remove without Undo: the delete is sent when the window ends; a second del
   assert.equal(log.filter((l) => /^DELETE/.test(l)).length, 2);
   assert.deepEqual(items(), []);
 });
+
+test('a stale temporary id still edits and deletes the new row after the server answered', async () => {
+  const p = addItem('groceries', 'Bread');
+  const tmpId = items()[2].id;
+  await p;
+  await rename('groceries', tmpId, 'Rye');
+  assert.equal(find('real1').content, 'Rye');
+  assert.equal(db.find((x) => x.id === 'real1').content, 'Rye');
+  await remove('groceries', tmpId, 0);
+  assert.equal(find('real1'), undefined);
+  assert.equal(db.find((x) => x.id === 'real1'), undefined);
+});
+
+test('editing an item that is truly gone toasts instead of failing silently', async () => {
+  await rename('groceries', 'nope', 'x');
+  assert.equal(toasts.length, 1);
+});

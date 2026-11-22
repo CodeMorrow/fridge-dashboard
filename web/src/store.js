@@ -88,6 +88,8 @@ const write = (fn) => {
   const done = () => { busy--; wseq++; refreshSoon(); };
   return fn().then((r) => { done(); return r; }, (e) => { done(); throw e; });
 };
+// A sheet opened on a new row still holds its temporary id; the row remembers it (was) so that id keeps resolving after the swap.
+const find = (l, id) => items(l).find((i) => i.id === id || i.was === id);
 const isTemp = (it) => String(it.id).indexOf('tmp') === 0;
 
 export async function addItem(list, content, sectionId) {
@@ -98,6 +100,7 @@ export async function addItem(list, content, sectionId) {
   tmp.pending = write(() => req('POST', '/api/lists/' + list + '/items', sectionId ? { content, sectionId } : { content }));
   try {
     const r = await tmp.pending;
+    tmp.was = tmp.id;
     tmp.id = r.id; // only the id (and date) from the reply: a rename or check made while the add was out must stay on screen
     if (r.due !== undefined) tmp.due = r.due;
     if (S.srv && S.srv[list]) S.srv[list][tmp.id] = { content: r.content === undefined ? content : r.content, checked: !!r.checked, due: r.due === undefined ? null : r.due, sectionId: r.sectionId === undefined ? sectionId || null : r.sectionId };
@@ -111,8 +114,8 @@ export async function addItem(list, content, sectionId) {
 }
 
 async function change(list, id, patch, call) {
-  const it = items(list).find((i) => i.id === id);
-  if (!it) return null;
+  const it = find(list, id);
+  if (!it) { toast("Couldn't save that change: the item is gone"); return null; }
   const old = {};
   for (const k in patch) { old[k] = it[k]; it[k] = patch[k]; }
   emit('local');
@@ -141,7 +144,7 @@ const url = (l, id, tail) => '/api/lists/' + l + '/items/' + id + (tail || '');
 
 export async function setChecked(l, id, checked) {
   const r = await change(l, id, { checked }, (i) => req('POST', url(l, i, checked ? '/check' : '/uncheck')));
-  const it = items(l).find((i) => i.id === id);
+  const it = find(l, id);
   if (r && it && checked && r.checked === false) { // a repeating task: Todoist rescheduled it instead of completing it
     it.checked = false;
     if (r.due !== undefined) it.due = r.due;
@@ -160,8 +163,8 @@ let held = null;
 export function remove(list, id, ms = UNDO_MS) {
   if (held) held();
   const arr = items(list);
-  const it = arr.find((x) => x.id === id);
-  if (!it) return Promise.resolve();
+  const it = find(list, id);
+  if (!it) { toast("Couldn't delete: the item is gone"); return Promise.resolve(); }
   const at = arr.indexOf(it);
   arr.splice(at, 1);
   it.removed = true; // queued edits for this item are dropped
