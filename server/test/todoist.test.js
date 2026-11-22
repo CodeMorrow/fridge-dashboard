@@ -39,6 +39,7 @@ function fakeTodoist() {
     }
     if (method === 'GET' && path === '/tasks/completed/by_completion_date') {
       f.lastCompletedQuery = Object.fromEntries(u.searchParams);
+      if (f.failCompleted) return json(403, { error: 'forbidden' });
       return json(200, { items: f.completed.filter((c) => c.project_id === u.searchParams.get('project_id')) }); // next_cursor omitted at the end
     }
     if (method === 'POST' && path === '/tasks') { const t = task('t' + f.n++, body.content, body.project_id, { section_id: body.section_id || null }); f.tasks.push(t); return json(200, t); }
@@ -182,6 +183,19 @@ test('lists: made-up ids cannot multiply Todoist requests (forced reloads are ra
   for (let i = 0; i < 20; i++) await assert.rejects(lists.check('groceries', 'bogus' + i, true), (e) => e.status === 404);
   for (let i = 0; i < 20; i++) assert.equal(await lists.sectionOk('groceries', 'nope' + i), false);
   assert.ok(f.calls.length - before <= 8, `used ${f.calls.length - before} upstream calls for 40 bad requests`);
+});
+
+test('lists: a refused completed-today read still shows open tasks, and is logged once per list', async () => {
+  resetProblemLog();
+  const f = fakeTodoist();
+  f.failCompleted = true;
+  f.seed('a', 'Eggs', 'pg');
+  const { lists } = setup(f);
+  const log = mock.method(console, 'error', () => {});
+  let value;
+  try { for (let i = 0; i < 3; i++) ({ value } = await lists.snapshot()); } finally { log.mock.restore(); }
+  assert.deepEqual(value.groceries.items.map((i) => i.content), ['Eggs']);
+  assert.deepEqual(log.mock.calls.map((c) => c.arguments[0]).filter((a) => a.startsWith('todoist done')), ['todoist done groceries:', 'todoist done todos:']);
 });
 
 test('lists: a section created on a phone is picked up without waiting for the 5-minute cache', async () => {
