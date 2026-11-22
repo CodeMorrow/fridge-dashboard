@@ -20,4 +20,9 @@ test('nest: sub-tasks follow their parent; one whose parent is missing stays a n
   assert.deepEqual(nest([p, q, k1, orphan, k2]), [[p, 0], [k1, 1], [k2, 1], [q, 0], [orphan, 0]]);
 });
 
+test('nest: a sub-sub-task is kept (shown at the sub-task indent), and ids named like object keys are plain ids', () => {
+  const p = { id: 'p' }, k = { id: 'k', parentId: 'p' }, g = { id: 'g', parentId: 'k' }, c = { id: 'c', parentId: 'constructor' };
+  assert.deepEqual(nest([p, k, g, c]), [[p, 0], [k, 1], [g, 1], [c, 0]]);
+});
+
 test('nest: empty input gives no rows', () => assert.deepEqual(nest([]), []));
