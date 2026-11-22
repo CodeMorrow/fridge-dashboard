@@ -277,6 +277,28 @@ test('lists: a UTC due datetime shows its Chicago date; plain dates and floating
   assert.deepEqual(value.groceries.items.map((i) => i.due), ['2026-11-21', '2026-11-21', '2026-11-22', '2026-11-22']);
 });
 
+test('lists: a section created on a phone is found by sectionOk even after load() used its own refetch', async () => {
+  const f = fakeTodoist();
+  const { lists } = setup(f);
+  await lists.snapshot(); // meta cached with no sections
+  f.sections.push({ id: 'sNew', name: 'Target', project_id: 'pg', section_order: 1 });
+  f.seed('9', 'Socks', 'pg', { section_id: 'sNew' });
+  await lists.check('groceries', '9', true).catch(() => {}); // forces a reload: load() refetches the sections and spends its budget
+  f.sections.push({ id: 'sNewer', name: 'Later', project_id: 'pg', section_order: 2 });
+  assert.equal(await lists.sectionOk('groceries', 'sNewer'), true);
+});
+
+test('lists: a failed completed-today read still shows the open tasks', async () => {
+  const f = fakeTodoist();
+  f.seed('a', 'Eggs', 'pg');
+  const real = f.fetch;
+  f.fetch = async (url, init) => (/completed/.test(url) ? json(403, { error: 'Forbidden', http_code: 403 }) : real(url, init));
+  const { lists } = setup(f);
+  const { value } = await lists.snapshot();
+  assert.deepEqual(value.groceries.items.map((i) => i.id), ['a']);
+  assert.notEqual(lists.status(), 'down');
+});
+
 test('lists: an add whose answer is lost is found, not duplicated; a refused add (4xx) is not searched for', async () => {
   const f = fakeTodoist();
   const { lists } = setup(f);

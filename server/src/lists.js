@@ -51,7 +51,8 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
 
   async function load(name) {
     const today = keyOf(now());
-    const [active, done] = await Promise.all([td.activeTasks(projects[name]), td.completedBetween(projects[name], dayStart(today), dayStart(addKey(today, 1)))]);
+    // completed-today may be refused (e.g. 403 on a free account): open tasks still show, just without struck-through ones
+    const [active, done] = await Promise.all([td.activeTasks(projects[name]), td.completedBetween(projects[name], dayStart(today), dayStart(addKey(today, 1))).catch(() => [])]);
     let m;
     try { m = await getMeta(name); } catch { m = { viewStyle: 'list', sections: [] }; } // shown as one plain list until the layout loads
     // a task in a section we don't know (created on a phone): refetch the sections, but at most every 30 s (an archived section would repeat this forever)
@@ -108,7 +109,7 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
       const inTime = (p) => Promise.race([p, new Promise((_, rej) => { late.throwIfAborted(); late.addEventListener('abort', () => rej(late.reason)); })]);
       let m;
       try { m = await inTime(getMeta(name)); } catch (e) { throw apiError(502, 'sections unavailable: ' + e.message); } // not "unknown section": we simply can't tell right now
-      if (!m.sections.some((s) => s.id === sid) && mayForce('meta:' + name)) { meta[name].reset(); try { m = await inTime(getMeta(name)); } catch { /* keep what we had */ } }
+      if (!m.sections.some((s) => s.id === sid) && mayForce('sectionOk:' + name)) { meta[name].reset(); try { m = await inTime(getMeta(name)); } catch { /* keep what we had */ } }
       return m.sections.some((s) => s.id === sid);
     },
     // If the request may have reached Todoist even though no answer came back (timeout, dropped connection, 5xx), look for the new task
