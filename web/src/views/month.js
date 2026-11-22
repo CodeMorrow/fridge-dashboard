@@ -1,4 +1,4 @@
-import { h, keyOf, addKey, dow, dayNum, bucketByDay, fmtTime, longDate, MONTHS_LONG, DAYS, pad } from '../util.js';
+import { h, keyOf, monthLines, addKey, dow, dayNum, bucketByDay, fmtTime, longDate, MONTHS_LONG, DAYS, pad } from '../util.js';
 import { now, calendar } from '../store.js';
 import { N, go } from '../nav.js';
 import { clock, pill, roundBtn } from './shared.js';
@@ -37,14 +37,15 @@ export function month() {
     const out = k.slice(0, 7) !== ym;
     const evs = out ? [] : params.byDay[k] || [];
     const g = out ? [] : params.games[k] || [];
-    const room = Math.max(0, 2 - g.length); // two lines per cell, tags first
+    const { shown, more } = monthLines(rows, g.length, evs.length);
     cells.push(h('button', { class: 'btn cell' + (out ? ' out' : '') + (k === today ? ' today' : '') + (g.length ? ' game' : ''), style: g.length ? gameStyle(g) : null,
       type: 'button', 'aria-label': longDate(k) + (g.length ? ', ' + gameNames(g) : ''), onclick: () => daySheet(k, events) },
+      h('span', { class: 'ci' },
       h('span', { class: 'num' + (k === today ? ' today' : '') }, dayNum(k)),
       g.length > 0 && h('span', { class: 'ml' }, g.map((id) => gameLogo(id, 'mlg'))),
       g.map((id) => h('span', { class: 'ev gtag', style: gameStyle([id]) }, gameTag(id))),
-      evs.slice(0, room).map((e) => h('span', { class: 'ev' }, short(e))),
-      evs.length > room && h('span', { class: 'more' }, '+' + (evs.length - room) + ' more')));
+      evs.slice(0, shown).map((e) => h('span', { class: 'ev' }, short(e))),
+      more > 0 && h('span', { class: 'more' }, '+' + more + ' more'))));
   }
   const go2 = (n) => () => go('month', { ym: shiftMonth(ym, n) });
   return h('div', { class: 'screen' },
