@@ -284,9 +284,10 @@ test('lists: a UTC due datetime shows its Chicago date; plain dates and floating
   f.seed('b', 'B', 'pg', { due: { date: '2026-11-22T02:00:00.000000+00:00' } });
   f.seed('c', 'C', 'pg', { due: { date: '2026-11-22T02:00:00' } });
   f.seed('d', 'D', 'pg', { due: { date: '2026-11-22' } });
+  f.seed('e', 'E', 'pg', { due: { date: '2026-11-23T02:00:00+25:99' } }); // unparseable offset: falls back to the written date
   const { lists } = setup(f);
   const { value } = await lists.snapshot();
-  assert.deepEqual(value.groceries.items.map((i) => i.due), ['2026-11-21', '2026-11-21', '2026-11-22', '2026-11-22']);
+  assert.deepEqual(value.groceries.items.map((i) => i.due), ['2026-11-21', '2026-11-21', '2026-11-22', '2026-11-22', '2026-11-23']);
 });
 
 test('lists: a section created on a phone is found by sectionOk even after load() used its own refetch', async () => {
