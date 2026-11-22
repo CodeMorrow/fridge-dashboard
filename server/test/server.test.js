@@ -24,7 +24,7 @@ test('display profile found and unknown 404s', async () => {
   assert.equal(fridge.layout, 'C');
   assert.deepEqual(fridge.teams, [{ id: 'husker', priority: 1 }, { id: 'packer', priority: 2 }]); // the page picks the winner of a two-game day
   assert.equal((await fetch(`${base}/api/display/nope`)).status, 404);
-  for (const k of ['constructor', '__proto__', 'toString']) assert.equal((await fetch(`${base}/api/display/${k}`)).status, 404, k); // inherited keys are not displays
+  for (const k of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) assert.equal((await fetch(`${base}/api/display/${k}`)).status, 404, k); // inherited keys are not displays
 });
 
 test('static path traversal is refused', async () => {
