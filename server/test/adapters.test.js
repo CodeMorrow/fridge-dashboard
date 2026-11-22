@@ -466,3 +466,10 @@ test('a TZID that names an inherited key reads as Chicago time in a whole feed, 
   assert.deepEqual(start('Pacific Standard Time'), ['2026-11-20T17:00:00.000Z']); // 09:00 PST: not the Chicago fallback
   assert.equal(zoneFor('Pacific Standard Time'), 'America/Los_Angeles');
 });
+
+test('ics: a feed with two VCALENDAR blocks keeps the events of both', () => {
+  const ev = (u) => `BEGIN:VEVENT\r\nUID:${u}\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20261120T100000Z\r\nSUMMARY:${u}\r\nEND:VEVENT`;
+  const cal = (e) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${e}\r\nEND:VCALENDAR\r\n`;
+  const evs = expand(parseIcs(cal(ev('a')) + cal(ev('b'))), '2026-11-20', '2026-11-20', 'X');
+  assert.deepEqual(evs.map((e) => e.title).sort(), ['a', 'b']);
+});

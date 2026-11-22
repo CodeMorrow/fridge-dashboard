@@ -23,7 +23,7 @@ const uidOf = (comp) => short(comp.getFirstPropertyValue('uid') || '?', 60);
 export function parseIcs(text) {
   text = text.replace(/^\uFEFF/, ''); // a UTF-8 byte-order mark would make the parser fail on the first line
   let root;
-  try { root = new ICAL.Component(ICAL.parse(text)); } catch (e) { root = new ICAL.Component(ICAL.parse(dropUnreadable(text))); } // some block has text the parser rejects; retried once, never recursively
+  try { const j = ICAL.parse(text); if (Array.isArray(j[0])) throw new Error('several calendars'); root = new ICAL.Component(j); } catch (e) { root = new ICAL.Component(ICAL.parse(dropUnreadable(text))); } // some block has text the parser rejects; retried once, never recursively
   root.getAllSubcomponents('vtimezone').forEach((z) => { try { ICAL.TimezoneService.register(z); } catch (e) { logOnce('vtz', `calendar: a time zone definition was ignored: ${short(e.message)}`); } });
   const masters = [], byUid = Object.create(null), lone = [], exceptions = [];
   root.getAllSubcomponents('vevent').forEach((c) => {
