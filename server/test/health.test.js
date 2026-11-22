@@ -32,6 +32,6 @@ test('health: a source that never answers cannot hold the answer past about 3 s'
     const took = Date.now() - t;
     assert.equal(h.ok, true);
     assert.equal(h.upstream.calendar, 'down');
-    assert.ok(took >= 2500 && took < 10000, `took ${took} ms`);
+    assert.ok(took >= 2500 && took < 6000, `took ${took} ms`);
   } finally { await stop(p); }
 });
