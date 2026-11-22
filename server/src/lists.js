@@ -2,6 +2,7 @@
 import { cached } from './cache.js';
 import { dayStart, keyOf, addKey } from './tz.js';
 import { apiError } from './adapters/todoist.js';
+import { logProblem } from './data.js';
 
 const notFound = () => apiError(404, 'no such item');
 
@@ -95,7 +96,7 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
       const lists = {};
       let bad = 0, stale = false;
       results.forEach((r, i) => {
-        if (r.status === 'fulfilled') { lists[names[i]] = r.value.value; stale = stale || r.value.stale; } else { bad++; lists[names[i]] = { projectId: projects[names[i]], viewStyle: 'list', sections: [], items: [] }; console.error('todoist:', r.reason.message); }
+        if (r.status === 'fulfilled') { lists[names[i]] = r.value.value; stale = stale || r.value.stale; } else { bad++; lists[names[i]] = { projectId: projects[names[i]], viewStyle: 'list', sections: [], items: [] }; logProblem('todoist', r.reason); }
       });
       status = bad === names.length ? 'down' : bad || stale ? 'stale' : 'ok';
       const ats = results.filter((r) => r.status === 'fulfilled').map((r) => r.value.at).filter(Boolean);

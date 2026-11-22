@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createTodoist } from '../src/adapters/todoist.js';
 import { createTodoistLists } from '../src/lists.js';
 import { parseTodoist } from '../src/config.js';
+import { resetProblemLog } from '../src/data.js';
 
 const TOKEN = 'tok_secret_123';
 const json = (status, body) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -264,6 +265,17 @@ test('lists: if the read after a check fails, the answer follows the request, no
     return res;
   };
   assert.deepEqual(await lists.check('groceries', 'a', true), { id: 'a', checked: true, due: null });
+});
+
+test('lists: a repeated Todoist failure is logged once, not on every poll', async () => {
+  resetProblemLog();
+  const f = fakeTodoist();
+  f.fail = true;
+  const { lists } = setup(f);
+  const log = mock.method(console, 'error', () => {});
+  try { for (let i = 0; i < 3; i++) await lists.snapshot(); } finally { log.mock.restore(); }
+  assert.equal(log.mock.calls.length, 1);
+  assert.equal(log.mock.calls[0].arguments[0], 'todoist:');
 });
 
 test('lists: a UTC due datetime shows its Chicago date; plain dates and floating times are unchanged', async () => {
