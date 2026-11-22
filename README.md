@@ -7,7 +7,7 @@ Touchscreen family dashboard for a 15.6" Android photo frame, served by a small 
 ```
 npm install
 npm run dev     # server on :8080 (node --watch) + Vite on :5173, /api proxied
-npm test        # server tests
+npm test        # server and web tests
 npm run build && npm start   # production-style: server serves web/dist
 ```
 

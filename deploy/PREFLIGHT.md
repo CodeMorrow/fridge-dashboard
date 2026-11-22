@@ -29,7 +29,7 @@ Rule for the whole phase: you are at the machine, we stop at the first surprise,
 4. Disk use: flash drive for the system, hard drive for nightly backups and, if wanted, photos.
 
 ## E. To build as PRs before the wipe
-1. `deploy/install-linux.sh`: Node 24 LTS, `fridge` user, `/opt/fridge-dashboard`, `npm ci --omit=dev`, web build, systemd unit with `Restart=always`.
+1. `deploy/install-linux.sh`: Node 24 LTS, `fridge` user, `/opt/fridge-dashboard`, `npm ci`, web build, `npm prune --omit=dev`, systemd unit with `Restart=always`.
 2. `ufw`: SSH from the main network, dashboard port from the frame's network, SSH key login only.
 3. Nightly backup job.
 4. README section: reboot, restore, rotate secrets.
