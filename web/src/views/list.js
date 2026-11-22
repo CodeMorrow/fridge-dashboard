@@ -15,7 +15,7 @@ export function layoutOf(name) {
   return vs === 'board' ? 'columns' : vs === 'calendar' ? 'agenda' : 'grouped';
 }
 
-// sub-tasks sit right under their parent; deeper levels are shown at the same indent, so none vanish. A sub-task whose parent isn't in the group is a normal row.
+// sub-tasks sit right under their parent; deeper levels are shown at the same indent. A parent loop (a task that is its own ancestor; Todoist does not produce one) is still not shown. A sub-task whose parent isn't in the group is a normal row.
 export function nest(items) {
   const ids = Object.create(null), kids = Object.create(null);
   items.forEach((i) => { ids[i.id] = 1; });
