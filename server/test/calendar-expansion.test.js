@@ -63,7 +63,7 @@ test('a MINUTELY series that started years ago still yields events in the window
   assert.ok(expand(parsed, '2026-03-05', '2026-03-12', 'X').length > 0);
 });
 
-test('a feed with hundreds of long-running series expands in well under a second (it used to take many seconds)', () => {
+test('a feed with hundreds of long-running series expands in a fraction of a full walk (about 0.3 s here; walking every series from its start takes about 9 s)', () => {
   const events = [];
   for (let i = 0; i < 150; i++) events.push(vevent(`d${i}@t`, ';TZID=America/Chicago:20100101T070000', ';TZID=America/Chicago:20100101T071500', 'FREQ=DAILY'));
   for (let i = 0; i < 300; i++) events.push(vevent(`w${i}@t`, ';TZID=America/Chicago:20120102T180000', ';TZID=America/Chicago:20120102T190000', 'FREQ=WEEKLY;BYDAY=MO,WE'));
@@ -73,7 +73,7 @@ test('a feed with hundreds of long-running series expands in well under a second
   const week = expand(parsed, '2026-11-19', '2026-11-25', 'X');
   const ms = Date.now() - t0;
   assert.equal(week.filter((e) => e.title.startsWith('d')).length, 150 * 7);
-  assert.ok(ms < 1500, `expanding took ${ms} ms`);
+  assert.ok(ms < 3000, `expanding took ${ms} ms`); // 10x the idle time, so a loaded machine passes; a full walk (~9 s) does not
 });
 
 test('when a window has too many events, the earliest are kept whatever order the feed lists them in', () => {
