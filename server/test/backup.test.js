@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, statSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, statSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,5 +58,21 @@ test('KEEP with a leading zero is read as decimal', () => {
     for (let i = 1; i <= 12; i++) writeFileSync(join(t.out, `fridge-backup-20260101-0000${String(i).padStart(2, '0')}.tar.gz`), 'old');
     assert.equal(t.run({ KEEP: '08' }).status, 0);
     assert.equal(t.list().length, 8);
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
+
+test('backup prunes stale .partial files of our own name only', () => {
+  const t = setup();
+  try {
+    const old = new Date(Date.now() - 3 * 86400e3);
+    for (const n of ['fridge-backup-20260101-000001.tar.gz.partial', 'other.tar.gz.partial']) {
+      writeFileSync(join(t.out, n), 'x'); utimesSync(join(t.out, n), old, old);
+    }
+    writeFileSync(join(t.out, 'fridge-backup-20260102-000001.tar.gz.partial'), 'fresh');
+    assert.equal(t.run().status, 0);
+    const names = t.list();
+    assert.ok(!names.includes('fridge-backup-20260101-000001.tar.gz.partial'));
+    assert.ok(names.includes('other.tar.gz.partial'));
+    assert.ok(names.includes('fridge-backup-20260102-000001.tar.gz.partial'));
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });

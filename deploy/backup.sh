@@ -30,4 +30,6 @@ mv "$tmp" "$out"
 
 # Names sort by date, so everything past the newest KEEP is old. Only our own pattern is touched.
 find "$BACKUP_DIR" -maxdepth 1 -name 'fridge-backup-*.tar.gz' | sort -r | tail -n +"$((KEEP + 1))" | xargs -r rm -f
+# A killed run (SIGKILL, power loss) skips the trap and leaves a secret-bearing .partial behind.
+find "$BACKUP_DIR" -maxdepth 1 -name 'fridge-backup-*.tar.gz.partial' -mmin +1440 -delete
 say "done; $(find "$BACKUP_DIR" -maxdepth 1 -name 'fridge-backup-*.tar.gz' | wc -l) archive(s) in $BACKUP_DIR"
