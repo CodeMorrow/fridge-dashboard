@@ -25,6 +25,8 @@ function add(el, kids) {
 
 const TZ = 'America/Chicago';
 const dtf = new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hour12: false });
+// a temperature for display; a missing reading is a dash, never the text "null°"
+export const deg = (v) => (v == null ? '–' : v + '°');
 export const pad = (n) => (n < 10 ? '0' : '') + n;
 export function parts(d) {
   const o = {};
