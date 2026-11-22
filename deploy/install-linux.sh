@@ -4,7 +4,7 @@
 # Safe to re-run: it updates the code, keeps server/.env, and restarts the service.
 # Optional firewall (skipped unless BOTH are set; read the note below first):
 #   sudo SSH_ALLOW=192.168.1.0/24 APP_ALLOW=192.168.50.0/24 deploy/install-linux.sh
-# Other settings: NODE_VERSION (default below), APP_DIR (default /opt/fridge-dashboard), BACKUP_DIR (default /var/backups/fridge-dashboard).
+# Other settings: NODE_VERSION (default below), APP_DIR (default /opt/fridge-dashboard), BACKUP_DIR (default /var/backups/fridge-dashboard; a custom one must already exist, or set BACKUP_CREATE_DIR=1).
 set -euo pipefail
 unset NODE_ENV   # a NODE_ENV=production in root's shell would make npm ci skip the build tools
 
@@ -93,7 +93,10 @@ WantedBy=multi-user.target
 UNIT
 
 # Nightly backup at 03:30 (after the frame's 3 AM reload). Persistent: a run missed while powered off happens at next boot.
-echo "NOTE: creating $BACKUP_DIR now (install time only). If it is an external drive, make sure it is mounted first (fstab with nofail); nightly backups refuse to run if the folder is missing."
+# A custom BACKUP_DIR that is missing is probably an unmounted drive; mkdir would fill the root disk instead.
+if [ ! -d "$BACKUP_DIR" ] && [ "$BACKUP_DIR" != /var/backups/fridge-dashboard ] && [ "${BACKUP_CREATE_DIR:-}" != 1 ]; then
+  die "$BACKUP_DIR does not exist; is the backup drive mounted? (re-run with BACKUP_CREATE_DIR=1 to create it)"
+fi
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR" || echo "WARNING: could not chmod $BACKUP_DIR (vfat/exfat drive?); archives are still mode 600"
 cat > "/etc/systemd/system/$SVC-backup.service" <<UNIT
