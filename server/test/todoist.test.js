@@ -267,15 +267,15 @@ test('lists: if the read after a check fails, the answer follows the request, no
   assert.deepEqual(await lists.check('groceries', 'a', true), { id: 'a', checked: true, due: null });
 });
 
-test('lists: a repeated Todoist failure is logged once, not on every poll', async () => {
+test('lists: a repeated Todoist failure is logged once per list, not on every poll', async () => {
   resetProblemLog();
   const f = fakeTodoist();
   f.fail = true;
   const { lists } = setup(f);
   const log = mock.method(console, 'error', () => {});
   try { for (let i = 0; i < 3; i++) await lists.snapshot(); } finally { log.mock.restore(); }
-  assert.equal(log.mock.calls.length, 1);
-  assert.equal(log.mock.calls[0].arguments[0], 'todoist:');
+  // once per list (the key is per list so two lists failing differently don't alternate), not once per poll
+  assert.deepEqual(log.mock.calls.map((c) => c.arguments[0]).sort(), ['todoist groceries:', 'todoist todos:']);
 });
 
 test('lists: a UTC due datetime shows its Chicago date; plain dates and floating times are unchanged', async () => {
