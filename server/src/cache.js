@@ -22,8 +22,9 @@ export function cached(ttlMs, fn) {
     p = (async () => {
       try {
         const v = await fn();
-        if (myGen === gen) { value = v; has = true; dirty = false; lastErr = null; at = fetchedAt = Date.now(); }
-        return { value: v, stale: false, at: Date.now() };
+        const t = Date.now(); // one reading: the reply and the stored copy must carry the same time (two reads can straddle a millisecond)
+        if (myGen === gen) { value = v; has = true; dirty = false; lastErr = null; at = fetchedAt = t; }
+        return { value: v, stale: false, at: t };
       } catch (err) {
         if (myGen !== gen) { // started before reset(): its failure says nothing about the fetch that replaced it
           if (has) return { value, stale: true, at: fetchedAt };
