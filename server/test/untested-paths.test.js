@@ -90,7 +90,7 @@ test('HEAD on static paths is answered 405 today (only GET serves files)', async
 // --- MOCK_NOW, read per request by /api/state only ---
 const start = (port, env) => new Promise((resolve, reject) => {
   const p = spawn(process.execPath, ['--import', fileURLToPath(new URL('./fixtures/stub-fetch.mjs', import.meta.url)), fileURLToPath(new URL('../src/index.js', import.meta.url))],
-    { env: { ...process.env, NODE_ENV: 'test', PORT: String(port), ICAL_URLS: 'Fam=https://x.test/a.ics', ...env }, stdio: ['ignore', 'pipe', 'ignore'] });
+    { env: { ...process.env, NODE_ENV: 'test', PORT: String(port), ICAL_URLS: 'Fam=https://x.test/a.ics', ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
   p.once('error', reject);
   p.once('exit', (c) => reject(new Error(`server exited (${c}); is port ${port} busy?`)));
   p.stdout.on('data', (d) => /fridge-dashboard on/.test(d) && resolve(p));
