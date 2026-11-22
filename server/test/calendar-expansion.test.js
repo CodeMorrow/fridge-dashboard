@@ -193,3 +193,43 @@ test('a problem in the feed is logged once, not again by every worker', async ()
   } finally { process.stderr.write = write; }
   assert.equal(seen.join('').split('unreadable').length - 1, 1, seen.join(''));
 });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('calendarSource: an identical refetch keeps the dropped series, a refetch of changed text starts clean', async () => {
+  const good = vevent('good', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=DAILY');
+  const hang = vevent('hang', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=MINUTELY;BYMONTHDAY=31;BYMONTH=2');
+  const other = vevent('other', ':20260101T120000Z', ':20260101T130000Z', 'FREQ=DAILY');
+  let body = feed(hang, good), hits = 0;
+  const realFetch = globalThis.fetch, realNow = Date.now, warn = console.warn;
+  let skew = 0;
+  Date.now = () => realNow.call(Date) + skew; // jump past the 5 minute feed cache; real time still passes, the worker limit needs it
+  globalThis.fetch = async () => { hits++; return new Response(body); };
+  console.warn = () => {};
+  const refetch = async () => { const n = hits; skew += 6 * 60_000; await src('2026-11-22', '2026-11-23'); while (hits === n) await sleep(10); await sleep(100); };
+  const timed = async (a, b) => { const t = Date.now(); await src(a, b); return Date.now() - t; };
+  const src = calendarSource({ name: 'F', url: 'https://x.test/c.ics', timeoutMs: 1000 });
+  try {
+    assert.ok(await timed('2026-11-22', '2026-11-23') >= 900, 'first window waits out the hang');
+    await refetch(); // same text again
+    assert.ok(await timed('2026-11-24', '2026-11-25') < 900, 'the dropped series is still skipped');
+    body = feed(hang, good, other);
+    await refetch();
+    assert.ok(await timed('2026-11-26', '2026-11-27') >= 900, 'new text: the series is tried (and dropped) again');
+  } finally { globalThis.fetch = realFetch; Date.now = realNow; console.warn = warn; }
+});
+
+test('calendarSource: a remembered failure is retried once failMs has passed', async () => {
+  const hangs = Array.from({ length: 6 }, (_, i) => vevent('h' + i, ':20260101T100000Z', ':20260101T110000Z', 'FREQ=MINUTELY;BYMONTHDAY=31;BYMONTH=2'));
+  const realFetch = globalThis.fetch, warn = console.warn;
+  globalThis.fetch = async () => new Response(feed(...hangs));
+  console.warn = () => {};
+  try {
+    const src = calendarSource({ name: 'F', url: 'https://x.test/d.ics', timeoutMs: 200, failMs: 300 });
+    await assert.rejects(src('2026-11-22', '2026-11-23'), /kept timing out/);
+    await assert.rejects(src('2026-11-22', '2026-11-23'), /kept timing out/); // still remembered
+    await sleep(500);
+    const r = await src('2026-11-22', '2026-11-23'); // five of the six are already dropped; the retry drops the last and succeeds
+    assert.deepEqual(r.events, []);
+  } finally { globalThis.fetch = realFetch; console.warn = warn; }
+});
