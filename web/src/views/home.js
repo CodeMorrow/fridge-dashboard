@@ -1,4 +1,4 @@
-import { h, keyOf, addKey, dayLabel, longDate, eventsOn, evTime } from '../util.js';
+import { h, keyOf, addKey, dayLabel, longDate, bucketByDay, evTime } from '../util.js';
 import { wx } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go } from '../nav.js';
@@ -19,9 +19,8 @@ export function chips() {
   return (gameLabel() ? [gameLogo(S.game, 'hl')] : []).concat(out.slice(0, 2));
 }
 
-function dayCard(k, i, w, events, g) {
+function dayCard(k, i, w, events, g, evs) {
   // a game shows as its team tag (the feed's titles are long and carry scores); the day sheet behind the tag lists it in full
-  const evs = eventsOn(events, k).filter((e) => !isGame(e));
   const shown = evs.length <= 2 ? evs : evs.slice(0, g.length ? 1 : 2); // the tag row takes the place of one event when "+ more" is needed
   const d = S.st.dinner;
   const dinner = (d.week && d.week[k]) || (i === 0 ? d.tonight : null);
@@ -53,6 +52,7 @@ export function home(dark) {
   weatherOf(st).daily.forEach((x) => { w[x.date] = x; });
   const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addKey(today, i));
   const gm = games(st.calendar.events);
+  const byDay = bucketByDay(st.calendar.events.filter((e) => !isGame(e)), days[0], days[6]); // Intl date lookups once per event, not per day
   return h('div', { class: 'screen' },
     h('div', { class: 'hdr' },
       h('h1', null, 'Next 7 days'),
@@ -61,6 +61,6 @@ export function home(dark) {
       pill('cloud', '10-day', () => go('forecast')),
       roundBtn(dark ? 'sun' : 'moon', dark ? 'Switch to light theme' : 'Switch to dark theme', () => N.toggleTheme()),
       clock()),
-    h('div', { class: 'week' }, days.map((k, i) => dayCard(k, i, w[k], st.calendar.events, gm[k] || []))),
+    h('div', { class: 'week' }, days.map((k, i) => dayCard(k, i, w[k], st.calendar.events, gm[k] || [], byDay[k] || []))),
     h('div', { class: 'lists' }, listCard('groceries', 'Groceries'), listCard('todos', 'To do')));
 }
