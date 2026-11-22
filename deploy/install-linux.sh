@@ -21,6 +21,10 @@ say() { echo "==> $*"; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo $0"
 case "$BACKUP_DIR" in /*) ;; *) die "BACKUP_DIR must be an absolute path";; esac
+# A custom BACKUP_DIR that is missing is probably an unmounted drive; mkdir would fill the root disk instead.
+if [ ! -d "$BACKUP_DIR" ] && [ "$BACKUP_DIR" != /var/backups/fridge-dashboard ] && [ "${BACKUP_CREATE_DIR:-}" != 1 ]; then
+  die "$BACKUP_DIR does not exist; is the backup drive mounted? (re-run with BACKUP_CREATE_DIR=1 to create it)"
+fi
 case "$APP_DIR" in /home/*|/root/*) die "APP_DIR under /home or /root is hidden from the service (ProtectHome); use /opt";; esac
 [ "$(uname -m)" = x86_64 ] || die "this script downloads the x86-64 Node build; this machine is $(uname -m)"
 [ -f "$SRC/package.json" ] && [ -d "$SRC/server" ] || die "run this from a checkout of the repo ($SRC does not look like one)"
@@ -93,10 +97,6 @@ WantedBy=multi-user.target
 UNIT
 
 # Nightly backup at 03:30 (after the frame's 3 AM reload). Persistent: a run missed while powered off happens at next boot.
-# A custom BACKUP_DIR that is missing is probably an unmounted drive; mkdir would fill the root disk instead.
-if [ ! -d "$BACKUP_DIR" ] && [ "$BACKUP_DIR" != /var/backups/fridge-dashboard ] && [ "${BACKUP_CREATE_DIR:-}" != 1 ]; then
-  die "$BACKUP_DIR does not exist; is the backup drive mounted? (re-run with BACKUP_CREATE_DIR=1 to create it)"
-fi
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR" || echo "WARNING: could not chmod $BACKUP_DIR (vfat/exfat drive?); archives are still mode 600"
 cat > "/etc/systemd/system/$SVC-backup.service" <<UNIT

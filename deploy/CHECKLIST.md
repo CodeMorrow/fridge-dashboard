@@ -12,7 +12,7 @@ Companion to `PREFLIGHT.md`. You are at the machine; stop at the first surprise;
 - [ ] **Carry-over files**, copied somewhere off the mini (a password manager works for `.env`): `server/.env`, `server/displays.json` if you changed it locally (commit it to the checkout: the installer copies it from there, not from `/opt`), `server/team-logos/*.png`.
 - [ ] **Sign out** of iCloud and Find My Mac; deauthorize Music/iTunes.
 - [ ] **Gear on hand:** USB stick (8 GB+) with the Ubuntu Server 26.04 installer, wired keyboard, display with adapter, Ethernet cable, a second computer with SSH. Optional: USB Wi-Fi adapter, external drive.
-- [ ] **Decisions made:** dashboard port; which drive holds nightly backups (pass `sudo BACKUP_DIR=/mnt/<drive>/fridge deploy/install-linux.sh`); whether to also copy backups off the mini.
+- [ ] **Decisions made:** dashboard port; which drive holds nightly backups (mount it, create the folder, then pass `sudo BACKUP_DIR=/mnt/<drive>/fridge deploy/install-linux.sh`, or add `BACKUP_CREATE_DIR=1` to have it created); whether to also copy backups off the mini.
 - [ ] **Say "go".** Only now does the erase start.
 
 ## F. After install
