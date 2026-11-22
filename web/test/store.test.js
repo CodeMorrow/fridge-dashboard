@@ -1,7 +1,7 @@
 import { toasts, toastEls } from './dom-stub.js';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { S, setState, init, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue } from '../src/store.js';
+import { S, setState, init, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue, find as resolve, findOrGone } from '../src/store.js';
 
 // A small fake of the dashboard server, with delays and failures we control.
 let db, log, fail, failOnce, delay, stateDelay, repeating, n, stateNow, stateUpdatedAt, hang, releaseHang, stateGets, completedDueNull;
@@ -286,4 +286,78 @@ test('remove without Undo: the delete is sent when the window ends; a second del
   await q;
   assert.equal(log.filter((l) => /^DELETE/.test(l)).length, 2);
   assert.deepEqual(items(), []);
+});
+
+const refreshed = () => setState({ lists: { groceries: { items: JSON.parse(JSON.stringify(db)) } } }); // what a background refresh does: fresh row objects
+
+test('a stale temporary id still edits and deletes the new row, even after a refresh replaced the rows', async () => {
+  const p = addItem('groceries', 'Bread');
+  const tmpId = items()[2].id;
+  await p;
+  refreshed();
+  await rename('groceries', tmpId, 'Rye');
+  assert.equal(find('real1').content, 'Rye');
+  assert.equal(db.find((x) => x.id === 'real1').content, 'Rye');
+  refreshed();
+  await remove('groceries', tmpId, 0);
+  assert.equal(find('real1'), undefined);
+  assert.equal(db.find((x) => x.id === 'real1'), undefined);
+  assert.ok(!toasts.some((t) => /isn't on the list/.test(t)), JSON.stringify(toasts));
+});
+
+test('editing an item that is truly gone toasts once, with a true message, however many edits follow', async () => {
+  await rename('groceries', 'nope', 'x');
+  await rename('groceries', 'nope', 'y');
+  assert.equal(toasts.length, 1);
+  assert.match(toasts[0], /Couldn't save that change: that item isn't on the list any more/);
+});
+
+test('after a failed add, its stale id gives no second toast', async () => {
+  fail = 'POST';
+  const p = addItem('groceries', 'Bread');
+  const tmpId = items()[2].id;
+  await p;
+  assert.equal(toasts.length, 1); // "Couldn't add Bread"
+  await rename('groceries', tmpId, 'Rye');
+  await remove('groceries', tmpId, 0);
+  assert.equal(toasts.length, 1);
+  assert.match(toasts[0], /Couldn't add/);
+});
+
+test('keyboard round trip: a sheet opened on a temp id re-opens with the real id and the rename lands', async () => {
+  const p = addItem('groceries', 'Bread');
+  const tmpId = items()[2].id; // the sheet opens on this
+  await p; // the add resolves while the keyboard is up
+  refreshed();
+  const row = findOrGone('groceries', tmpId, 'edit that item'); // what editSheet does on return
+  assert.equal(row.id, 'real1');
+  refreshed();
+  await rename('groceries', row.id, 'Rye'); // real id from then on
+  assert.equal(db.find((x) => x.id === 'real1').content, 'Rye');
+  assert.equal(toasts.length, 0);
+});
+
+test('keyboard round trip: a row that vanished meanwhile toasts once; a failed add stays silent', async () => {
+  assert.equal(findOrGone('groceries', 'vanished', 'edit that item'), undefined);
+  assert.equal(findOrGone('groceries', 'vanished', 'edit that item'), undefined);
+  assert.equal(toasts.length, 1);
+  assert.match(toasts[0], /Couldn't edit that item: that item isn't on the list any more/);
+  fail = 'POST';
+  const p = addItem('groceries', 'Bread');
+  const tmpId = items()[2].id;
+  await p;
+  assert.equal(toasts.length, 2); // "Couldn't add Bread"
+  assert.equal(findOrGone('groceries', tmpId, 'edit that item'), undefined);
+  assert.equal(toasts.length, 2);
+});
+
+test('with no cap, the oldest and the newest links both still work after 250 adds', async () => {
+  const p = addItem('groceries', 'Bread');
+  const first = items()[2].id;
+  await p;
+  let last;
+  for (let i = 0; i < 250; i++) { const q = addItem('groceries', 'x' + i); last = items()[items().length - 1].id; await q; }
+  assert.equal(resolve('groceries', first).id, 'real1');
+  assert.ok(resolve('groceries', last));
+  assert.notEqual(resolve('groceries', last).id, last);
 });
