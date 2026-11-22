@@ -20,8 +20,8 @@ jobs:
           cache: npm
       - name: Shell scripts (syntax, shellcheck, Node pin matches .nvmrc)
         run: |
-          for f in deploy/*.sh; do bash -n "$f"; done
-          shellcheck deploy/*.sh
+          for f in deploy/*.sh tools/frame/*.sh; do bash -n "$f"; done
+          shellcheck deploy/*.sh tools/frame/*.sh
           grep -q "NODE_VERSION:-v$(cat .nvmrc)}" deploy/install-linux.sh
       - run: npm ci
       - run: npm test
