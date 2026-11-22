@@ -107,7 +107,7 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
       const inTime = (p) => Promise.race([p, new Promise((_, rej) => { late.throwIfAborted(); late.addEventListener('abort', () => rej(late.reason)); })]);
       let m;
       try { m = await inTime(getMeta(name)); } catch (e) { throw apiError(502, 'sections unavailable: ' + e.message); } // not "unknown section": we simply can't tell right now
-      if (!m.sections.some((s) => s.id === sid) && mayForce('meta:' + name)) { meta[name].reset(); try { m = await inTime(getMeta(name)); } catch { /* keep what we had */ } }
+      if (!m.sections.some((s) => s.id === sid) && mayForce('sectionOk:' + name)) { meta[name].reset(); try { m = await inTime(getMeta(name)); } catch { /* keep what we had */ } }
       return m.sections.some((s) => s.id === sid);
     },
     // If the request may have reached Todoist even though no answer came back (timeout, dropped connection, 5xx), look for the new task
