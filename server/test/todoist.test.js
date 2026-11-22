@@ -193,9 +193,25 @@ test('lists: a refused completed-today read still shows open tasks, and is logge
   const { lists } = setup(f);
   const log = mock.method(console, 'error', () => {});
   let value;
-  try { for (let i = 0; i < 3; i++) ({ value } = await lists.snapshot()); } finally { log.mock.restore(); }
+  mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  try {
+    for (let i = 0; i < 3; i++) { ({ value } = await lists.snapshot()); mock.timers.tick(60_000); } // past the 55 s cache each time, so load() really reruns
+  } finally { log.mock.restore(); mock.timers.reset(); }
   assert.deepEqual(value.groceries.items.map((i) => i.content), ['Eggs']);
+  assert.equal(f.calls.filter((c) => /completed/.test(c)).length >= 4, true, 'each list reloaded at least once past the cache (stale-while-revalidate), so the dedupe was exercised');
   assert.deepEqual(log.mock.calls.map((c) => c.arguments[0]).filter((a) => a.startsWith('todoist done')), ['todoist done groceries:', 'todoist done todos:']);
+});
+
+test('lists: when open tasks fail too, only that failure is logged, not a second "done" line', async () => {
+  resetProblemLog();
+  const f = fakeTodoist();
+  f.fail = true;
+  f.failCompleted = true;
+  const { lists } = setup(f);
+  const log = mock.method(console, 'error', () => {});
+  try { await lists.snapshot(); } finally { log.mock.restore(); }
+  assert.deepEqual(log.mock.calls.map((c) => c.arguments[0]).filter((a) => a.startsWith('todoist done')), []);
+  assert.equal(log.mock.calls.length > 0, true);
 });
 
 test('lists: a section created on a phone is picked up without waiting for the 5-minute cache', async () => {
