@@ -94,7 +94,7 @@ function shape(h, calName) {
 function unreachableByHour(rr, s) {
   if (rr.freq !== 'MINUTELY' && rr.freq !== 'SECONDLY') return false;
   const hours = rr.getComponent('BYHOUR');
-  if (!hours.length) return false;
+  if (!hours.length || rr.getComponent('BYMINUTE').length) return false; // ical.js expands BYMINUTE itself, so the clock can reach other minutes
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);
   const g = gcd((rr.freq === 'MINUTELY' ? 60 : 1) * (rr.interval || 1), 86400);
   const at = s.hour * 3600 + s.minute * 60 + s.second;
