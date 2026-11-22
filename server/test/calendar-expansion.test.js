@@ -41,6 +41,22 @@ test('skipping ahead on long daily/weekly series gives exactly the events a full
   }
 });
 
+test('skipping ahead on hourly/minutely series gives exactly the events a full walk from the start gives', () => {
+  const cases = [['FREQ=HOURLY;INTERVAL=5', '20260105T0'], ['FREQ=HOURLY;BYDAY=MO,TH', '20260105T0'], ['FREQ=MINUTELY;INTERVAL=97', '20261024T0'], ['FREQ=MINUTELY;INTERVAL=45;UNTIL=20261102T120000Z', '20261024T0']];
+  const zones = [';TZID=America/Chicago:', ':', ';TZID=Asia/Tokyo:'];
+  const events = [];
+  let n = 0;
+  for (const [r, d] of cases) for (const z of zones) events.push(vevent(`h${n++}@t`, `${z}${d}93000${z === ':' ? 'Z' : ''}`, `${z}${d}94500${z === ':' ? 'Z' : ''}`, r));
+  const parsed = parseIcs(feed(...events));
+  for (const [from, to] of [['2026-03-05', '2026-03-09'], ['2026-03-13', '2026-03-16'], ['2026-11-01', '2026-11-02']]) {
+    const key = (e) => `${e.title}|${e.start}|${e.end}`;
+    const full = expand(parsed, from, to, 'X', { full: true }).map(key).sort();
+    const fast = expand(parsed, from, to, 'X').map(key).sort();
+    assert.ok(full.length > 20, 'the corpus must produce events in the window');
+    assert.deepEqual(fast, full, `window ${from}..${to}`);
+  }
+});
+
 test('a feed with hundreds of long-running series expands in well under a second (it used to take many seconds)', () => {
   const events = [];
   for (let i = 0; i < 150; i++) events.push(vevent(`d${i}@t`, ';TZID=America/Chicago:20100101T070000', ';TZID=America/Chicago:20100101T071500', 'FREQ=DAILY'));
