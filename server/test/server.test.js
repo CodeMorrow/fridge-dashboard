@@ -37,6 +37,7 @@ test('calendar range filters events and rejects bad ranges', async () => {
   assert.deepEqual(r.events.map((e) => e.id), ['e90', 'e91', 'e92']); // Halloween party and the two sample games
   assert.equal((await fetch(`${base}/api/calendar?from=2026-10-01`)).status, 400);
   assert.equal((await fetch(`${base}/api/calendar?from=2026-01-01&to=2026-12-31`)).status, 400);
+  assert.equal((await fetch(`${base}/api/calendar?from=9999-12-31&to=9999-12-31`)).status, 400);
 });
 
 const H = { 'x-dashboard': '1', 'content-type': 'application/json' };

@@ -44,6 +44,7 @@ try {
     for (let t = Date.now(); Date.now() - t < 20000 && !(await ev(ready).catch(() => false)); ) await sleep(100);
     await sleep(500); // let the first data fetches and layout settle
   };
+  const wait = (expr, what) => until(() => ev(expr), 10000, what); // poll a page condition instead of sleeping after a click
   const clickText = (txt, sel = 'button') => ev(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.trim() === ${JSON.stringify(txt)}); if (!b) return false; b.click(); return true; })()`);
   const state = async () => (await fetch(base + '/api/state')).json();
   const groceries = async () => (await state()).lists.groceries;
@@ -66,7 +67,7 @@ try {
   // ---------- home, navigation, theme
   await open('/?view=home');
   ok('home: 7 day columns', (await ev(`document.querySelectorAll('.day').length`)) === 7);
-  await ev(`document.querySelector('.lcard .mini button').click()`); await sleep(500);
+  await ev(`document.querySelector('.lcard .mini button').click()`); await until(async () => (await byName('Milk')).checked, 10000, 'Milk checked on server');
   ok('home: tapping Milk checks it on the server', (await byName('Milk')).checked === true);
 
   // ---------- sizes: every tap target at least 56 px high, list checkboxes at least 44 px (stage px; this window is 1:1)
@@ -85,32 +86,32 @@ try {
   ok('list: store names keep their capitalisation', (await ev(`getComputedStyle(document.querySelector('.ghead .lab')).textTransform`)) === 'none');
   const t = await ev(`(async () => { const row = [...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')); const t0 = performance.now(); row.click(); while (performance.now() - t0 < 1000) { if ([...document.querySelectorAll('.done')].some((x) => x.textContent === 'Eggs')) return performance.now() - t0; await new Promise((r) => setTimeout(r, 10)); } return -1; })()`);
   ok('list: a tap shows on screen within 300 ms', t >= 0 && t < 300, Math.round(t) + ' ms');
-  await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')).click()`); await sleep(300); // uncheck again
+  await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')).click()`); await wait(`[...document.querySelectorAll('.lrow .name')].some((x) => x.textContent === 'Eggs' && !x.classList.contains('done'))`, 'Eggs unchecked'); // uncheck again
   ok('list: a second tap right away toggles back (no stale handler)', (await ev(`[...document.querySelectorAll('.lrow .name')].some((x) => x.textContent === 'Eggs' && !x.classList.contains('done'))`)));
   const listSmall = await ev(`(() => { const bad = []; for (const sel of ['.lrow .main', '.lrow .edit', '.chip2', '.add', '.ghead .edit']) for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.height && r.height < 55.5) bad.push(sel + ' ' + Math.round(r.height)); } return [...bad, ...[...document.querySelectorAll('.cb.big')].filter((e) => e.getBoundingClientRect().width < 43.5).map(() => 'cb')]; })()`);
   ok('list: tap targets 56 px, checkboxes 44 px', listSmall.length === 0, listSmall.slice(0, 4).join(', '));
-  await clickText('Costco', '.chip2'); await sleep(300);
-  await clickText('Bread', '.chip2'); await sleep(300);
+  await clickText('Costco', '.chip2'); await wait(`[...document.querySelectorAll('.chip2.sel')].some((x) => x.textContent.trim() === 'Costco')`, 'Costco selected');
+  await clickText('Bread', '.chip2'); await until(() => byName('Bread'), 10000, 'Bread on server');
   ok('list: quick add goes to the selected store (Costco)', (await byName('Bread')) && (await byName('Bread')).sectionId === 's2');
-  await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await sleep(300);
+  await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await wait(`!!document.querySelector('.sheet')`, 'edit sheet');
   ok('edit sheet: store chips shown, content scrolls, Close/actions pinned', (await ev(`(() => { const s = document.querySelector('.sheet'); const b = s.querySelector('.sbody'); const a = s.querySelector('.act'); return document.querySelectorAll('.sheet .chip2').length >= 4 && getComputedStyle(b).overflowY === 'auto' && a.getBoundingClientRect().bottom <= s.getBoundingClientRect().bottom; })()`)));
-  await clickText("Trader Joe's", '.sheet .chip2'); await sleep(150);
-  await clickText('Save', '.act'); await sleep(500);
+  await clickText("Trader Joe's", '.sheet .chip2'); await wait(`[...document.querySelectorAll('.sheet .chip2.sel')].some((x) => x.textContent.trim() === "Trader Joe's")`, "Trader Joe's selected");
+  await clickText('Save', '.act'); await until(async () => (await byName('Bread')).sectionId === 's3', 10000, 'Bread moved on server');
   ok('edit sheet: moving an item to another store saves', (await byName('Bread')).sectionId === 's3');
-  await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await sleep(300);
-  await clickText('Delete', '.act'); await sleep(300);
+  await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await wait(`!!document.querySelector('.sheet')`, 'edit sheet');
+  await clickText('Delete', '.act'); await wait(`!!document.querySelector('.toast.undo')`, 'undo toast');
   ok('delete: the row leaves at once, an Undo toast shows, the server is not called yet', !(await ev(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`)) && (await ev(`!!document.querySelector('.toast.undo')`)) && !!(await byName('Bread')));
-  await clickText('Undo', '.toast button'); await sleep(500);
+  await clickText('Undo', '.toast button'); await wait(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`, 'Bread row back');
   ok('delete: Undo brings the row back and it was never deleted', !!(await byName('Bread')) && !!(await ev(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`)));
-  await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await sleep(300);
+  await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await wait(`!!document.querySelector('.sheet')`, 'edit sheet');
   await clickText('Delete', '.act'); await sleep(6600); // the Undo window is 6 s
   ok('delete: left alone, it is deleted on the server when the toast ends', !(await byName('Bread')));
-  await clickText('Add item', 'button'); await sleep(300);
+  await clickText('Add item', 'button'); await wait(`!!document.querySelector('.kbd')`, 'keyboard');
   ok('keyboard: opens with a store row', (await ev(`!!document.querySelector('.kbd') && [...document.querySelectorAll('.lab2')].some((x) => x.textContent === 'Store')`)));
-  await clickText('Hy-Vee', '.chip2'); await sleep(100);
+  await clickText('Hy-Vee', '.chip2'); await wait(`[...document.querySelectorAll('.chip2.sel')].some((x) => x.textContent.trim() === 'Hy-Vee')`, 'Hy-Vee selected');
   for (const k of ['R', 'i', 'c', 'e']) await clickText(k, '.key');
   ok('keyboard: typed text shows', (await ev(`document.querySelector('.field .txt').textContent`)) === 'Rice');
-  await clickText('Add', '.key'); await sleep(600);
+  await clickText('Add', '.key'); await until(() => byName('Rice'), 10000, 'Rice on server');
   ok('keyboard: Add lands in the chosen store', (await byName('Rice')) && (await byName('Rice')).sectionId === 's1');
 
   // ---------- layouts
@@ -124,23 +125,23 @@ try {
   await open('/?view=list&list=todos&layout=grouped');
   const dims = await ev(`(() => { const s = document.querySelector('.js-scroll'); return [s.scrollHeight, s.clientHeight]; })()`);
   ok('long list overflows its box and scrolls', dims[0] > dims[1] + 100, dims.join(' > '));
-  await ev(`document.querySelector('.js-scroll').scrollTop = 400`); await sleep(100);
-  await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Extra to-do 25')).click()`); await sleep(1500);
+  await ev(`document.querySelector('.js-scroll').scrollTop = 400`); await wait(`document.querySelector('.js-scroll').scrollTop >= 300`, 'scrolled');
+  await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Extra to-do 25')).click()`); await wait(`[...document.querySelectorAll('.lrow .name')].some((x) => x.textContent === 'Extra to-do 25' && x.classList.contains('done'))`, 'to-do 25 checked'); // the data change re-renders the list
   ok('scroll position survives a data change', (await ev(`document.querySelector('.js-scroll').scrollTop`)) >= 300);
 
   // ---------- month, day sheet, event sheet, theme toggle
   await open('/?view=month');
-  await ev(`document.querySelector('[aria-label="Next month"]').click()`); await sleep(500);
+  await ev(`document.querySelector('[aria-label="Next month"]').click()`); await wait(`document.querySelector('h1').textContent === 'November 2026'`, 'November');
   ok('month: Next shows November 2026', (await ev(`document.querySelector('h1').textContent`)) === 'November 2026');
   await open('/?view=month');
   ok('month: cells have readable labels', (await ev(`[...document.querySelectorAll('.cell')].some((c) => c.getAttribute('aria-label') === 'Thursday, October 22')`)));
-  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label') === 'Thursday, October 22').click()`); await sleep(200);
+  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label') === 'Thursday, October 22').click()`); await wait(`document.querySelectorAll('.sheet .nrow').length > 0`, 'day sheet');
   ok('month: day sheet lists 4 events', (await ev(`document.querySelectorAll('.sheet .nrow').length`)) === 4);
-  await ev(`document.querySelector('.sheet .nrow').click()`); await sleep(200);
+  await ev(`document.querySelector('.sheet .nrow').click()`); await wait(`!!document.querySelector('.sheet h2')`, 'event sheet');
   ok('month: event sheet shows Pediatrician', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'Pediatrician');
   await open('/?view=home');
   const before = await ev(`document.getElementById('stage').className`);
-  await ev(`document.querySelector('.hdr .round').click()`); await sleep(300);
+  await ev(`document.querySelector('.hdr .round').click()`); await wait(`document.getElementById('stage').className !== ${JSON.stringify(before)}`, 'theme flip');
   ok('theme toggle flips light/dark at once', (await ev(`document.getElementById('stage').className`)) !== before);
 
   // ---------- game days (sample data: Huskers Sat Oct 24 at 7 PM, Packers Sun Oct 25, both on Sat Oct 31; "now" is Wed Oct 21)
@@ -152,7 +153,7 @@ try {
   let c = await colInfo('Sat 24');
   ok('game day: a week column days ahead is tinted, tagged and labelled, without the long game title', c.game && c.bg.includes(HUSKER) && c.tags.join() === 'Husker game' && c.aria === 'Saturday, October 24, Husker game' && !c.text.includes('Nebraska') && c.text.includes('Birthday party') && c.fits, JSON.stringify(c).slice(0, 300));
   ok('game day: before the day itself the screen keeps its blue accent', (await accent()) === '#1D5FD6');
-  await ev(`${col('Sat 24')}.querySelector('.gtags').click()`); await sleep(200);
+  await ev(`${col('Sat 24')}.querySelector('.gtags').click()`); await wait(`document.querySelectorAll('.sheet .nrow').length > 0`, 'day sheet');
   ok('game day: the day sheet still lists the game with its real title and time', (await ev(`[...document.querySelectorAll('.sheet .nrow')].some((r) => r.textContent === '7:00 PMNebraska vs. Iowa')`)));
   await open('/?view=month');
   const cell = (aria) => ev(`(() => { const c = [...document.querySelectorAll('.cell')].find((x) => x.getAttribute('aria-label') === ${JSON.stringify(aria)}); return c && { bg: getComputedStyle(c).backgroundImage, tags: [...c.querySelectorAll('.gtag')].map((t) => t.textContent), text: c.textContent }; })()`);
@@ -177,7 +178,7 @@ try {
   // ---------- night layout and idle rules
   await open('/?now=2026-10-21T21:42:00-05:00');
   ok('evening boots into the dark night layout', (await ev(`document.getElementById('stage').className`)) === 't-dark' && (await ev(`!!document.querySelector('.bigclock')`)));
-  await ev(`document.querySelector('.screen').click()`); await sleep(300);
+  await ev(`document.querySelector('.screen').click()`); await wait(`!!document.querySelector('.week')`, 'full layout');
   ok('tap on night wakes the full layout, still dark', (await ev(`!!document.querySelector('.week')`)) && (await ev(`document.getElementById('stage').className`)) === 't-dark');
   await open('/?idle=2&sheet=event');
   ok('an event sheet opens', (await ev(`!!document.querySelector('.scrim')`)));

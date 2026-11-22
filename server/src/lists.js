@@ -35,7 +35,9 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
   const limits = { addMs: 19_000, baselineMs: 4_000, recoverMs: 4_000, sectionMs: 2_000, ...limitsIn };
   const names = Object.keys(projects);
   let status = 'down';
-  const toItem = (t) => ({ id: t.id, content: t.content, checked: false, due: (t.due && t.due.date && t.due.date.slice(0, 10)) || null, sectionId: t.section_id || null, parentId: t.parent_id || null, order: t.child_order || 0 });
+  // a datetime with Z or an offset is an instant: its date is the local one (20:00 Chicago is already the next day in UTC); plain dates and floating times keep their own date
+  const dueKey = (s) => (/T.*(Z|[+-]\d\d:?\d\d)$/i.test(s) ? keyOf(Date.parse(s)) : s.slice(0, 10));
+  const toItem = (t) => ({ id: t.id, content: t.content, checked: false, due: (t.due && t.due.date && dueKey(t.due.date)) || null, sectionId: t.section_id || null, parentId: t.parent_id || null, order: t.child_order || 0 });
 
   // Project layout (list / board / calendar) and sections change rarely: cached for 5 minutes, refetched early if a task points at an unknown section.
   const meta = {};
@@ -50,7 +52,8 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
 
   async function load(name) {
     const today = keyOf(now());
-    const [active, done] = await Promise.all([td.activeTasks(projects[name]), td.completedBetween(projects[name], dayStart(today), dayStart(addKey(today, 1)))]);
+    // completed-today may be refused (e.g. 403 on a free account): open tasks still show, just without struck-through ones
+    const [active, done] = await Promise.all([td.activeTasks(projects[name]), td.completedBetween(projects[name], dayStart(today), dayStart(addKey(today, 1))).catch(() => [])]);
     let m;
     try { m = await getMeta(name); } catch { m = { viewStyle: 'list', sections: [] }; } // shown as one plain list until the layout loads
     // a task in a section we don't know (created on a phone): refetch the sections, but at most every 30 s (an archived section would repeat this forever)
@@ -107,7 +110,7 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
       const inTime = (p) => Promise.race([p, new Promise((_, rej) => { late.throwIfAborted(); late.addEventListener('abort', () => rej(late.reason)); })]);
       let m;
       try { m = await inTime(getMeta(name)); } catch (e) { throw apiError(502, 'sections unavailable: ' + e.message); } // not "unknown section": we simply can't tell right now
-      if (!m.sections.some((s) => s.id === sid) && mayForce('meta:' + name)) { meta[name].reset(); try { m = await inTime(getMeta(name)); } catch { /* keep what we had */ } }
+      if (!m.sections.some((s) => s.id === sid) && mayForce('sectionOk:' + name)) { meta[name].reset(); try { m = await inTime(getMeta(name)); } catch { /* keep what we had */ } }
       return m.sections.some((s) => s.id === sid);
     },
     // If the request may have reached Todoist even though no answer came back (timeout, dropped connection, 5xx), look for the new task
