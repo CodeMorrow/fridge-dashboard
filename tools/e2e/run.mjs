@@ -87,6 +87,7 @@ try {
   const t = await ev(`(async () => { const row = [...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')); const t0 = performance.now(); row.click(); while (performance.now() - t0 < 1000) { if ([...document.querySelectorAll('.done')].some((x) => x.textContent === 'Eggs')) return performance.now() - t0; await new Promise((r) => setTimeout(r, 10)); } return -1; })()`);
   ok('list: a tap shows on screen within 300 ms', t >= 0 && t < 300, Math.round(t) + ' ms');
   await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')).click()`); await wait(`[...document.querySelectorAll('.lrow .name')].some((x) => x.textContent === 'Eggs' && !x.classList.contains('done'))`, 'Eggs unchecked'); // uncheck again
+  await sleep(500); // a "stays unchecked" check needs time to pass: a stale handler would re-check the row after a beat
   ok('list: a second tap right away toggles back (no stale handler)', (await ev(`[...document.querySelectorAll('.lrow .name')].some((x) => x.textContent === 'Eggs' && !x.classList.contains('done'))`)));
   const listSmall = await ev(`(() => { const bad = []; for (const sel of ['.lrow .main', '.lrow .edit', '.chip2', '.add', '.ghead .edit']) for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.height && r.height < 55.5) bad.push(sel + ' ' + Math.round(r.height)); } return [...bad, ...[...document.querySelectorAll('.cb.big')].filter((e) => e.getBoundingClientRect().width < 43.5).map(() => 'cb')]; })()`);
   ok('list: tap targets 56 px, checkboxes 44 px', listSmall.length === 0, listSmall.slice(0, 4).join(', '));
@@ -127,6 +128,7 @@ try {
   ok('long list overflows its box and scrolls', dims[0] > dims[1] + 100, dims.join(' > '));
   await ev(`document.querySelector('.js-scroll').scrollTop = 400`); await wait(`document.querySelector('.js-scroll').scrollTop >= 300`, 'scrolled');
   await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Extra to-do 25')).click()`); await wait(`[...document.querySelectorAll('.lrow .name')].some((x) => x.textContent === 'Extra to-do 25' && x.classList.contains('done'))`, 'to-do 25 checked'); // the data change re-renders the list
+  await sleep(1500); // the write's refresh lands ~0.9 s later and re-renders the list; the check must run after that
   ok('scroll position survives a data change', (await ev(`document.querySelector('.js-scroll').scrollTop`)) >= 300);
 
   // ---------- month, day sheet, event sheet, theme toggle
@@ -137,7 +139,7 @@ try {
   ok('month: cells have readable labels', (await ev(`[...document.querySelectorAll('.cell')].some((c) => c.getAttribute('aria-label') === 'Thursday, October 22')`)));
   await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label') === 'Thursday, October 22').click()`); await wait(`document.querySelectorAll('.sheet .nrow').length > 0`, 'day sheet');
   ok('month: day sheet lists 4 events', (await ev(`document.querySelectorAll('.sheet .nrow').length`)) === 4);
-  await ev(`document.querySelector('.sheet .nrow').click()`); await wait(`!!document.querySelector('.sheet h2')`, 'event sheet');
+  await ev(`document.querySelector('.sheet .nrow').click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Pediatrician'`, 'Pediatrician sheet');
   ok('month: event sheet shows Pediatrician', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'Pediatrician');
   await open('/?view=home');
   const before = await ev(`document.getElementById('stage').className`);
