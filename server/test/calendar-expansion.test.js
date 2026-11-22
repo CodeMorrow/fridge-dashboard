@@ -164,3 +164,17 @@ test('calendarSource: a hanging series is dropped, the window is shared between 
     assert.equal(hits, 1);
   } finally { globalThis.fetch = realFetch; console.warn = warn; }
 });
+
+test('calendarSource: a window that fails is not retried straight away', async () => {
+  const hangs = Array.from({ length: 6 }, (_, i) => vevent('h' + i, ':20260101T100000Z', ':20260101T110000Z', 'FREQ=MINUTELY;BYMONTHDAY=31;BYMONTH=2'));
+  const realFetch = globalThis.fetch, warn = console.warn;
+  globalThis.fetch = async () => new Response(feed(...hangs));
+  console.warn = () => {};
+  try {
+    const src = calendarSource({ name: 'F', url: 'https://x.test/b.ics', timeoutMs: 200 });
+    await assert.rejects(src('2026-11-22', '2026-11-23'), /kept timing out/); // 5 attempts of at least 200 ms each
+    const t = Date.now();
+    await assert.rejects(src('2026-11-22', '2026-11-23'), /kept timing out/);
+    assert.ok(Date.now() - t < 400, 'the second request gets the remembered failure');
+  } finally { globalThis.fetch = realFetch; console.warn = warn; }
+});

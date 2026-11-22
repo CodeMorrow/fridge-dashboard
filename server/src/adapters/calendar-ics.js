@@ -187,14 +187,14 @@ function runWorker(text, fromKey, toKey, calName, skip, timeoutMs) {
   return new Promise((resolve, reject) => {
     const slot = new Int32Array(new SharedArrayBuffer(4)); // 1 + index of the series the worker is on; 0 while still parsing
     const w = new Worker(WORKER, { workerData: { text, fromKey, toKey, calName, skip: [...skip], slot } });
-    let uids = [], done = false, last = 0, since = Date.now();
+    let uids = [], parsed = false, done = false, last = 0, since = Date.now();
     const end = (fn) => (v) => { if (done) return; done = true; clearInterval(t); w.terminate(); fn(v); };
-    // The limit is per series: it is the time the worker has stayed on one series (or in the parse), not the whole window.
+    // The limit is per series: the time the worker has stayed on one series, not the whole window. Worker start and the parse get 5x, since a big feed parses slowly on a small machine.
     const t = setInterval(() => {
       const i = Atomics.load(slot, 0);
-      if (i !== last) { last = i; since = Date.now(); } else if (Date.now() - since >= timeoutMs) end(() => resolve({ hung: i > 0 ? uids[i - 1] ?? null : null }))();
+      if (i !== last) { last = i; since = Date.now(); } else if (Date.now() - since >= (parsed ? timeoutMs : timeoutMs * 5)) end(() => resolve({ hung: i > 0 ? uids[i - 1] ?? null : null }))();
     }, Math.max(10, Math.min(100, timeoutMs / 4)));
-    w.on('message', (m) => { if (m.uids) uids = m.uids; else end(resolve)({ out: m.out }); });
+    w.on('message', (m) => { if (m.uids) { uids = m.uids; parsed = true; since = Date.now(); } else end(resolve)({ out: m.out }); });
     w.on('error', end((e) => reject(new Error(short(e && e.message || e)))));
     w.on('exit', end(() => reject(new Error('calendar expansion stopped unexpectedly'))));
   });
@@ -212,7 +212,7 @@ export async function expandBounded(text, fromKey, toKey, calName, { timeoutMs =
 
 // One configured calendar: fetched every 5 minutes, last good copy served if Google is unreachable.
 // Expanded windows are remembered until the feed is refetched, so repeated requests don't re-expand every series.
-export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs }) {
+export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs, failMs = 30_000 }) {
   const feed = cached(5 * 60_000, async () => {
     let res;
     try { res = await fetch(url, { signal: AbortSignal.timeout(10_000) }); } catch { throw new Error('calendar fetch failed'); }
@@ -231,10 +231,10 @@ export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs }) {
     const k = fromKey + '|' + toKey;
     if (!memo.has(k)) {
       if (memo.size >= 20) memo.delete(memo.keys().next().value);
-      // the promise is stored, so concurrent requests share one worker; a failure is forgotten so the next request retries
+      // the promise is stored, so concurrent requests share one worker; a failure is kept for failMs, then retried
       const m = memo, p = expandBounded(r.value, fromKey, toKey, name, { timeoutMs, dropped });
       m.set(k, p);
-      p.catch(() => { if (m.get(k) === p) m.delete(k); });
+      p.catch(() => setTimeout(() => { if (m.get(k) === p) m.delete(k); }, failMs).unref()); // a failure is remembered briefly: retrying at once would just burn the same time again
     }
     return { events: await memo.get(k), stale: r.stale, at: r.at };
   };
