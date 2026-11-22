@@ -1,4 +1,4 @@
-import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime } from '../util.js';
+import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, gameStarts, dayEntries } from '../util.js';
 import { wx } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go } from '../nav.js';
@@ -19,9 +19,11 @@ export function chips() {
   return (gameLabel() ? [gameLogo(S.game, 'hl')] : []).concat(out.slice(0, 2));
 }
 
-function dayCard(k, i, w, events, g, evs) {
-  // a game shows as its team tag (the feed's titles are long and carry scores); the day sheet behind the tag lists it in full
-  const shown = evs.length <= 2 ? evs : evs.slice(0, g.length ? 1 : 2); // the tag row takes the place of one event when "+ more" is needed
+function dayCard(k, i, w, events, g, evs, kick) {
+  // a game shows as its team tag with its kickoff time, in time order with the day's events (the feed's titles are long and carry scores);
+  // the day sheet behind the tag lists it in full
+  const entries = dayEntries(k, evs, g, kick);
+  const shown = entries.length <= (g.length ? 3 : 2) ? entries : entries.slice(0, 2); // "+ more" takes a line, so one fewer fits
   const d = S.st.dinner;
   const dinner = (d.week && d.week[k]) || (i === 0 ? d.tonight : null);
   return h('div', { class: 'card day' + (g.length ? ' game' : ''), style: g.length ? gameStyle(g) : null },
@@ -30,10 +32,12 @@ function dayCard(k, i, w, events, g, evs) {
       w ? ico(wx(w.code)[0], 30, 1.8) : h('div', { style: 'height:30px' }),
       h('div', { class: 'tp' }, w ? [deg(w.hi) + ' ', h('span', null, deg(w.lo))] : '–')),
     h('div', { class: 'evs' },
-      g.length > 0 && h('button', { class: 'btn gtags', type: 'button', 'aria-label': longDate(k) + ', ' + gameNames(g), onclick: () => daySheet(k, events) },
-        g.map((id) => h('span', { class: 'grow2' }, gameLogo(id, 'wl'), h('span', { class: 'gtag', style: gameStyle([id]) }, gameTag(id))))),
-      shown.map((e) => h('button', { class: 'btn evb', type: 'button', onclick: () => eventSheet(e) }, h('div', { class: 't' }, evTime(e)), h('div', { class: 'n' }, e.title))),
-      evs.length > shown.length && h('button', { class: 'btn moreln', type: 'button', onclick: () => daySheet(k, events) }, '+' + (evs.length - shown.length) + ' more')),
+      shown.map((x) => x.game
+        ? h('button', { class: 'btn evb gtags', type: 'button', 'aria-label': longDate(k) + ', ' + gameNames([x.game]) + (x.start ? ' at ' + fmtTime(new Date(x.start)) : ''), onclick: () => daySheet(k, events) },
+          x.start && h('div', { class: 't' }, fmtTime(new Date(x.start))),
+          h('span', { class: 'grow2' }, gameLogo(x.game, 'wl'), h('span', { class: 'gtag', style: gameStyle([x.game]) }, gameTag(x.game))))
+        : h('button', { class: 'btn evb', type: 'button', onclick: () => eventSheet(x.ev) }, h('div', { class: 't' }, evTime(x.ev)), h('div', { class: 'n' }, x.ev.title))),
+      entries.length > shown.length && h('button', { class: 'btn moreln', type: 'button', onclick: () => daySheet(k, events) }, '+' + (entries.length - shown.length) + ' more')),
     h('div', { class: 'dinner' }, dinner && [h('div', { class: 'lab' }, 'Dinner'), h('div', null, dinner)]));
 }
 
@@ -51,7 +55,7 @@ export function home(dark) {
   const w = {};
   weatherOf(st).daily.forEach((x) => { w[x.date] = x; });
   const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addKey(today, i));
-  const gm = games(st.calendar.events);
+  const gm = games(st.calendar.events), kick = gameStarts(st.calendar.events);
   const byDay = bucketByDay(st.calendar.events.filter((e) => !isGame(e)), days[0], days[6]); // Intl date lookups once per event, not per day
   return h('div', { class: 'screen' },
     h('div', { class: 'hdr' },
@@ -61,6 +65,6 @@ export function home(dark) {
       pill('cloud', '10-day', () => go('forecast')),
       roundBtn(dark ? 'sun' : 'moon', dark ? 'Switch to light theme' : 'Switch to dark theme', () => N.toggleTheme()),
       clock()),
-    h('div', { class: 'week' }, days.map((k, i) => dayCard(k, i, w[k], st.calendar.events, gm[k] || [], byDay[k] || []))),
+    h('div', { class: 'week' }, days.map((k, i) => dayCard(k, i, w[k], st.calendar.events, gm[k] || [], byDay[k] || [], kick))),
     h('div', { class: 'lists' }, listCard('groceries', 'Groceries'), listCard('todos', 'To do')));
 }

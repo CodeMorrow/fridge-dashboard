@@ -153,7 +153,7 @@ try {
   const accent = () => ev(`document.getElementById('stage').style.getPropertyValue('--ac').trim()`);
   await open('/?view=home');
   let c = await colInfo('Sat 24');
-  ok('game day: a week column days ahead is tinted, tagged and labelled, without the long game title', c.game && c.bg.includes(HUSKER) && c.tags.join() === 'Husker game' && c.aria === 'Saturday, October 24, Husker game' && !c.text.includes('Nebraska') && c.text.includes('Birthday party') && c.fits, JSON.stringify(c).slice(0, 300));
+  ok('game day: a week column days ahead is tinted, tagged and labelled, with the kickoff in time order among the events, without the long game title', c.game && c.bg.includes(HUSKER) && c.tags.join() === 'Husker game' && c.aria === 'Saturday, October 24, Husker game at 7:00 PM' && !c.text.includes('Nebraska') && c.text.includes('Birthday party') && c.fits && c.text.indexOf('9:00 AM') < c.text.indexOf('2:00 PM') && c.text.indexOf('2:00 PM') < c.text.indexOf('7:00 PM'), JSON.stringify(c).slice(0, 300));
   ok('game day: before the day itself the screen keeps its blue accent', (await accent()) === '#1D5FD6');
   await ev(`${col('Sat 24')}.querySelector('.gtags').click()`); await wait(`document.querySelectorAll('.sheet .nrow').length > 0`, 'day sheet');
   ok('game day: the day sheet still lists the game with its real title and time', (await ev(`[...document.querySelectorAll('.sheet .nrow')].some((r) => r.textContent === '7:00 PMNebraska vs. Iowa')`)));
@@ -166,7 +166,7 @@ try {
   await patchState((body) => { body.calendar.events.push({ id: 'x1', title: 'Packers at Bears', start: '2026-10-24T11:00:00-05:00', end: '2026-10-24T14:15:00-05:00', allDay: false, location: '', calendarName: 'Packers', team: 'packer' }); });
   await open('/?view=home');
   c = await colInfo('Sat 24');
-  ok('game day: two games on one day split the week column, header and tags, Husker side first', c.bg.indexOf(HUSKER) >= 0 && c.bg.indexOf(HUSKER) < c.bg.indexOf(PACKER) && c.hd.indexOf(HUSKER) < c.hd.indexOf(PACKER) && c.hd.indexOf(HUSKER) >= 0 && c.tags.join() === 'Husker game,Packer game' && c.aria === 'Saturday, October 24, Husker game and Packer game' && c.fits, JSON.stringify(c).slice(0, 300));
+  ok('game day: two games on one day split the week column and header, Husker side first; the games sit in time order with the events (the 7 PM one under +2 more)', c.bg.indexOf(HUSKER) >= 0 && c.bg.indexOf(HUSKER) < c.bg.indexOf(PACKER) && c.hd.indexOf(HUSKER) < c.hd.indexOf(PACKER) && c.hd.indexOf(HUSKER) >= 0 && c.tags.join() === 'Packer game' && /\+2 more/.test(c.text) && c.aria === 'Saturday, October 24, Packer game at 11:00 AM' && c.fits, JSON.stringify(c).slice(0, 300));
   await open('/?view=home&now=2026-10-24T09:00:00-05:00');
   ok('game day: with two games today the lower priority number (Huskers) takes the screen', (await accent()) === '#E41C38');
   await unpatch();
