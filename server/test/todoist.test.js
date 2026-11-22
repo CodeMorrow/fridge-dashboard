@@ -266,6 +266,17 @@ test('lists: if the read after a check fails, the answer follows the request, no
   assert.deepEqual(await lists.check('groceries', 'a', true), { id: 'a', checked: true, due: null });
 });
 
+test('lists: a section created on a phone is found by sectionOk even after load() used its own refetch', async () => {
+  const f = fakeTodoist();
+  const { lists } = setup(f);
+  await lists.snapshot(); // meta cached with no sections
+  f.sections.push({ id: 'sNew', name: 'Target', project_id: 'pg', section_order: 1 });
+  f.seed('9', 'Socks', 'pg', { section_id: 'sNew' });
+  await lists.check('groceries', '9', true).catch(() => {}); // forces a reload: load() refetches the sections and spends its budget
+  f.sections.push({ id: 'sNewer', name: 'Later', project_id: 'pg', section_order: 2 });
+  assert.equal(await lists.sectionOk('groceries', 'sNewer'), true);
+});
+
 test('lists: an add whose answer is lost is found, not duplicated; a refused add (4xx) is not searched for', async () => {
   const f = fakeTodoist();
   const { lists } = setup(f);
