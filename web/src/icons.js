@@ -23,6 +23,7 @@ export const ic = (n, s, w) =>
 
 // [icon name, text] for a WMO weather code
 export function wx(code) {
+  if (typeof code !== 'number' || code !== code) return ['cloud', 'Unknown']; // missing or garbled: not rain, not sun
   if (code <= 1) return ['sun', 'Sunny'];
   if (code <= 3) return ['cloud', 'Cloudy'];
   if (code === 45 || code === 48) return ['cloud', 'Fog'];

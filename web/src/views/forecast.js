@@ -20,7 +20,7 @@ export function forecast() {
   const span = Math.max(hi - lo, 1);
   const cur = today + 'T' + pad(+new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hour12: false }).format(d) % 24) + ':00';
   const later = w.hourly.filter((x) => x.time >= cur).slice(0, 8);
-  const hours = later; // nothing left today shows an honest note, not the morning's hours
+  // nothing left today shows an honest note, not the morning's hours
   return h('div', { class: 'screen' },
     h('div', { class: 'hdr' },
       pill('left', 'Back', () => go('home')),
@@ -41,8 +41,8 @@ export function forecast() {
         h('div', { class: 'credit' }, 'Weather data by Open-Meteo.com')),
       h('div', { class: 'card none', style: 'width:330px;padding:16px 18px' },
         h('div', { class: 'lab', style: 'height:28px' }, 'Next hours'),
-        !hours.length && h('div', { class: 'empty', style: 'font-size:18px;padding:24px 0' }, 'No more hourly data today'),
-        hours.map((x) => h('div', { class: 'hrow' },
+        !later.length && h('div', { class: 'empty', style: 'font-size:18px;padding:24px 0' }, 'No more hourly data today'),
+        later.map((x) => h('div', { class: 'hrow' },
           h('div', { class: 'mu', style: 'width:76px;font-size:18px' }, hourLabel(x.time)),
           h('span', { style: 'color:var(--ac)' }, ico(isNight(x, w.daily) && x.code <= 1 ? 'moon' : wx(x.code)[0], 28, 1.8)),
           h('div', { class: 'grow' }),
