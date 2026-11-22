@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createTodoist } from '../src/adapters/todoist.js';
 import { createTodoistLists } from '../src/lists.js';
 import { parseTodoist } from '../src/config.js';
+import { resetProblemLog } from '../src/data.js';
 
 const TOKEN = 'tok_secret_123';
 const json = (status, body) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -264,6 +265,50 @@ test('lists: if the read after a check fails, the answer follows the request, no
     return res;
   };
   assert.deepEqual(await lists.check('groceries', 'a', true), { id: 'a', checked: true, due: null });
+});
+
+test('lists: a repeated Todoist failure is logged once, not on every poll', async () => {
+  resetProblemLog();
+  const f = fakeTodoist();
+  f.fail = true;
+  const { lists } = setup(f);
+  const log = mock.method(console, 'error', () => {});
+  try { for (let i = 0; i < 3; i++) await lists.snapshot(); } finally { log.mock.restore(); }
+  assert.equal(log.mock.calls.length, 1);
+  assert.equal(log.mock.calls[0].arguments[0], 'todoist:');
+});
+
+test('lists: a UTC due datetime shows its Chicago date; plain dates and floating times are unchanged', async () => {
+  const f = fakeTodoist();
+  f.seed('a', 'A', 'pg', { due: { date: '2026-11-22T02:00:00Z' } }); // 8 pm on Nov 21 in Chicago
+  f.seed('b', 'B', 'pg', { due: { date: '2026-11-22T02:00:00.000000+00:00' } });
+  f.seed('c', 'C', 'pg', { due: { date: '2026-11-22T02:00:00' } });
+  f.seed('d', 'D', 'pg', { due: { date: '2026-11-22' } });
+  const { lists } = setup(f);
+  const { value } = await lists.snapshot();
+  assert.deepEqual(value.groceries.items.map((i) => i.due), ['2026-11-21', '2026-11-21', '2026-11-22', '2026-11-22']);
+});
+
+test('lists: a section created on a phone is found by sectionOk even after load() used its own refetch', async () => {
+  const f = fakeTodoist();
+  const { lists } = setup(f);
+  await lists.snapshot(); // meta cached with no sections
+  f.sections.push({ id: 'sNew', name: 'Target', project_id: 'pg', section_order: 1 });
+  f.seed('9', 'Socks', 'pg', { section_id: 'sNew' });
+  await lists.check('groceries', '9', true).catch(() => {}); // forces a reload: load() refetches the sections and spends its budget
+  f.sections.push({ id: 'sNewer', name: 'Later', project_id: 'pg', section_order: 2 });
+  assert.equal(await lists.sectionOk('groceries', 'sNewer'), true);
+});
+
+test('lists: a failed completed-today read still shows the open tasks', async () => {
+  const f = fakeTodoist();
+  f.seed('a', 'Eggs', 'pg');
+  const real = f.fetch;
+  f.fetch = async (url, init) => (/completed/.test(url) ? json(403, { error: 'Forbidden', http_code: 403 }) : real(url, init));
+  const { lists } = setup(f);
+  const { value } = await lists.snapshot();
+  assert.deepEqual(value.groceries.items.map((i) => i.id), ['a']);
+  assert.notEqual(lists.status(), 'down');
 });
 
 test('lists: an add whose answer is lost is found, not duplicated; a refused add (4xx) is not searched for', async () => {

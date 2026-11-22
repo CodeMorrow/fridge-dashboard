@@ -2,7 +2,8 @@
 # Nightly backup of this machine's own config and files: server/.env, server/displays.json, server/team-logos/.
 # Run by the fridge-dashboard-backup systemd timer (see install-linux.sh); by hand: sudo deploy/backup.sh
 # Settings: APP_DIR (default /opt/fridge-dashboard), BACKUP_DIR (default /var/backups/fridge-dashboard),
-# KEEP (archives to keep, default 14). Archives hold secrets: root-only, mode 600.
+# KEEP (archives to keep, default 14), BACKUP_CREATE_DIR=1 (create BACKUP_DIR if missing; off by default so an
+# unmounted external drive fails loudly instead of filling the root disk). Archives hold secrets: root-only, mode 600.
 set -euo pipefail
 umask 077
 
@@ -16,7 +17,10 @@ say() { echo "==> $*"; }
 [ -f "$APP_DIR/server/.env" ] || die "$APP_DIR/server/.env not found; is APP_DIR right?"
 [ "$KEEP" -ge 1 ] 2>/dev/null || die "KEEP must be a number of 1 or more"
 KEEP=$((10#$KEEP))   # "08" is not octal
-mkdir -p "$BACKUP_DIR"
+if [ ! -d "$BACKUP_DIR" ]; then
+  [ "${BACKUP_CREATE_DIR:-}" = 1 ] || die "$BACKUP_DIR does not exist; is the backup drive mounted? (set BACKUP_CREATE_DIR=1 to create it)"
+  mkdir -p "$BACKUP_DIR"
+fi
 
 files=(server/.env)
 for f in server/displays.json server/team-logos; do [ -e "$APP_DIR/$f" ] && files+=("$f"); done
@@ -30,4 +34,6 @@ mv "$tmp" "$out"
 
 # Names sort by date, so everything past the newest KEEP is old. Only our own pattern is touched.
 find "$BACKUP_DIR" -maxdepth 1 -name 'fridge-backup-*.tar.gz' | sort -r | tail -n +"$((KEEP + 1))" | xargs -r rm -f
+# A killed run (SIGKILL, power loss) skips the trap and leaves a secret-bearing .partial behind.
+find "$BACKUP_DIR" -maxdepth 1 -name 'fridge-backup-*.tar.gz.partial' -mmin +1440 -delete
 say "done; $(find "$BACKUP_DIR" -maxdepth 1 -name 'fridge-backup-*.tar.gz' | wc -l) archive(s) in $BACKUP_DIR"

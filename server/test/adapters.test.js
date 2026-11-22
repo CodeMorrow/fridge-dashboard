@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { parseIcs, expand, calendarSource, resetLogOnce } from '../src/adapters/calendar-ics.js';
 import { normalize, wmoText } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
-import { parseIcalUrls, parseTeams, teamFeeds } from '../src/config.js';
+import { parseIcalUrls, parseTeams, teamFeeds, num } from '../src/config.js';
 import { dayStart, keyOf, addKey, wallToUtc, zoneFor, knownZone } from '../src/tz.js';
 import { createData, resetProblemLog } from '../src/data.js';
 
@@ -108,8 +108,10 @@ test('cached: serves stale on upstream failure and does not retry right away', a
   { const r = await get(); assert.equal(r.value, 'good'); assert.equal(r.stale, false); }
   await new Promise((r) => setTimeout(r, 5));
   fail = true;
+  { const r = await get(); assert.equal(r.value, 'good'); assert.equal(r.stale, false); } // served at once; the refresh runs behind it
+  await new Promise((r) => setTimeout(r, 5));
   { const r = await get(); assert.equal(r.value, 'good'); assert.equal(r.stale, true); }
-  await get();
+  { const r = await get(); assert.equal(r.value, 'good'); assert.equal(r.stale, true); }
   assert.equal(n, 2); // second stale read did not call upstream again
   const never = cached(1, async () => { throw new Error('down'); });
   await assert.rejects(never(), /down/);
@@ -126,6 +128,58 @@ test('cached: after reset() and a failed refetch, the stale copy still says when
   assert.equal(r.stale, true);
   assert.equal(r.at, first.at);
   assert.equal((await get()).at, first.at); // and during the retry backoff
+});
+
+test('cached: an expired value is served at once while one background refresh runs', async () => {
+  let n = 0, release;
+  const get = cached(1, () => { n++; return n === 1 ? 'v1' : new Promise((r) => { release = () => r('v2'); }); });
+  assert.equal((await get()).value, 'v1');
+  await new Promise((r) => setTimeout(r, 5));
+  const a = await get(), b = await get(); // the refresh is still pending: neither waits
+  assert.deepEqual([a.value, a.stale, b.value, n], ['v1', false, 'v1', 2]);
+  release(); await new Promise((r) => setTimeout(r, 1));
+  assert.equal((await get()).value, 'v2');
+});
+
+test('cached: stays stale on every read while the upstream is down, across retry backoffs, until a fetch succeeds', async () => {
+  const realNow = Date.now; let t = realNow.call(Date), fail = false, n = 0;
+  Date.now = () => t;
+  try {
+    const get = cached(1000, async () => { n++; if (fail) throw new Error('down'); return 'good'; });
+    assert.equal((await get()).stale, false);
+    fail = true; t += 2000;
+    assert.equal((await get()).stale, false); // first read after expiry: outcome not known yet
+    const seen = [];
+    for (let i = 0; i < 30; i++) { t += 5000; await new Promise((r) => setImmediate(r)); seen.push((await get()).stale); } // 150 s: five backoff windows
+    assert.deepEqual(seen, Array(30).fill(true));
+    assert.ok(n >= 5, `retries happened (${n})`);
+    fail = false; t += 31_000;
+    await get(); await new Promise((r) => setImmediate(r)); // retry window open: this read starts the refresh that now succeeds
+    const r = await get();
+    assert.deepEqual([r.value, r.stale], ['good', false]);
+  } finally { Date.now = realNow; }
+});
+
+test('cached: after reset() a read waits for fresh data, never the pre-reset value', async () => {
+  let v = 'old', release;
+  const get = cached(60_000, () => new Promise((r) => { const x = v; release = () => r(x); setTimeout(release, 10); }));
+  assert.equal((await get()).value, 'old');
+  v = 'new'; get.reset();
+  assert.equal((await get()).value, 'new');
+  get.reset(); // a second reader while the refetch is in flight also waits
+  const p1 = get(), p2 = get();
+  assert.deepEqual([(await p1).value, (await p2).value], ['new', 'new']);
+});
+
+test('cached: a failure of a fetch started before reset() does not start a backoff', async () => {
+  let n = 0, rejectFirst;
+  const get = cached(1000, () => { n++; return n === 1 ? new Promise((_, rej) => { rejectFirst = rej; }) : Promise.resolve('ok'); });
+  const first = get().catch((e) => e);
+  get.reset();
+  rejectFirst(new Error('late'));
+  await first;
+  assert.equal((await get()).value, 'ok'); // would reject with 'late' (30 s backoff) before the fix
+  assert.equal(n, 2);
 });
 
 test('weather: Open-Meteo response maps to the contract', () => {
@@ -236,9 +290,12 @@ test('stale data carries the time it was really fetched', async () => {
     const first = await c();
     await new Promise((r) => setTimeout(r, 5));
     fail = true;
+    await c(); // served at once; its background refresh fails
+    await new Promise((r) => setTimeout(r, 5));
     const stale = await c();
     assert.equal(stale.stale, true);
     assert.equal(stale.at, first.at); // the age of the data, not of the failed attempt
+    assert.equal((await c()).stale, true);
   } finally { globalThis.fetch = real; }
 });
 
@@ -465,4 +522,21 @@ test('a TZID that names an inherited key reads as Chicago time in a whole feed, 
   assert.deepEqual(start('constructor'), ['2026-11-20T15:00:00.000Z']); // 09:00 CST
   assert.deepEqual(start('Pacific Standard Time'), ['2026-11-20T17:00:00.000Z']); // 09:00 PST: not the Chicago fallback
   assert.equal(zoneFor('Pacific Standard Time'), 'America/Los_Angeles');
+});
+
+test('ics: a feed with two VCALENDAR blocks keeps the events of both', () => {
+  const ev = (u) => `BEGIN:VEVENT\r\nUID:${u}\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20261120T100000Z\r\nSUMMARY:${u}\r\nEND:VEVENT`;
+  const cal = (e) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${e}\r\nEND:VCALENDAR\r\n`;
+  const evs = expand(parseIcs(cal(ev('a')) + cal(ev('b'))), '2026-11-20', '2026-11-20', 'X');
+  assert.deepEqual(evs.map((e) => e.title).sort(), ['a', 'b']);
+});
+
+test('config: an empty or blank numeric env var uses the default, not 0', () => {
+  for (const v of ['', '  ']) {
+    process.env.TEST_NUM = v;
+    assert.equal(num('TEST_NUM', 41.26, -90, 90), 41.26);
+  }
+  process.env.TEST_NUM = '12';
+  assert.equal(num('TEST_NUM', 41.26, -90, 90), 12);
+  delete process.env.TEST_NUM;
 });

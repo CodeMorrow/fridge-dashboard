@@ -26,6 +26,19 @@ export function nest(items) {
   return out;
 }
 
+// groups for the grouped / columns layouts: one per store, then "Other" for anything without one. A checked item with no store
+// also needs "Other", or the columns layout (which draws checked items inside their group) would show it nowhere.
+export function groupsOf(secs, open, done) {
+  const known = {};
+  secs.forEach((s) => { known[s.id] = 1; });
+  const isLoose = (i) => !i.sectionId || !known[i.sectionId];
+  const groups = secs.map((s) => ({ id: s.id, title: s.name, items: open.filter((i) => i.sectionId === s.id), add: true }));
+  const loose = open.filter(isLoose);
+  if (!secs.length) groups.push({ id: null, title: null, items: loose });
+  else if (loose.length || done.some(isLoose)) groups.push({ id: null, title: 'Other', items: loose, add: true });
+  return groups;
+}
+
 export function list() {
   const name = N.params.list, todo = name === 'todos';
   const secs = sectionsOf(name);
@@ -54,12 +67,9 @@ export function list() {
   };
   const rows = (items, compact) => nest(items).map((p) => row(p[0], false, p[1], compact));
 
-  // groups for the grouped / columns layouts: one per store, then "Other" for anything without one
+  const groups = groupsOf(secs, open, done);
   const known = {};
   secs.forEach((s) => { known[s.id] = 1; });
-  const groups = secs.map((s) => ({ id: s.id, title: s.name, items: open.filter((i) => i.sectionId === s.id), add: true }));
-  const loose = open.filter((i) => !i.sectionId || !known[i.sectionId]);
-  if (secs.length) { if (loose.length) groups.push({ id: null, title: 'Other', items: loose, add: true }); } else groups.push({ id: null, title: null, items: loose });
 
   const doneRows = (items) => items.map((it) => row(it, true, 0, false));
   const doneBlock = done.length ? [h('div', { class: 'lab2', style: 'height:40px;display:flex;align-items:flex-end;padding-bottom:6px' }, 'Checked today'), doneRows(done)] : null;

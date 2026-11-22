@@ -1,4 +1,4 @@
-import { h, keyOf, addKey, deg, parts, eventsOn, evTime, longDate, monthDay, DAYS, dow } from '../util.js';
+import { h, keyOf, addKey, deg, parts, bucketByDay, evTime, longDate, monthDay, DAYS, dow } from '../util.js';
 import { wx } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
@@ -7,10 +7,10 @@ import { ico, openItems, staleNote } from './shared.js';
 // Simple, dark idle layout. Next up = what's left today, else everything tomorrow (4 or fewer shown whole, else 3 + "+N more").
 function nextUp(d) {
   const today = keyOf(d), ev = S.st.calendar.events;
-  const left = eventsOn(ev, today).filter((e) => e.allDay || new Date(e.end) > d);
+  const tom = addKey(today, 1), byDay = bucketByDay(ev, today, tom);
+  const left = (byDay[today] || []).filter((e) => e.allDay || new Date(e.end) > d);
   if (left.length) return { label: 'Later today', list: left };
-  const tom = addKey(today, 1);
-  return { label: 'Tomorrow, ' + DAYS[dow(tom)] + ' ' + monthDay(tom), list: eventsOn(ev, tom) };
+  return { label: 'Tomorrow, ' + DAYS[dow(tom)] + ' ' + monthDay(tom), list: byDay[tom] || [] };
 }
 
 const stat = (label, value, grow) => h('div', { class: 'card', style: 'flex:' + (grow || 1) + ' 1 0;min-width:0' }, h('div', { class: 'lab2' }, label), h('div', { class: 'v' }, value));

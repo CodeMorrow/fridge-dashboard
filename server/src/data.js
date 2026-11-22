@@ -5,7 +5,7 @@ import { calendarSource } from './adapters/calendar-ics.js';
 
 // The same failure repeats on every poll; log it when it first appears or changes, and again at most hourly. Messages are cut short.
 const lastLog = {};
-function logProblem(source, err) {
+export function logProblem(source, err) {
   const msg = String(err && err.message).replace(/\s+/g, ' ').slice(0, 160);
   const prev = lastLog[source];
   if (prev && prev.msg === msg && Date.now() - prev.at < 3600e3) return;
