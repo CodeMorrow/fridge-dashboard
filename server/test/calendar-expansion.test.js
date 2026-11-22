@@ -57,6 +57,11 @@ test('skipping ahead on hourly/minutely series gives exactly the events a full w
   }
 });
 
+test('a MINUTELY series that started years ago still yields events in the window (it used to hit the iteration cap and yield none)', () => {
+  const parsed = parseIcs(feed(vevent('m@t', ';TZID=America/Chicago:20200101T090000', ';TZID=America/Chicago:20200101T091500', 'FREQ=MINUTELY;INTERVAL=7')));
+  assert.ok(expand(parsed, '2026-03-05', '2026-03-12', 'X').length > 0);
+});
+
 test('a feed with hundreds of long-running series expands in well under a second (it used to take many seconds)', () => {
   const events = [];
   for (let i = 0; i < 150; i++) events.push(vevent(`d${i}@t`, ';TZID=America/Chicago:20100101T070000', ';TZID=America/Chicago:20100101T071500', 'FREQ=DAILY'));
