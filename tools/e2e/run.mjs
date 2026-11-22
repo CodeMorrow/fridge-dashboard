@@ -160,9 +160,9 @@ try {
   await open('/?view=month');
   const cell = (aria) => ev(`(() => { const c = [...document.querySelectorAll('.cell')].find((x) => x.getAttribute('aria-label') === ${JSON.stringify(aria)}); return c && { bg: getComputedStyle(c).backgroundImage, tags: [...c.querySelectorAll('.gtag')].map((t) => t.textContent), text: c.textContent }; })()`);
   const m24 = await cell('Saturday, October 24, Husker game');
-  ok('game day: the month cell is tinted and tagged instead of showing the game title', !!m24 && m24.bg.includes(HUSKER) && m24.tags.join() === 'Husker game' && !m24.text.includes('Nebraska'), JSON.stringify(m24));
+  ok('game day: the month cell is tinted and tagged, with the kickoff time, instead of showing the game title', !!m24 && m24.bg.includes(HUSKER) && m24.tags.join() === '7:00 Husker game' && !m24.text.includes('Nebraska'), JSON.stringify(m24));
   const m31 = await cell('Saturday, October 31, Husker game and Packer game');
-  ok('game day: two games on one day split the month cell, Husker side first', !!m31 && m31.bg.indexOf(HUSKER) >= 0 && m31.bg.indexOf(HUSKER) < m31.bg.indexOf(PACKER) && m31.tags.join() === 'Husker game,Packer game', JSON.stringify(m31));
+  ok('game day: two games on one day split the month cell, Husker side first', !!m31 && m31.bg.indexOf(HUSKER) >= 0 && m31.bg.indexOf(HUSKER) < m31.bg.indexOf(PACKER) && m31.tags.join() === '2:30 Husker game,7:15 Packer game', JSON.stringify(m31));
   await patchState((body) => { body.calendar.events.push({ id: 'x1', title: 'Packers at Bears', start: '2026-10-24T11:00:00-05:00', end: '2026-10-24T14:15:00-05:00', allDay: false, location: '', calendarName: 'Packers', team: 'packer' }); });
   await open('/?view=home');
   c = await colInfo('Sat 24');

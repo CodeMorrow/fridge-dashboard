@@ -95,6 +95,18 @@ export function gamesByDay(events, teams, schedule) {
   return map;
 }
 
+// Kickoff times: "date|team" -> the earliest start (ISO) of that team's timed event that day. An all-day game, or one hand-typed in the
+// profile's gameSchedule (date only), has none, so it shows no time.
+export function gameStarts(events) {
+  const out = {};
+  (events || []).forEach((e) => {
+    if (!e.team || e.allDay) return;
+    const k = evStartKey(e) + '|' + e.team;
+    if (!(k in out) || Date.parse(e.start) < Date.parse(out[k])) out[k] = e.start;
+  });
+  return out;
+}
+
 export function toast(msg) {
   const el = h('div', { class: 'toast' }, msg);
   document.getElementById('stage').appendChild(el);

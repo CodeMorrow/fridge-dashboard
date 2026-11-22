@@ -1,7 +1,7 @@
 import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow, gamesByDay, deg } from '../src/util.js';
+import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow, gamesByDay, deg, gameStarts } from '../src/util.js';
 
 test('Chicago dates: the date changes at Chicago midnight, not UTC midnight', () => {
   assert.equal(keyOf(Date.parse('2026-10-22T04:30:00Z')), '2026-10-21'); // 11:30 PM CDT
@@ -68,4 +68,15 @@ test('out-of-date note: the real age of the data, not the time of the page', () 
 
 test('deg: a missing temperature is a dash, zero and negatives are real readings', () => {
   assert.deepEqual([null, undefined, 0, -3, 71].map(deg), ['–', '–', '0°', '-3°', '71°']);
+});
+
+test('gameStarts: the earliest timed start per team per day; all-day and team-less events have none', () => {
+  const ev = (start, team, allDay) => ({ start, team, allDay: !!allDay });
+  const r = gameStarts([
+    ev('2026-10-24T19:00:00-05:00', 'husker'), ev('2026-10-24T14:00:00-05:00', 'husker'), // two kickoffs: the earlier
+    ev('2026-10-25T12:00:00-05:00', 'packer'), ev('2026-10-25T10:30:00-05:00'), // not a game
+    ev('2026-10-31', 'husker', true), // all day
+  ]);
+  assert.deepEqual(r, { '2026-10-24|husker': '2026-10-24T14:00:00-05:00', '2026-10-25|packer': '2026-10-25T12:00:00-05:00' });
+  assert.deepEqual(gameStarts(), {});
 });
