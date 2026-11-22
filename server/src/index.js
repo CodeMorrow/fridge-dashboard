@@ -72,7 +72,7 @@ const allowedHost = (header) => {
   const name = m[1].toLowerCase();
   return name === 'localhost' || name.startsWith('[') || /^\d{1,3}(\.\d{1,3}){3}$/.test(name) || config.allowedHosts.includes(name);
 };
-const validKey = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? '') && addKey(v, 0) === v; // real calendar dates only
+const validKey = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? '') && v >= '1970-01-01' && v <= '2999-12-31' && addKey(v, 0) === v; // real calendar dates only; the year cap keeps addKey/dayStart from overflowing to a six-digit year
 
 const iso = (ms) => (ms ? new Date(ms).toISOString() : null);
 const cleanText = (v) => (typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= 200 ? v.trim() : null);

@@ -1,0 +1,114 @@
+// Direct tests for paths that were only covered indirectly (or not at all): readCapped, clearDue, the whole-feed calendar
+// fallback, MOCK_NOW parsing, and HEAD on static files.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+import { readCapped } from '../src/http-util.js';
+import { createTodoist } from '../src/adapters/todoist.js';
+import { parseIcs, expand } from '../src/adapters/calendar-ics.js';
+import { server } from '../src/index.js';
+
+const streamOf = (chunks, headers = {}) => {
+  let cancelled = false;
+  const res = new Response(new ReadableStream({
+    pull(c) { const x = chunks.shift(); x ? c.enqueue(x) : c.close(); },
+    cancel() { cancelled = true; },
+  }), { headers });
+  return { res, wasCancelled: () => cancelled };
+};
+const bytes = (n) => new Uint8Array(n).fill(97);
+
+test('readCapped: a declared content-length over the cap is refused before reading the body', async () => {
+  const { res, wasCancelled } = streamOf([bytes(10)], { 'content-length': '5000' });
+  await assert.rejects(readCapped(res, 100, 'feed'), /feed too large/);
+  assert.equal(res.bodyUsed, false); // never touched the body
+  assert.equal(wasCancelled(), false);
+});
+
+test('readCapped: with no content-length, a body that grows past the cap is cancelled mid-download', async () => {
+  const { res, wasCancelled } = streamOf([bytes(60), bytes(60), bytes(60)]);
+  await assert.rejects(readCapped(res, 100), /response too large/);
+  assert.equal(wasCancelled(), true);
+});
+
+test('readCapped: exactly at the cap is fine, and a multi-byte character split across chunks decodes whole', async () => {
+  assert.equal((await readCapped(streamOf([bytes(100)]).res, 100)).length, 100);
+  const euro = new TextEncoder().encode('€'); // 3 bytes
+  assert.equal(await readCapped(streamOf([euro.slice(0, 1), euro.slice(1)]).res, 100), '€');
+});
+
+// a Todoist stand-in that records calls; `honors` says which clearing attempts really remove the due date
+const fakeApi = (honors) => {
+  const calls = []; let due = { date: '2026-10-22' };
+  const fetchFn = async (url, init) => {
+    const path = new URL(url).pathname.replace('/api/v1', '');
+    const body = init.body ? JSON.parse(init.body) : null;
+    calls.push(init.method + ' ' + path + (body ? ' ' + JSON.stringify(body) : ''));
+    if (init.method === 'POST' && body && (('due_string' in body && honors.string) || ('due' in body && honors.nul))) due = null;
+    return init.method === 'GET' ? new Response(JSON.stringify({ id: 't1', due })) : new Response(null, { status: 204 });
+  };
+  return { calls, td: createTodoist({ token: 'tok', fetchFn }) };
+};
+
+test('clearDue: "no date" working means one write and one read-back, no null retry', async () => {
+  const { calls, td } = fakeApi({ string: true });
+  await td.clearDue('t1');
+  assert.deepEqual(calls, ['POST /tasks/t1 {"due_string":"no date"}', 'GET /tasks/t1']);
+});
+
+test('clearDue: falls back to due:null when "no date" is ignored, and fails with 502 when neither works', async () => {
+  const a = fakeApi({ nul: true });
+  await a.td.clearDue('t1');
+  assert.deepEqual(a.calls, ['POST /tasks/t1 {"due_string":"no date"}', 'GET /tasks/t1', 'POST /tasks/t1 {"due":null}', 'GET /tasks/t1']);
+  const b = fakeApi({});
+  await assert.rejects(b.td.clearDue('t1'), (e) => e.status === 502 && !/tok/.test(e.message));
+});
+
+const ev = (uid, extra = '') => `BEGIN:VEVENT\nUID:${uid}\nDTSTAMP:20260801T000000Z\nDTSTART:20261120T150000Z\nDTEND:20261120T160000Z\n${extra}SUMMARY:${uid}\nEND:VEVENT`;
+const cal = (...p) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...p, 'END:VCALENDAR'].join('\n');
+const titles = (text) => expand(parseIcs(text), '2026-11-20', '2026-11-20', 'X').map((e) => e.title);
+
+test('whole-feed fallback: unreadable blocks are dropped one by one; a feed where every event is unreadable throws', () => {
+  const quiet = console.warn; console.warn = () => {};
+  try {
+    assert.deepEqual(titles(cal(ev('a'), ev('b', 'NO COLON HERE\n'), ev('c'))).sort(), ['a', 'c']);
+    assert.throws(() => parseIcs(cal(ev('x', 'NO COLON HERE\n'), ev('y', 'ALSO BAD\n'))), /could not be read/);
+  } finally { console.warn = quiet; }
+});
+
+// --- HTTP: HEAD on static files ---
+let base;
+before(() => new Promise((r) => server.listen(0, '127.0.0.1', () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
+after(() => server.close());
+
+test('HEAD on static paths is answered 405 today (only GET serves files)', async () => {
+  for (const p of ['/', '/index.html', '/nope.js']) assert.equal((await fetch(base + p, { method: 'HEAD' })).status, 405, p);
+});
+
+// --- MOCK_NOW, read per request by /api/state only ---
+const start = (port, env) => new Promise((resolve, reject) => {
+  const p = spawn(process.execPath, ['--import', fileURLToPath(new URL('./fixtures/stub-fetch.mjs', import.meta.url)), fileURLToPath(new URL('../src/index.js', import.meta.url))],
+    { env: { ...process.env, NODE_ENV: 'test', PORT: String(port), ICAL_URLS: 'Fam=https://x.test/a.ics', ...env }, stdio: ['ignore', 'pipe', 'ignore'] });
+  p.once('error', reject);
+  p.once('exit', (c) => reject(new Error(`server exited (${c}); is port ${port} busy?`)));
+  p.stdout.on('data', (d) => /fridge-dashboard on/.test(d) && resolve(p));
+});
+const stop = async (p) => { if (p.exitCode === null && p.signalCode === null) { p.kill(); await once(p, 'exit'); } };
+
+test('MOCK_NOW: a valid value pins "now"', async () => {
+  const p = await start(28441, { MOCK_NOW: '2026-11-01T10:00:00Z' });
+  try {
+    const s = await (await fetch('http://127.0.0.1:28441/api/state')).json();
+    assert.equal(s.now, '2026-11-01T10:00:00Z');
+  } finally { await stop(p); }
+});
+
+test('MOCK_NOW: an invalid value gives 500 on /api/state only; health still answers', async () => {
+  const p = await start(28442, { MOCK_NOW: 'not-a-date' });
+  try {
+    assert.equal((await fetch('http://127.0.0.1:28442/api/state')).status, 500);
+    assert.equal((await fetch('http://127.0.0.1:28442/api/health')).status, 200);
+  } finally { await stop(p); }
+});
