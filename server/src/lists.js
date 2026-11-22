@@ -53,7 +53,11 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
   async function load(name) {
     const today = keyOf(now());
     // completed-today may be refused (e.g. 403 on a free account): open tasks still show, just without struck-through ones
-    const [active, done] = await Promise.all([td.activeTasks(projects[name]), td.completedBetween(projects[name], dayStart(today), dayStart(addKey(today, 1))).catch(() => [])]);
+    let doneErr = null;
+    const donePromise = td.completedBetween(projects[name], dayStart(today), dayStart(addKey(today, 1))).catch((e) => { doneErr = e; return []; });
+    const active = await td.activeTasks(projects[name]);
+    const done = await donePromise;
+    if (doneErr) logProblem('todoist done ' + name, doneErr); // not when open tasks failed too: that failure is already logged
     let m;
     try { m = await getMeta(name); } catch { m = { viewStyle: 'list', sections: [] }; } // shown as one plain list until the layout loads
     // a task in a section we don't know (created on a phone): refetch the sections, but at most every 30 s (an archived section would repeat this forever)
