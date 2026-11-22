@@ -178,3 +178,16 @@ test('calendarSource: a window that fails is not retried straight away', async (
     assert.ok(Date.now() - t < 400, 'the second request gets the remembered failure');
   } finally { globalThis.fetch = realFetch; console.warn = warn; }
 });
+
+test('a problem in the feed is logged once, not again by every worker', async () => {
+  resetLogOnce();
+  const text = feed(vevent('good', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=DAILY'), vevent('bad', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=MINUTELY;BYMINUTE=61'));
+  const warns = [], warn = console.warn;
+  console.warn = (m) => warns.push(m);
+  try {
+    parseIcs(text); // what the fetch does
+    await expandBounded(text, '2026-11-22', '2026-11-23', 'c');
+    await expandBounded(text, '2026-12-01', '2026-12-02', 'c');
+  } finally { console.warn = warn; }
+  assert.equal(warns.filter((w) => /unreadable/.test(w)).length, 1, warns.join(' | '));
+});
