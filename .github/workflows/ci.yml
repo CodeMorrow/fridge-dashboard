@@ -16,8 +16,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
+      - name: Shell scripts (syntax, shellcheck, Node pin matches .nvmrc)
+        run: |
+          for f in deploy/*.sh; do bash -n "$f"; done
+          shellcheck deploy/*.sh
+          grep -q "NODE_VERSION:-v$(cat .nvmrc)}" deploy/install-linux.sh
       - run: npm ci
       - run: npm test
       - run: npm run build
@@ -30,7 +35,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run e2e

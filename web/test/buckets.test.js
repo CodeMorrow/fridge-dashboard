@@ -3,6 +3,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bucketByDay, addKey, eventsOn } from '../src/util.js';
 
+test('filtering before bucketing (as the week view does) matches filtering each day after eventsOn', () => {
+  const events = [
+    { id: 'a', allDay: false, start: '2026-10-12T18:00:00-05:00', end: '2026-10-12T20:00:00-05:00', team: 'x' },
+    { id: 'b', allDay: true, start: '2026-10-12', end: '2026-10-14' },
+    { id: 'c', allDay: false, start: '2026-10-12T09:00:00-05:00', end: '2026-10-12T10:00:00-05:00' },
+  ];
+  const keep = (e) => !e.team;
+  const buckets = bucketByDay(events.filter(keep), '2026-10-10', '2026-10-16');
+  for (let i = 0; i < 7; i++) {
+    const k = addKey('2026-10-10', i);
+    assert.deepEqual((buckets[k] || []).map((e) => e.id), eventsOn(events, k).filter(keep).map((e) => e.id), k);
+  }
+});
+
 test('month buckets give exactly what asking day by day gives (multi-day, overnight, midnight, all-day, ordering)', () => {
   const events = [
     { id: 'a', allDay: true, start: '2026-10-12', end: '2026-10-15' }, // Oct 12, 13, 14

@@ -2,7 +2,7 @@ import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S } from '../src/store.js';
-import { layoutOf, nest } from '../src/views/list.js';
+import { layoutOf, nest, groupsOf } from '../src/views/list.js';
 
 test('layoutOf: the profile override wins, otherwise the Todoist view style decides', () => {
   S.st = { lists: { a: { viewStyle: 'board' }, b: { viewStyle: 'calendar' }, c: { viewStyle: 'list' } } };
@@ -26,3 +26,13 @@ test('nest: a sub-sub-task is kept (shown at the sub-task indent), and ids named
 });
 
 test('nest: empty input gives no rows', () => assert.deepEqual(nest([]), []));
+
+test('groupsOf: "Other" exists when only a checked item lacks a store, and not when nothing is loose', () => {
+  const secs = [{ id: 's1', name: 'Store' }];
+  const titles = (open, done) => groupsOf(secs, open, done).map((g) => g.title);
+  assert.deepEqual(titles([], [{ id: 'd' }]), ['Store', 'Other']);
+  assert.deepEqual(titles([], [{ id: 'd', sectionId: 'gone' }]), ['Store', 'Other']);
+  assert.deepEqual(titles([{ id: 'o' }], []), ['Store', 'Other']);
+  assert.deepEqual(titles([{ id: 'o', sectionId: 's1' }], [{ id: 'd', sectionId: 's1' }]), ['Store']);
+  assert.deepEqual(groupsOf([], [{ id: 'o' }], []).map((g) => g.title), [null]);
+});

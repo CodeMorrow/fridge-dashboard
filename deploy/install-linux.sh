@@ -8,7 +8,7 @@
 set -euo pipefail
 unset NODE_ENV   # a NODE_ENV=production in root's shell would make npm ci skip the build tools
 
-NODE_VERSION="${NODE_VERSION:-v24.21.0}"   # keep in step with CI; bump on purpose
+NODE_VERSION="${NODE_VERSION:-v24.21.0}"   # keep in step with CI: .nvmrc is the source (CI checks this); bump on purpose
 APP_DIR="${APP_DIR:-/opt/fridge-dashboard}"
 SVC=fridge-dashboard
 # Nightly backups; point at the hard drive. A re-run without BACKUP_DIR keeps the value already in the unit.
@@ -93,6 +93,7 @@ WantedBy=multi-user.target
 UNIT
 
 # Nightly backup at 03:30 (after the frame's 3 AM reload). Persistent: a run missed while powered off happens at next boot.
+echo "NOTE: creating $BACKUP_DIR now (install time only). If it is an external drive, make sure it is mounted first (fstab with nofail); nightly backups refuse to run if the folder is missing."
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR" || echo "WARNING: could not chmod $BACKUP_DIR (vfat/exfat drive?); archives are still mode 600"
 cat > "/etc/systemd/system/$SVC-backup.service" <<UNIT
