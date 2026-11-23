@@ -184,7 +184,21 @@ test('trash chip shows on Tuesday only', () => {
   assert.deepEqual(headsUpFor('2026-11-23'), []);
 });
 
-test('dinners are not served for now', async () => {
-  const s = await (await fetch(`${base}/api/state`)).json();
-  assert.deepEqual(s.dinner, { tonight: null, week: {} });
+test('dinner: set, shown in state with recent names, cleared; bad input refused', async () => {
+  const state = async () => (await (await fetch(`${base}/api/state`)).json()).dinner;
+  assert.deepEqual(await state(), { tonight: null, week: {}, recent: [] });
+  assert.deepEqual(await (await call('PUT', '/api/dinner/2026-10-21', { name: '  Tacos ' })).json(), { date: '2026-10-21', name: 'Tacos' });
+  await call('PUT', '/api/dinner/2026-10-22', { name: 'Pizza' });
+  await call('PUT', '/api/dinner/2026-10-23', { name: 'Tacos' });
+  const d = await state();
+  assert.equal(d.tonight, 'Tacos'); // sample "today" is 2026-10-21
+  assert.deepEqual(d.week, { '2026-10-21': 'Tacos', '2026-10-22': 'Pizza', '2026-10-23': 'Tacos' });
+  assert.deepEqual(d.recent, ['Tacos', 'Pizza']); // newest first, no repeats
+  assert.equal((await call('PUT', '/api/dinner/2026-02-31', { name: 'x' })).status, 400); // not a real date
+  assert.equal((await call('PUT', '/api/dinner/2026-10-21', { name: 'x'.repeat(81) })).status, 400);
+  assert.equal((await call('PUT', '/api/dinner/2026-10-21', { name: 5 })).status, 400);
+  assert.equal((await call('GET', '/api/dinner/2026-10-21')).status, 405);
+  assert.equal((await fetch(`${base}/api/dinner/2026-10-21`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{"name":"x"}' })).status, 403); // no x-dashboard header
+  for (const k of ['2026-10-21', '2026-10-22', '2026-10-23']) await call('PUT', `/api/dinner/${k}`, { name: '' }); // empty clears
+  assert.deepEqual(await state(), { tonight: null, week: {}, recent: [] });
 });

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nightly backup of this machine's own config and files: server/.env, server/displays.json, server/team-logos/.
+# Nightly backup of this machine's own config and files: server/.env, server/displays.json, server/team-logos/, server/data/ (dinners).
 # Run by the fridge-dashboard-backup systemd timer (see install-linux.sh); by hand: sudo deploy/backup.sh
 # Settings: APP_DIR (default /opt/fridge-dashboard), BACKUP_DIR (default /var/backups/fridge-dashboard),
 # KEEP (archives to keep, default 14), BACKUP_CREATE_DIR=1 (create BACKUP_DIR if missing; off by default so an
@@ -23,7 +23,7 @@ if [ ! -d "$BACKUP_DIR" ]; then
 fi
 
 files=(server/.env)
-for f in server/displays.json server/team-logos; do [ -e "$APP_DIR/$f" ] && files+=("$f"); done
+for f in server/displays.json server/team-logos server/data; do [ -e "$APP_DIR/$f" ] && files+=("$f"); done
 
 # A killed run (SIGKILL, power loss) skips the trap and leaves a secret-bearing .partial behind. Swept first so a failing tar cannot keep them.
 find "$BACKUP_DIR" -maxdepth 1 -type f -name 'fridge-backup-*.tar.gz.partial' -mmin +1440 -delete || say "WARNING: could not sweep old .partial files" >&2

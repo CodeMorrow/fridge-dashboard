@@ -1,8 +1,10 @@
 import { createServer } from 'node:http';
 import { upcomingHolidays } from './holidays.js';
+import { createDinners, recentDinners } from './dinners.js';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, normalize, extname, sep } from 'node:path';
+import { tmpdir } from 'node:os';
 import { config, parseTeams, teamFeeds } from './config.js';
 import { createData } from './data.js';
 import { createMockLists, createTodoistLists } from './lists.js';
@@ -12,6 +14,7 @@ import { keyOf, addKey } from './tz.js';
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const DIST = here('../../web/dist');
 const LOGOS = here('../team-logos');
+const dinners = createDinners(process.env.DINNERS_FILE || (process.env.NODE_ENV === 'test' ? join(tmpdir(), 'fridge-dinners-' + process.pid + '.json') : here('../data/dinners.json'))); // tests never touch server/data
 const loadJson = async (p) => JSON.parse(await readFile(here(p), 'utf8'));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
 
@@ -95,6 +98,17 @@ export function writeAllowed(ip) {
 
 export const resetWriteBudget = () => writes.clear(); // tests only
 export const writeBudgetSize = () => writes.size; // tests only
+
+// PUT /api/dinner/<date> { name }: set that day's dinner; an empty or missing name clears it.
+async function dinnerRoute(req, res, date) {
+  if (req.method !== 'PUT') return sendJson(res, 405, { error: 'method not allowed' });
+  if (!validKey(date)) return sendJson(res, 400, { error: 'bad date' });
+  const body = await readBody(req);
+  const raw = typeof body.name === 'string' ? body.name.trim() : '';
+  if (body.name != null && typeof body.name !== 'string') return sendJson(res, 400, { error: 'bad name' });
+  if (raw.length > 80) return sendJson(res, 400, { error: 'name too long (80 chars)' });
+  return sendJson(res, 200, { date, name: await dinners.set(date, raw || null) });
+}
 
 const sectionValid = async (name, sid) => sid === null || (typeof sid === 'string' && (await lists.sectionOk(name, sid)));
 
@@ -180,10 +194,10 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     }
     if (req.method === 'GET' && pathname === '/api/state') {
       const { now, today } = clock();
-      const [w, c, l] = await Promise.all([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot()]);
+      const [w, c, l, dmap] = await Promise.all([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot(), dinners.all()]);
       return sendJson(res, 200, {
         now, weather: w.value, calendar: { events: c.value }, lists: l.value,
-        dinner: { tonight: null, week: {} }, countdowns: upcomingHolidays(today), headsUp: headsUpFor(today), // dinners hidden for now: no real source yet
+        dinner: { tonight: dmap[today] ?? null, week: dmap, recent: recentDinners(dmap) }, countdowns: upcomingHolidays(today), headsUp: headsUpFor(today),
         stale: { weather: w.stale, calendar: c.stale, lists: l.stale },
         partial: { calendar: !!c.partial }, // a calendar series was dropped (too slow to expand), so some events may be missing
         // when each source's data was really fetched (null: never) so an out-of-date note can show its true age
@@ -202,6 +216,8 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
       const profile = Object.hasOwn(all, d[1]) ? all[d[1]] : undefined; // own keys only: "constructor" must 404
       return profile ? sendJson(res, 200, { ...profile, teams: parseTeams(profile, d[1]).map(({ id, priority }) => ({ id, priority })) }) : sendJson(res, 404, { error: 'unknown display' });
     }
+    const dn = pathname.match(/^\/api\/dinner\/(\d{4}-\d{2}-\d{2})$/);
+    if (dn) return await dinnerRoute(req, res, dn[1]);
     const l = pathname.match(/^\/api\/lists\/([a-z0-9_-]+)\/items(?:\/([\w-]+)(?:\/(check|uncheck))?)?$/);
     if (l) return await listRoute(req, res, l);
     const logo = pathname.match(/^\/team-logos\/([a-z0-9_-]+)\.png$/);

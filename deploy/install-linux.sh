@@ -62,7 +62,7 @@ mkdir -p "$APP_DIR"
 systemctl stop "$SVC" 2>/dev/null || true
 # Never copy secrets, dumps, backups, git history or build output from the checkout. Keep the target's own .env and
 # team logos (git-ignored, the owner's own files): the P rule stops --delete from removing them. Code ends up root-owned.
-rsync -a --delete --chown=root:root --filter='P /server/team-logos/' \
+rsync -a --delete --chown=root:root --filter='P /server/team-logos/' --filter='P /server/data/' \
   --exclude /.git --exclude /node_modules --exclude .env --exclude /backups --exclude /design --exclude /web/dist \
   --exclude /tools/frame/backups --exclude '*.dump' --exclude '*.img' --exclude '*.bin' "$SRC/" "$APP_DIR/"
 cd "$APP_DIR"
@@ -77,6 +77,9 @@ fi
 chown fridge:fridge server/.env   # the only thing the service owns; the code is read-only to it
 chmod 600 server/.env
 [ -d server/team-logos ] && chown -R root:root server/team-logos
+# The one folder the service may write: the dinners the family enters on the dashboard. Kept across re-runs (P rule above), backed up nightly.
+install -d -m 700 -o fridge -g fridge server/data
+chown -R fridge:fridge server/data
 
 say "systemd unit"
 cat > "/etc/systemd/system/$SVC.service" <<UNIT
@@ -95,6 +98,7 @@ Restart=always
 RestartSec=5
 NoNewPrivileges=true
 ProtectSystem=strict
+ReadWritePaths=$APP_DIR/server/data
 ProtectHome=true
 PrivateTmp=true
 PrivateDevices=true
