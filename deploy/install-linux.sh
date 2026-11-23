@@ -26,7 +26,9 @@ if [ ! -d "$BACKUP_DIR" ] && [ "$BACKUP_DIR" != /var/backups/fridge-dashboard ] 
   die "$BACKUP_DIR does not exist; is the backup drive mounted? (re-run with BACKUP_CREATE_DIR=1 to create it)"
 fi
 # The mount point of an unmounted drive is an empty folder that exists; backups would fill the root disk.
-if findmnt --fstab -n "$BACKUP_DIR" >/dev/null 2>&1 && ! mountpoint -q "$BACKUP_DIR"; then
+if ! command -v findmnt >/dev/null; then
+  echo "WARNING: findmnt not found; cannot check whether BACKUP_DIR is an unmounted drive's mount point"
+elif findmnt --fstab -n -M "$BACKUP_DIR" >/dev/null 2>&1 && ! mountpoint -q "$BACKUP_DIR"; then   # -M: match the mount target only, not a bind mount's source
   die "$BACKUP_DIR is an fstab mount point but nothing is mounted there; mount the drive (use a subfolder of it for BACKUP_DIR)"
 fi
 case "$APP_DIR" in /home/*|/root/*) die "APP_DIR under /home or /root is hidden from the service (ProtectHome); use /opt";; esac
