@@ -2,7 +2,7 @@
 import { cached } from './cache.js';
 import { dayStart, keyOf, addKey } from './tz.js';
 import { apiError } from './adapters/todoist.js';
-import { logProblem } from './data.js';
+import { logProblem } from './log.js';
 
 const notFound = () => apiError(404, 'no such item');
 

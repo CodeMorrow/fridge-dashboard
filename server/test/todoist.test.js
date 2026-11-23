@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createTodoist } from '../src/adapters/todoist.js';
 import { createTodoistLists } from '../src/lists.js';
 import { parseTodoist } from '../src/config.js';
-import { resetProblemLog } from '../src/data.js';
+import { resetProblemLog } from '../src/log.js';
 
 const TOKEN = 'tok_secret_123';
 const json = (status, body) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
