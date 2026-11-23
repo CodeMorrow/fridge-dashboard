@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { server, resetLists, resetWriteBudget, logoType, lastGood } from '../src/index.js';
+import { server, resetLists, resetWriteBudget, logoType, lastGood, headsUpFor } from '../src/index.js';
 
 let base;
 before(() => new Promise((r) => server.listen(0, '127.0.0.1', () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
@@ -176,4 +176,15 @@ test('a displays.json that stops validating keeps serving the last good copy', a
   const read3 = lastGood(async () => file, (m) => log3.push(m));
   await read3(); file = two; assert.equal(await read3(), next); assert.equal(log3.length, 1);
   assert.ok(log2.every((m) => !m.includes('secret')), log2.join());
+});
+
+test('trash chip shows on Tuesday only', () => {
+  assert.deepEqual(headsUpFor('2026-11-24'), [{ label: 'Trash to the curb tonight' }]); // a Tuesday
+  assert.deepEqual(headsUpFor('2026-11-25'), []);
+  assert.deepEqual(headsUpFor('2026-11-23'), []);
+});
+
+test('dinners are not served for now', async () => {
+  const s = await (await fetch(`${base}/api/state`)).json();
+  assert.deepEqual(s.dinner, { tonight: null, week: {} });
 });

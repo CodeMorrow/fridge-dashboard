@@ -25,6 +25,7 @@ export function night() {
   const daily = wx0.daily;
   const dinKey = p.h >= 17 ? addKey(today, 1) : today;
   const dinLabel = p.h >= 17 ? 'Dinner tomorrow' : p.h < 6 ? 'Dinner today' : 'Dinner tonight';
+  const dinner = (st.dinner.week && st.dinner.week[dinKey]) || (dinKey === today && st.dinner.tonight); // none: the box is left out
   const left = openItems('groceries').length, todo = openItems('todos').length;
   const week = [1, 2, 3].map((i) => daily[i]).filter(Boolean);
   return h('div', { class: 'screen', style: 'padding:28px 36px', onclick: () => go('home') },
@@ -52,7 +53,7 @@ export function night() {
           h('div', { style: 'font-size:22px;font-weight:700' }, deg(w.hi)),
           h('div', { style: 'font-size:17px;color:var(--mu)' }, deg(w.lo))))))),
     h('div', { class: 'bottom' },
-      stat(dinLabel, (st.dinner.week && st.dinner.week[dinKey]) || (dinKey === today && st.dinner.tonight) || '–', 1.3),
+      dinner && stat(dinLabel, dinner, 1.3),
       stat('Groceries', left + (left === 1 ? ' item left' : ' items left')),
       stat('To do', todo + ' open')));
 }
