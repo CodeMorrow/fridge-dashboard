@@ -174,7 +174,7 @@ export const setDue = (l, id, due) => change(l, id, { due }, (i) => req('PATCH',
 
 // Set (or, with '', clear) a day's dinner. On screen at once; if the save fails the old one comes back.
 export async function setDinner(date, name) {
-  const d = S.st.dinner, old = d.week[date];
+  const d = S.st.dinner, old = (d.week || (d.week = {}))[date];
   const apply = (v) => { if (v) d.week[date] = v; else delete d.week[date]; if (date === keyOf(now())) d.tonight = v || null; };
   apply(name);
   if (name) d.recent = [name].concat((d.recent || []).filter((x) => x !== name)).slice(0, 8);

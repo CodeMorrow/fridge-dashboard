@@ -185,7 +185,7 @@ svg { flex: none; }
 .drow .lab { width: 90px; flex: none; font-size: 15px; }
 .drow .v { font-weight: 700; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drow .mu { color: var(--mu); flex: 1 1 0; }
-.pillb { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 22px; border-radius: 28px; background: var(--soft); color: var(--ac); font-size: 18px; font-weight: 700; white-space: nowrap; flex: none; }
+.pillb { display: block; height: 56px; line-height: 56px; text-align: center; padding: 0 22px; border-radius: 28px; background: var(--soft); color: var(--ac); font-size: 18px; font-weight: 700; white-space: nowrap; flex: none; }
 .toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--tx); color: var(--bg); padding: 14px 28px; border-radius: 30px; font-size: 20px; font-weight: 700; z-index: 9; max-width: 900px; }
 .toast.undo { display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 28px; overflow: hidden; }
 .toast.undo .btn { min-height: 56px; padding: 0 32px; border-radius: 28px; border: 0; background: var(--ua); color: var(--uo); font-size: 22px; font-weight: 700; }
