@@ -1,4 +1,5 @@
 // Major US holidays that get a countdown chip. Edit HOLIDAYS to add or drop one.
+import { keyOf, addKey } from './tz.js';
 const key = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
 // nth weekday (0 = Sunday) of a month; n = -1 is the last one
 const nth = (y, m, wd, n) => {
@@ -33,3 +34,19 @@ export function upcomingHolidays(today, days = 30) {
   return [y, y + 1].flatMap((yy) => HOLIDAYS.map(([label, f]) => ({ label, date: f(yy) })))
     .filter((h) => h.date >= today && h.date <= end).sort((a, b) => (a.date < b.date ? -1 : 1));
 }
+
+// A calendar entry gets a countdown when its notes (description) contain #countdown. Only the soonest of a repeating series counts
+// (same title), and only entries starting from today through `days` days ahead. Returns { label, date } like the holidays.
+export function calendarCountdowns(events, today, days = 30) {
+  const end = addKey(today, days), seen = Object.create(null); // no prototype: a title like "constructor" is just a title
+  (events || []).filter((e) => e && typeof e.notes === 'string' && /#countdown\b/i.test(e.notes)).forEach((e) => {
+    const date = e.allDay ? e.start : keyOf(Date.parse(e.start));
+    const label = String(e.title).slice(0, 40);
+    if (date >= today && date <= end && (!(label in seen) || date < seen[label].date)) seen[label] = { label, date };
+  });
+  return Object.keys(seen).map((k) => seen[k]);
+}
+
+// Holidays plus tagged calendar entries, nearest first.
+export const countdownsFor = (today, events, days = 30) =>
+  upcomingHolidays(today, days).concat(calendarCountdowns(events, today, days)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));

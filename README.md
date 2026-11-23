@@ -33,6 +33,10 @@ Set in `server/.env` (see `.env.example`): `WEATHER=live` for Open-Meteo, `ICAL_
 
 The page shows open tasks plus today's completed ones (struck through, tappable to undo), so a check-off on a phone shows up on the fridge within about 30 seconds. Writes from the fridge appear in the Todoist apps right away.
 
+## Countdowns
+
+The header shows a chip like "Christmas in 24 days" starting 30 days out. Major US holidays are built in (edit `HOLIDAYS` in `server/src/holidays.js` to add or drop one). To count down to a calendar entry, put `#countdown` anywhere in its description (notes) in Google Calendar; the title stays as is. A repeating entry counts down to its next date. Only the first 500 characters of the description are read, so put the tag near the start. The header has room for two chips, shared with the game-day and trash chips, so the soonest ones win.
+
 ## Sections and layouts
 
 Todoist sections show as stores on the Groceries screen. The layout follows the Todoist project's own layout (list -> grouped under headers, board -> side-by-side columns, calendar -> grouped by due date); sub-tasks sit under their parent. Force one per list in `server/displays.json`: `"listLayout": { "groceries": "columns" }` (`grouped`, `columns`, `agenda`, or `auto`). Items added from the fridge go to the store chosen on the screen; the pencil moves an item to another store.
