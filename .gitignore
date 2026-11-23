@@ -15,3 +15,6 @@ server/team-logos/
 
 # working plan and known-issues log: kept locally, not in the repo
 PLAN.md
+
+# dinners the family entered on the dashboard (server/data/dinners.json)
+server/data/
