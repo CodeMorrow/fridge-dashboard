@@ -478,13 +478,6 @@
       "sections": []
     }
   },
-  "countdowns": [
-    {
-      "label": "Halloween",
-      "date": "2026-10-31",
-      "daysLeft": 10
-    }
-  ],
   "stale": {
     "weather": false,
     "calendar": false,

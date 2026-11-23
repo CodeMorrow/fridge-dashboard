@@ -15,7 +15,7 @@ test('views: null temperatures render as dashes, not "null" or a crash', () => {
   S.game = null;
   S.profile = {};
   S.st = {
-    now: NOW, today: '2026-10-22', headsUp: [], countdowns: [], calendar: { events: [] }, dinner: { week: {}, tonight: null }, stale: {}, lists: { groceries: { items: [] }, todos: { items: [] } },
+    now: NOW, today: '2026-10-22', headsUp: [], calendar: { events: [] }, dinner: { week: {}, tonight: null }, stale: {}, lists: { groceries: { items: [] }, todos: { items: [] } },
     weather: {
       current: { temp: null, code: 0, text: '', hi: null, lo: null },
       daily: ['22', '23', '24', '25', '26'].map((d) => ({ date: '2026-10-' + d, code: 61, hi: null, lo: null, precipChance: null, sunrise: '2026-10-' + d + 'T07:31', sunset: '2026-10-' + d + 'T18:14' })), // several days: night's strip and home's week cards read days after today
