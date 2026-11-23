@@ -388,3 +388,15 @@ test('with no cap, the oldest and the newest links both still work after 250 add
   assert.ok(resolve('groceries', last));
   assert.notEqual(resolve('groceries', last).id, last);
 });
+
+test('boot refuses a server "now" that gives no clock, and ignores an unreadable ?now=', async () => {
+  await init('fridge');
+  const before = S.st;
+  stateNow = 'not-a-date';
+  await assert.rejects(init('fridge'), /no usable now/);
+  assert.equal(S.st, before); // nothing adopted
+  stateNow = null;
+  await init('fridge', 'garbage');
+  assert.equal(S.fixedClock, false);
+  assert.ok(Math.abs(now().getTime() - Date.now()) < 2000);
+});

@@ -31,12 +31,15 @@ const anchor =(st) => {
 
 export async function init(display, nowParam) {
   S.profile = await get('/api/display/' + display);
-  setState(await get('/api/state'));
+  const st = await get('/api/state');
+  if (!Number.isFinite(anchor(st))) throw new Error('state has no usable now'); // like refresh: before anything changes; the caller retries
+  setState(st);
   // The clock follows the server and ticks locally in between. It is re-anchored on every refresh (the frame's own clock may be
   // corrected after it boots) unless ?now= forces a time or the server pins "now" (sample data returns the same value every time).
-  S.fixedClock = !!nowParam;
+  const forced = nowParam ? Date.parse(nowParam) : NaN; // an unreadable ?now= is ignored
+  S.fixedClock = Number.isFinite(forced);
   S.lastNow = S.st.now;
-  S.skew = (nowParam ? Date.parse(nowParam) : anchor(S.st)) - Date.now();
+  S.skew = (S.fixedClock ? forced : anchor(S.st)) - Date.now();
 }
 
 // wseq changes whenever a write starts or finishes. A refresh that began before that may carry data older than the write, so it is dropped.
