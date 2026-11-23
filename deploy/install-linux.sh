@@ -91,6 +91,26 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# A blocked call fails with EPERM instead of killing the service; systemd logs nothing, the app may or may not.
+SystemCallErrorNumber=EPERM
+UMask=0077
+# Not set on purpose: MemoryDenyWriteExecute (Node's JIT needs it off); AF_NETLINK (DNS lookups may use it, but fell back fine in a live test).
 
 [Install]
 WantedBy=multi-user.target
