@@ -213,6 +213,7 @@ export async function expandBounded(text, fromKey, toKey, calName, { timeoutMs =
 
 // One configured calendar: fetched every 5 minutes, last good copy served if Google is unreachable.
 // Expanded windows are remembered until the feed is refetched, so repeated requests don't re-expand every series.
+const GOOD_MAX_MS = 24 * 3600e3;
 export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs, failMs = 30_000 }) {
   const feed = cached(5 * 60_000, async () => {
     let res;
@@ -233,19 +234,20 @@ export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs, fai
     if (!memo.has(k)) {
       if (memo.size >= 20) memo.delete(memo.keys().next().value);
       // the promise is stored, so concurrent requests share one worker; a failure is kept for failMs, then retried
-      const m = memo, p = expandBounded(r.value, fromKey, toKey, name, { timeoutMs, dropped });
+      // partial: a series was dropped by the time this window finished, so its events may be missing (a window finished before the drop is complete)
+      const m = memo, d = dropped, p = expandBounded(r.value, fromKey, toKey, name, { timeoutMs, dropped }).then((events) => ({ events, partial: d.size > 0 }));
       m.set(k, p);
       p.catch(() => setTimeout(() => { if (m.get(k) === p) m.delete(k); }, failMs).unref()); // a failure is remembered briefly: retrying at once would just burn the same time again
     }
     try {
-      const events = await memo.get(k);
-      good.delete(k); good.set(k, { events, at: r.at });
+      const { events, partial } = await memo.get(k);
+      good.delete(k); good.set(k, { events, partial, at: r.at });
       if (good.size > 20) good.delete(good.keys().next().value);
-      return { events, stale: r.stale || dropped.size > 0, at: r.at }; // a dropped series is missing from the events, so the calendar is partial
+      return { events, stale: r.stale, partial, at: r.at };
     } catch (err) {
       const g = good.get(k);
-      if (!g) throw err;
-      return { events: g.events, stale: true, at: g.at };
+      if (!g || Date.now() - g.at > GOOD_MAX_MS) throw err; // too old to show as if it were the calendar
+      return { events: g.events, stale: true, partial: g.partial, at: g.at };
     }
   };
 }

@@ -137,8 +137,8 @@ try {
   ok('month: Next shows November 2026', (await ev(`document.querySelector('h1').textContent`)) === 'November 2026');
   await open('/?view=month');
   ok('month: no cell clips its content (a cut-off "+N more" or chip)', (await ev(`[...document.querySelectorAll('.cell')].filter((c) => c.scrollHeight > c.clientHeight + 1 || [...c.querySelectorAll('.ev,.more')].some((e) => e.getBoundingClientRect().bottom > c.getBoundingClientRect().bottom)).length`)) === 0);
-  ok('month: cells have readable labels', (await ev(`[...document.querySelectorAll('.cell')].some((c) => c.getAttribute('aria-label') === 'Thursday, October 22')`)));
-  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label') === 'Thursday, October 22').click()`); await wait(`document.querySelectorAll('.sheet .nrow').length > 0`, 'day sheet');
+  ok('month: cells have readable labels', (await ev(`[...document.querySelectorAll('.cell')].some((c) => c.getAttribute('aria-label') === 'Thursday, October 22, 4 events')`)));
+  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label') === 'Thursday, October 22, 4 events').click()`); await wait(`document.querySelectorAll('.sheet .nrow').length > 0`, 'day sheet');
   ok('month: day sheet lists 4 events', (await ev(`document.querySelectorAll('.sheet .nrow').length`)) === 4);
   await ev(`document.querySelector('.sheet .nrow').click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Pediatrician'`, 'Pediatrician sheet');
   ok('month: event sheet shows Pediatrician', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'Pediatrician');
@@ -159,7 +159,7 @@ try {
   await ev(`${col('Sat 24')}.querySelector('.gtags').click()`); await wait(`document.querySelectorAll('.sheet .nrow').length > 0`, 'day sheet');
   ok('game day: the day sheet still lists the game with its real title and time', (await ev(`[...document.querySelectorAll('.sheet .nrow')].some((r) => r.textContent === '7:00 PMNebraska vs. Iowa')`)));
   await open('/?view=month');
-  const cell = (aria) => ev(`(() => { const c = [...document.querySelectorAll('.cell')].find((x) => x.getAttribute('aria-label') === ${JSON.stringify(aria)}); return c && { bg: getComputedStyle(c).backgroundImage, tags: [...c.querySelectorAll('.gtag')].map((t) => t.textContent), text: c.textContent }; })()`);
+  const cell = (aria) => ev(`(() => { const c = [...document.querySelectorAll('.cell')].find((x) => x.getAttribute('aria-label').startsWith(${JSON.stringify(aria)})); return c && { bg: getComputedStyle(c).backgroundImage, tags: [...c.querySelectorAll('.gtag')].map((t) => t.textContent), text: c.textContent }; })()`);
   const m24 = await cell('Saturday, October 24, Husker game');
   ok('game day: the month cell is tinted and tagged, with the kickoff time, instead of showing the game title', !!m24 && m24.bg.includes(HUSKER) && m24.tags.join() === '7:00 Husker game' && !m24.text.includes('Nebraska'), JSON.stringify(m24));
   const m31 = await cell('Saturday, October 31, Husker game and Packer game');

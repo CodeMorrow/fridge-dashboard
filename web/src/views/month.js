@@ -1,4 +1,4 @@
-import { h, keyOf, gameStarts, monthLines, dayEntries, addKey, dow, dayNum, bucketByDay, fmtTime, longDate, MONTHS_LONG, DAYS, pad } from '../util.js';
+import { h, keyOf, gameStarts, monthCell, addKey, dow, dayNum, bucketByDay, fmtTime, longDate, MONTHS_LONG, DAYS, pad } from '../util.js';
 import { now, calendar } from '../store.js';
 import { N, go } from '../nav.js';
 import { clock, pill, roundBtn } from './shared.js';
@@ -38,11 +38,9 @@ export function month() {
     const out = k.slice(0, 7) !== ym;
     const evs = out ? [] : params.byDay[k] || [];
     const g = out ? [] : params.games[k] || [];
-    const { shown, more } = monthLines(rows, g.length, evs.length);
-    let room = shown; // games always show; events fill the room left, in time order with the games
-    const lines = dayEntries(k, evs, g, params.kick).filter((x) => x.game || room-- > 0);
+    const { lines, more } = monthCell(rows, k, evs, g, params.kick);
     cells.push(h('button', { class: 'btn cell' + (out ? ' out' : '') + (k === today ? ' today' : '') + (g.length ? ' game' : ''), style: g.length ? gameStyle(g) : null,
-      type: 'button', 'aria-label': longDate(k) + (g.length ? ', ' + gameNames(g) : ''), onclick: () => daySheet(k, events) },
+      type: 'button', 'aria-label': longDate(k) + (g.length ? ', ' + gameNames(g) : '') + (evs.length ? ', ' + evs.length + (evs.length === 1 ? ' event' : ' events') : ''), onclick: () => daySheet(k, events) },
       h('span', { class: 'ci' },
       h('span', { class: 'num' + (k === today ? ' today' : '') }, dayNum(k)),
       g.length > 0 && h('span', { class: 'ml' }, g.map((id) => gameLogo(id, 'mlg'))),

@@ -1,7 +1,7 @@
 import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow, gamesByDay, deg, monthLines, gameStarts, dayEntries, cardLines } from '../src/util.js';
+import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow, gamesByDay, deg, monthLines, gameStarts, dayEntries, cardLines, monthCell } from '../src/util.js';
 
 test('Chicago dates: the date changes at Chicago midnight, not UTC midnight', () => {
   assert.equal(keyOf(Date.parse('2026-10-22T04:30:00Z')), '2026-10-21'); // 11:30 PM CDT
@@ -118,4 +118,24 @@ test('monthLines: "+N more" takes a line of its own and is never cut off', () =>
   assert.deepEqual(monthLines(6, 1, 1), { shown: 0, more: 0 });
   assert.deepEqual(monthLines(4, 0, 4), { shown: 2, more: 2 }); // 4 rows: three lines
   assert.deepEqual(monthLines(5, 0, 0), { shown: 0, more: 0 });
+});
+
+test('dayEntries: an unreadable time counts as unknown, not as a broken sort', () => {
+  const k = '2026-10-24', ev = (title, start) => ({ title, start, allDay: false });
+  const names = dayEntries(k, [ev('Bad', 'nonsense'), ev('Late', '2026-10-24T14:00:00-05:00')], ['husker'], { [k + '|husker']: 'also nonsense' }).map((x) => x.game || x.ev.title);
+  assert.deepEqual(names, ['husker', 'Bad', 'Late']);
+});
+
+test('monthCell: games always show, events fill the room in time order with them, the rest is "+N more"', () => {
+  const k = '2026-10-24', ev = (title, start, allDay) => ({ title, start, allDay: !!allDay });
+  const evs = [ev('Ten', '2026-10-24T10:00:00-05:00'), ev('Holiday', k, true), ev('Evening', '2026-10-24T19:00:00-05:00')];
+  const kick = { [k + '|husker']: '2026-10-24T12:00:00-05:00' };
+  const name = (x) => x.game || x.ev.title;
+  const c = monthCell(4, k, evs, ['husker'], kick); // 3 lines: the game and two events
+  assert.deepEqual(c.lines.map(name), ['Holiday', 'husker']);
+  assert.equal(c.more, 2);
+  const d = monthCell(4, k, evs.slice(0, 2), ['husker'], kick); // all fit: all-day, 10:00, then the 12:00 game
+  assert.deepEqual(d.lines.map(name), ['Holiday', 'Ten', 'husker']);
+  assert.equal(d.more, 0);
+  assert.deepEqual(monthCell(5, k, evs, ['husker', 'packer'], {}).lines.map(name), ['husker', 'packer']); // tags fill the cell: no events, no "more"
 });
