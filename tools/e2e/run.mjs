@@ -135,6 +135,11 @@ try {
   await open('/?view=month');
   await ev(`document.querySelector('[aria-label="Next month"]').click()`); await wait(`document.querySelector('h1').textContent === 'November 2026'`, 'November');
   ok('month: Next shows November 2026', (await ev(`document.querySelector('h1').textContent`)) === 'November 2026');
+  await clickText('Today', '.hdr .btn'); await wait(`document.querySelector('h1').textContent === 'October 2026' && !!document.querySelector('.sheet h2')`, 'Today from November');
+  ok('month: Today from another month returns to this month and opens today\'s sheet', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'Wednesday, October 21');
+  await ev(`document.querySelector('.sheet .act').click()`); await wait(`!document.querySelector('.sheet')`, 'sheet closed');
+  await clickText('Today', '.hdr .btn'); await wait(`!!document.querySelector('.sheet h2')`, 'Today in this month');
+  ok('month: Today in this month opens today\'s sheet', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'Wednesday, October 21');
   await open('/?view=month');
   ok('month: no cell clips its content (a cut-off "+N more" or chip)', (await ev(`[...document.querySelectorAll('.cell')].filter((c) => c.scrollHeight > c.clientHeight + 1 || [...c.querySelectorAll('.ev,.more')].some((e) => e.getBoundingClientRect().bottom > c.getBoundingClientRect().bottom)).length`)) === 0);
   ok('month: cells have readable labels', (await ev(`[...document.querySelectorAll('.cell')].some((c) => c.getAttribute('aria-label') === 'Thursday, October 22, 4 events')`)));
