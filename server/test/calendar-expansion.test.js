@@ -238,3 +238,29 @@ test('calendarSource: a remembered failure is retried once failMs has passed', a
     assert.deepEqual(r.events, []);
   } finally { globalThis.fetch = realFetch; console.warn = warn; }
 });
+
+test('calendarSource: a dropped series marks the window stale; a window that fails later serves its last good events', async () => {
+  const good = vevent('good', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=DAILY');
+  const hang = vevent('hang', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=MINUTELY;BYMONTHDAY=31;BYMONTH=2');
+  const hangs = Array.from({ length: 12 }, (_, i) => vevent('h' + i, ':20260101T100000Z', ':20260101T110000Z', 'FREQ=MINUTELY;BYMONTHDAY=31;BYMONTH=2'));
+  const realFetch = globalThis.fetch, realNow = Date.now, warn = console.warn;
+  let body = feed(good), skew = 0;
+  Date.now = () => realNow.call(Date) + skew;
+  globalThis.fetch = async () => new Response(body);
+  console.warn = () => {};
+  try {
+    const src = calendarSource({ name: 'F', url: 'https://x.test/e.ics', timeoutMs: 200 });
+    const refetch = async () => { skew += 6 * 60_000; await src('2026-11-30', '2026-11-30').catch(() => {}); await sleep(300); }; // the feed refreshes in the background
+    const a = await src('2026-11-22', '2026-11-23');
+    assert.equal(a.stale, false, 'nothing dropped: not stale');
+    body = feed(hang, good); await refetch();
+    const b = await src('2026-11-22', '2026-11-23');
+    assert.equal(b.events.length, 2);
+    assert.equal(b.stale, true, 'a series was dropped: the calendar is partial');
+    body = feed(...hangs); await refetch();
+    const c = await src('2026-11-22', '2026-11-23'); // expansion rejects now; the earlier events are served instead
+    assert.deepEqual(c.events, b.events);
+    assert.equal(c.stale, true);
+    await assert.rejects(src('2026-12-01', '2026-12-02'), /kept timing out/); // a window never expanded has nothing to fall back on
+  } finally { globalThis.fetch = realFetch; Date.now = realNow; console.warn = warn; }
+});

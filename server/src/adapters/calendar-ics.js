@@ -225,7 +225,7 @@ export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs, fai
     return text;
   });
   let parsed = null, dropped = new Set();
-  const memo = new Map();
+  const memo = new Map(), good = new Map(); // good: window -> last events that expanded, kept across refetches (at most 20 windows)
   return async (fromKey, toKey) => {
     const r = await feed();
     if (r.value !== parsed) { parsed = r.value; memo.clear(); dropped = new Set(); }
@@ -237,6 +237,15 @@ export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs, fai
       m.set(k, p);
       p.catch(() => setTimeout(() => { if (m.get(k) === p) m.delete(k); }, failMs).unref()); // a failure is remembered briefly: retrying at once would just burn the same time again
     }
-    return { events: await memo.get(k), stale: r.stale, at: r.at };
+    try {
+      const events = await memo.get(k);
+      good.delete(k); good.set(k, { events, at: r.at });
+      if (good.size > 20) good.delete(good.keys().next().value);
+      return { events, stale: r.stale || dropped.size > 0, at: r.at }; // a dropped series is missing from the events, so the calendar is partial
+    } catch (err) {
+      const g = good.get(k);
+      if (!g) throw err;
+      return { events: g.events, stale: true, at: g.at };
+    }
   };
 }
