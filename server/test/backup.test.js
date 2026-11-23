@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, existsSync, statSync, rmSync, utimesSync } from 'node:fs';
+import { chmodSync, mkdtempSync, mkdirSync, writeFileSync, readdirSync, existsSync, statSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -87,5 +87,20 @@ test('backup refuses a missing BACKUP_DIR unless BACKUP_CREATE_DIR=1', () => {
     assert.equal(existsSync(join(t.root, 'not-mounted')), false);
     assert.equal(t.run({ BACKUP_DIR: missing, BACKUP_CREATE_DIR: '1' }).status, 0);
     assert.equal(readdirSync(missing).length, 1);
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
+
+test('a failed prune still writes the new archive but exits nonzero', () => {
+  const t = setup();
+  try {
+    for (const d of ['20200101-000000', '20200102-000000']) writeFileSync(join(t.out, `fridge-backup-${d}.tar.gz`), 'x');
+    // A stub rm that refuses archives, first on PATH.
+    const bin = join(t.root, 'bin'); mkdirSync(bin);
+    writeFileSync(join(bin, 'rm'), '#!/bin/sh\nfor a; do case "$a" in *.tar.gz) exit 1;; esac; done\nexec /bin/rm "$@"\n');
+    chmodSync(join(bin, 'rm'), 0o755);
+    const r = t.run({ KEEP: '1', PATH: `${bin}:${process.env.PATH}` });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /could not prune/);
+    assert.equal(t.list().length, 3, 'nothing deleted, new archive written');
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });
