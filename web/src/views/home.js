@@ -37,7 +37,7 @@ function dayCard(k, i, w, events, g, evs, kick) {
           h('span', { class: 'grow2' }, gameLogo(x.game, 'wl'), h('span', { class: 'gtag', style: gameStyle([x.game]) }, gameTag(x.game))))
         : h('button', { class: 'btn evb', type: 'button', onclick: () => eventSheet(x.ev) }, h('div', { class: 't' }, evTime(x.ev)), h('div', { class: 'n' }, x.ev.title))),
       hidden > 0 && h('button', { class: 'btn moreln', type: 'button', onclick: () => daySheet(k, events) }, '+' + hidden + ' more')),
-    h('div', { class: 'dinner' }, dinner && [h('div', { class: 'lab' }, 'Dinner'), h('div', null, dinner)]));
+    dinner && h('div', { class: 'dinner' }, h('div', { class: 'lab' }, 'Dinner'), h('div', null, dinner)));
 }
 
 function listCard(list, title) {

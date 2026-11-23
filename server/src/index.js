@@ -154,6 +154,8 @@ async function sendLogo(res, id) {
 }
 
 // Read per request by /api/state only, so a malformed MOCK_NOW cannot break other API calls (health included).
+// Trash goes to the curb Tuesday night. Holiday shifts are not handled (shortcut: fixed weekday, add a date list if pickup moves).
+export const headsUpFor = (today) => (new Date(today + 'T00:00:00Z').getUTCDay() === 2 ? [{ label: 'Trash to the curb tonight' }] : []);
 const clock = () => {
   const now = MOCK_NOW === 'real' ? new Date().toISOString() : MOCK_NOW;
   return { now, today: keyOf(Date.parse(now)) };
@@ -180,7 +182,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
       const [w, c, l] = await Promise.all([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot()]);
       return sendJson(res, 200, {
         now, weather: w.value, calendar: { events: c.value }, lists: l.value,
-        dinner: mock.dinner, countdowns: mock.countdowns, headsUp: mock.headsUp,
+        dinner: { tonight: null, week: {} }, countdowns: mock.countdowns, headsUp: headsUpFor(today), // dinners hidden for now: no real source yet
         stale: { weather: w.stale, calendar: c.stale, lists: l.stale },
         partial: { calendar: !!c.partial }, // a calendar series was dropped (too slow to expand), so some events may be missing
         // when each source's data was really fetched (null: never) so an out-of-date note can show its true age

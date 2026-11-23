@@ -478,28 +478,11 @@
       "sections": []
     }
   },
-  "dinner": {
-    "tonight": "Sheet-pan chicken",
-    "week": {
-      "2026-10-21": "Sheet-pan chicken",
-      "2026-10-22": "Taco night",
-      "2026-10-23": "Pizza",
-      "2026-10-24": "Grill out",
-      "2026-10-25": "Slow-cooker chili",
-      "2026-10-26": "Pasta",
-      "2026-10-27": "Leftovers"
-    }
-  },
   "countdowns": [
     {
       "label": "Halloween",
       "date": "2026-10-31",
       "daysLeft": 10
-    }
-  ],
-  "headsUp": [
-    {
-      "label": "Trash out tonight"
     }
   ],
   "stale": {
