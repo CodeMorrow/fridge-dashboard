@@ -25,7 +25,9 @@ function dayCard(k, i, w, events, g, evs, kick) {
   const { shown, hidden } = cardLines(dayEntries(k, evs, g, kick));
   const d = S.st.dinner;
   const dinner = (d.week && d.week[k]) || (i === 0 ? d.tonight : null);
+  // team logos are stickers on the header's top-left corner; with two games the first (priority) team sits in front
   return h('div', { class: 'card day' + (g.length ? ' game' : ''), style: g.length ? gameStyle(g) : null },
+    g.length > 1 && gameLogo(g[1], 'stk lo'), g.length > 0 && gameLogo(g[0], 'stk' + (g.length > 1 ? ' two' : '')),
     h('button', { class: 'btn hd' + (i === 0 ? ' today' : '') + (g.length ? ' game' : '') + (g.length > 1 ? ' split' : ''), type: 'button', onclick: () => go('forecast') },
       h('div', { class: 'dn' }, dayLabel(k)),
       w ? ico(wx(w.code)[0], 30, 1.8) : h('div', { style: 'height:30px' }),
@@ -34,7 +36,7 @@ function dayCard(k, i, w, events, g, evs, kick) {
       shown.map((x) => x.game
         ? h('button', { class: 'btn evb gtags', type: 'button', 'aria-label': longDate(k) + ', ' + gameNames([x.game]) + (x.start ? ' at ' + fmtTime(new Date(x.start)) : ''), onclick: () => daySheet(k, events) },
           x.start && h('div', { class: 't' }, fmtTime(new Date(x.start))),
-          h('span', { class: 'grow2' }, gameLogo(x.game, 'wl'), h('span', { class: 'gtag', style: gameStyle([x.game]) }, gameTag(x.game))))
+          h('span', { class: 'gtag', style: gameStyle([x.game]) }, gameTag(x.game)))
         : h('button', { class: 'btn evb', type: 'button', onclick: () => eventSheet(x.ev) }, h('div', { class: 't' }, evTime(x.ev)), h('div', { class: 'n' }, x.ev.title))),
       hidden > 0 && h('button', { class: 'btn moreln', type: 'button', onclick: () => daySheet(k, events) }, '+' + hidden + ' more')),
     dinner && h('div', { class: 'dinner' }, h('div', { class: 'lab' }, 'Dinner'), h('div', null, dinner)));
