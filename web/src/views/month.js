@@ -1,4 +1,4 @@
-import { h, keyOf, monthLines, addKey, dow, dayNum, bucketByDay, fmtTime, longDate, MONTHS_LONG, DAYS, pad } from '../util.js';
+import { h, keyOf, gameStarts, monthLines, addKey, dow, dayNum, bucketByDay, fmtTime, longDate, MONTHS_LONG, DAYS, pad } from '../util.js';
 import { now, calendar } from '../store.js';
 import { N, go } from '../nav.js';
 import { clock, pill, roundBtn } from './shared.js';
@@ -30,6 +30,7 @@ export function month() {
     params.byDayOf = events;
     params.byDay = bucketByDay(events.filter((e) => !isGame(e)), gridStart, gridEnd); // a game shows as its team tag instead
     params.games = games(events);
+    params.kick = gameStarts(events);
   }
   const cells = [];
   for (let i = 0; i < rows * 7; i++) {
@@ -43,7 +44,7 @@ export function month() {
       h('span', { class: 'ci' },
       h('span', { class: 'num' + (k === today ? ' today' : '') }, dayNum(k)),
       g.length > 0 && h('span', { class: 'ml' }, g.map((id) => gameLogo(id, 'mlg'))),
-      g.map((id) => h('span', { class: 'ev gtag', style: gameStyle([id]) }, gameTag(id))),
+      g.map((id) => h('span', { class: 'ev gtag', style: gameStyle([id]) }, (params.kick[k + '|' + id] ? fmtTime(new Date(params.kick[k + '|' + id])).replace(/ [AP]M/, '') + ' ' : '') + gameTag(id))),
       evs.slice(0, shown).map((e) => h('span', { class: 'ev' }, short(e))),
       more > 0 && h('span', { class: 'more' }, '+' + more + ' more'))));
   }

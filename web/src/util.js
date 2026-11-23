@@ -95,6 +95,36 @@ export function gamesByDay(events, teams, schedule) {
   return map;
 }
 
+// Kickoff times: "date|team" -> the earliest start (ISO) of that team's timed event that day. An all-day game, or one hand-typed in the
+// profile's gameSchedule (date only), has none, so it shows no time.
+export function gameStarts(events) {
+  const out = {};
+  (events || []).forEach((e) => {
+    if (!e.team || e.allDay) return;
+    const k = evStartKey(e) + '|' + e.team;
+    if (!(k in out) || Date.parse(e.start) < Date.parse(out[k])) out[k] = e.start;
+  });
+  return out;
+}
+
+// A day's lines on a week card: its events and its games, in time order. An all-day event, or a game with no known time, comes first
+// (a game before an all-day event); a game that starts at the same minute as an event comes first. Chrome 61's sort is not stable above
+// 10 items, so ties break on the original position.
+export function dayEntries(k, evs, ids, kick) {
+  const out = evs.map((e, i) => ({ ev: e, at: e.allDay ? -Infinity : Date.parse(e.start), i: ids.length + i }));
+  ids.forEach((id, i) => { const start = kick[k + '|' + id]; out.push({ game: id, start, at: start ? Date.parse(start) : -Infinity, i }); });
+  return out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.i - b.i));
+}
+
+// Which of a week card's entries show. A day with a game has room for 3 lines; otherwise 2. If there are more, 2 lines show and "+N more" takes
+// the rest. Games always show (the card is tinted for them, so a hidden game would be a puzzle); the earliest events fill what is left.
+export function cardLines(entries) {
+  const games = entries.filter((x) => x.game).length;
+  let room = Math.max(0, (entries.length <= (games ? 3 : 2) ? entries.length : 2) - games);
+  const shown = entries.filter((x) => x.game || room-- > 0);
+  return { shown, hidden: entries.length - shown.length };
+}
+
 // How many event lines a month cell shows. A cell has a few lines of room (about 105 px of height in a 5-row month on the 1280x720 stage; a 6-row month
 // only 86): game tags come first, and "+N more" counts as a line, so it is never cut off. When tags fill the cell there is no room for either.
 // shortcut: sized for the 720 px stage; taller screens just leave blank space. Measure the real height if the frame's stage is ever taller.
