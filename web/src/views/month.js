@@ -23,7 +23,7 @@ export function month() {
     params.loading = true;
     const done = (ev, failed) => { params.loading = false; params.at = failed ? Date.now() - 270000 : Date.now(); // a failure is retried at the next refresh, not in 5 minutes
       params.events = ev; params.failed = failed;
-      if (N.params === params) { N.render(); if (params.openDay && !failed) { const k = params.openDay; params.openDay = null; daySheet(k, ev); } } }; // Today from another month: show that day once its events are in
+      if (N.params === params) { N.render(); const k = params.openDay; params.openDay = null; if (k && !failed) daySheet(k, ev); } }; // Today from another month: show that day once its events are in
     calendar(gridStart, gridEnd).then((ev) => done(ev, false), () => done(params.events || [], true));
   }
   const events = params.events || [];
@@ -57,7 +57,7 @@ export function month() {
       h('h1', { style: 'margin:0 12px 0 14px' }, MONTHS_LONG[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4)),
       roundBtn('left', 'Previous month', go2(-1)),
       roundBtn('right', 'Next month', go2(1)),
-      pill(null, 'Today', () => (ym === today.slice(0, 7) ? daySheet(today, params.events || []) : go('month', { openDay: today }))),
+      pill(null, 'Today', () => { const t = keyOf(now()); return ym === t.slice(0, 7) ? daySheet(t, params.events || []) : go('month', { openDay: t }); }), // read the clock at the tap: this view can stay open past midnight
       h('div', { class: 'grow' }),
       params.failed && h('span', { class: 'stale' }, "Couldn't load events"),
       clock()),
