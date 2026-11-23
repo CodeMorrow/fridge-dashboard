@@ -38,7 +38,7 @@ export function upcomingHolidays(today, days = 30) {
 // A calendar entry gets a countdown when its notes (description) contain #countdown. Only the soonest of a repeating series counts
 // (same title), and only entries starting from today through `days` days ahead. Returns { label, date } like the holidays.
 export function calendarCountdowns(events, today, days = 30) {
-  const end = addKey(today, days), seen = {};
+  const end = addKey(today, days), seen = Object.create(null); // no prototype: a title like "constructor" is just a title
   (events || []).filter((e) => e && typeof e.notes === 'string' && /#countdown\b/i.test(e.notes)).forEach((e) => {
     const date = e.allDay ? e.start : keyOf(Date.parse(e.start));
     const label = String(e.title).slice(0, 40);

@@ -197,7 +197,8 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
       const { now, today } = clock();
       const [w, c, l, dmap, far] = await Promise.all([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot(), dinners.all().catch((e) => { logProblem('dinners', e); return {}; }),
         // events 30 days out for #countdown entries; if it fails the chips are just the holidays
-        data.events(today, addKey(today, 30)).then((r) => r.value, (e) => { logProblem('countdowns', e); return []; })]); // an unreadable dinners file must not take the whole screen down
+        // quiet (no health change); and the screen never waits more than 2 s for it, the next poll picks the entries up from the cache
+        Promise.race([data.events(today, addKey(today, 30), true).then((r) => r.value, (e) => { logProblem('countdowns', e); return []; }), new Promise((r) => setTimeout(r, 2000, []).unref())])]); // an unreadable dinners file must not take the whole screen down
       return sendJson(res, 200, {
         now, weather: w.value, calendar: { events: c.value }, lists: l.value,
         dinner: { tonight: dmap[today] ?? null, week: dmap, recent: recentDinners(dmap) }, countdowns: countdownsFor(today, far), headsUp: headsUpFor(today),

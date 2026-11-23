@@ -24,16 +24,17 @@ export function createData(cfg, mock) {
         return { value: EMPTY_WEATHER, stale: true, at: null };
       }
     },
-    async events(fromKey, toKey) {
+    // quiet: a side lookup (the 30-day countdown window) that must not change the calendar's health status or add to the log
+    async events(fromKey, toKey, quiet) {
       if (!sources.length) {
         // shortcut: sample events are matched by date prefix; only used without a real calendar
         return { value: mock.calendar.events.filter((e) => e.start.slice(0, 10) <= toKey && e.end.slice(0, 10) >= fromKey), stale: false, at: Date.now() };
       }
       const results = await Promise.allSettled(sources.map((s) => s(fromKey, toKey)));
       const ok = results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
-      results.forEach((r, i) => { if (r.status === 'rejected') logProblem('calendar ' + cfg.ical[i].name, r.reason); });
+      results.forEach((r, i) => { if (r.status === 'rejected' && !quiet) logProblem('calendar ' + cfg.ical[i].name, r.reason); });
       const stale = ok.length < results.length || ok.some((r) => r.stale);
-      status.calendar = ok.length === 0 ? 'down' : stale ? 'stale' : 'ok';
+      if (!quiet) status.calendar = ok.length === 0 ? 'down' : stale ? 'stale' : 'ok';
       // an event from a team's schedule feed (cfg.teams: lower-cased calendar name -> team id) is that team's game
       const value = ok.flatMap((r) => r.events).map((e) => {
         const team = cfg.teams && cfg.teams.get(e.calendarName.toLowerCase());
