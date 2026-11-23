@@ -6,7 +6,8 @@ import { normalize, wmoText } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
 import { parseIcalUrls, parseTeams, teamFeeds, num } from '../src/config.js';
 import { dayStart, keyOf, addKey, wallToUtc, zoneFor, knownZone } from '../src/tz.js';
-import { createData, resetProblemLog } from '../src/data.js';
+import { createData } from '../src/data.js';
+import { resetProblemLog } from '../src/log.js';
 
 const fixture = (n) => readFileSync(new URL(`./fixtures/${n}.ics`, import.meta.url), 'utf8');
 const run = (n, from, to) => expand(parseIcs(fixture(n)), from, to, 'Family');
