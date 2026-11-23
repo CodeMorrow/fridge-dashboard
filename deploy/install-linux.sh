@@ -107,7 +107,7 @@ CapabilityBoundingSet=
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
-# A blocked call fails with an error (logged) instead of killing the service.
+# A blocked call fails with EPERM instead of killing the service; systemd logs nothing, the app may or may not.
 SystemCallErrorNumber=EPERM
 UMask=0077
 # Not set on purpose: MemoryDenyWriteExecute (V8's JIT needs it off).
