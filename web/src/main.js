@@ -14,7 +14,7 @@ import { month } from './views/month.js';
 import { forecast } from './views/forecast.js';
 import { list } from './views/list.js';
 import { keyboard } from './views/keyboard.js';
-import { eventSheet, daySheet, editSheet } from './views/sheets.js';
+import { eventSheet, daySheet, editSheet, dinnerSheet } from './views/sheets.js';
 
 // Dev/demo flags: ?layout=grouped|columns|agenda  ?display=id  ?now=ISO  ?theme=light|dark  ?game=husker|packer  ?view=home|night|month|forecast|list  ?list=groceries|todos
 const Q = new URLSearchParams(location.search);
@@ -155,9 +155,10 @@ async function boot() {
     dayKey = keyOf(now());
     fit();
     render();
-    const sh = Q.get('sheet'); // demo: ?sheet=event|day|edit
+    const sh = Q.get('sheet'); // demo: ?sheet=event|day|edit|dinner
     if (sh === 'event') eventSheet(S.st.calendar.events.filter((e) => e.id === 'e41')[0]);
     if (sh === 'day') daySheet('2026-10-22', S.st.calendar.events);
+    if (sh === 'dinner') dinnerSheet('2026-10-22', S.st.calendar.events);
     if (sh === 'edit') editSheet(lname, S.st.lists[lname].items[2].id);
   } catch (e) { console.error('boot failed', e); fatal('Something went wrong. Reloading…', 15000); return; }
   window.addEventListener('resize', fit);

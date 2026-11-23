@@ -1,5 +1,5 @@
 import { get, req } from './api.js';
-import { toast, undoToast } from './util.js';
+import { toast, undoToast, keyOf } from './util.js';
 
 export const S = { st: null, profile: null, skew: 0, offline: false, game: null, srv: null, fixedClock: false, lastNow: null };
 
@@ -171,6 +171,16 @@ export async function setChecked(l, id, checked) {
 export const rename = (l, id, content) => change(l, id, { content }, (i) => req('PATCH', url(l, i), { content }));
 export const setSection = (l, id, sectionId) => change(l, id, { sectionId }, (i) => req('PATCH', url(l, i), { sectionId }));
 export const setDue = (l, id, due) => change(l, id, { due }, (i) => req('PATCH', url(l, i), { due }));
+
+// Set (or, with '', clear) a day's dinner. On screen at once; if the save fails the old one comes back.
+export async function setDinner(date, name) {
+  const d = S.st.dinner, old = d.week[date];
+  const apply = (v) => { if (v) d.week[date] = v; else delete d.week[date]; if (date === keyOf(now())) d.tonight = v || null; };
+  apply(name);
+  if (name) d.recent = [name].concat((d.recent || []).filter((x) => x !== name)).slice(0, 8);
+  emit('local');
+  try { await write(() => req('PUT', '/api/dinner/' + date, { name })); } catch (e) { apply(old); toast("Couldn't save that dinner"); emit('local'); }
+}
 
 // Delete is instant on screen, but the server call waits `ms` so Undo can cancel it. Refreshes are held off meanwhile (busy), else
 // the next poll would bring the row back. A second delete makes the first final.

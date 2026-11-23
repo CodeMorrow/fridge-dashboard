@@ -1,5 +1,5 @@
 import { h, fmtTime, evStartKey, evEndKey, evTime, longDate, monthDay, keyOf, addKey, eventsOn } from '../util.js';
-import { S, now, rename, setDue, setSection, remove, findOrGone } from '../store.js';
+import { S, now, rename, setDue, setSection, remove, findOrGone, setDinner } from '../store.js';
 import { N, go, openSheet, closeSheet } from '../nav.js';
 import { ico, dueLabel } from './shared.js';
 
@@ -15,13 +15,48 @@ export function eventSheet(e) {
 }
 
 export function daySheet(k, events) {
-  const evs = eventsOn(events, k);
+  const evs = eventsOn(events, k), dn = (S.st.dinner.week || {})[k];
   openSheet(h('div', { class: 'sheet' },
     h('h2', null, longDate(k)),
+    h('div', { class: 'drow' + (dn ? ' set' : '') }, h('span', { class: 'lab' }, 'Dinner'),
+      dn ? h('span', { class: 'v' }, dn) : h('span', { class: 'mu' }, 'Nothing planned'),
+      h('button', { class: 'btn pillb', type: 'button', onclick: () => dinnerSheet(k, events) }, dn ? 'Change' : '+ Add dinner')),
     h('div', { class: 'agenda sbody' }, evs.length
       ? evs.map((e) => h('button', { class: 'btn nrow', type: 'button', style: 'width:100%', onclick: () => eventSheet(e) }, h('span', { class: 't' }, evTime(e)), h('span', { class: 'n' }, e.title)))
       : h('div', { class: 'empty' }, 'Nothing scheduled')),
     closeBtn()));
+}
+
+// Pick or type a dinner for a day. Save, Cancel and Remove all return to the day sheet. `draft` carries the choice across a trip to the keyboard.
+export function dinnerSheet(k, events, draft) {
+  const old = (S.st.dinner.week || {})[k] || '';
+  const d = draft || { name: old };
+  let scrim;
+  const redraw = () => scrim.replaceChild(build(), scrim.firstChild);
+  const back = () => daySheet(k, events);
+  function build() {
+    const here = { view: N.view, params: N.params };
+    const openKeyboard = () => go('keyboard', {
+      title: 'Dinner', text: d.name, goLabel: 'Done',
+      onDone: (t) => { go(here.view, here.params); dinnerSheet(k, events, { name: t }); },
+      onCancel: () => { go(here.view, here.params); dinnerSheet(k, events, d); },
+    });
+    const recent = (S.st.dinner.recent || []).slice();
+    if (d.name && recent.indexOf(d.name) < 0) recent.unshift(d.name); // a typed name shows as the selected chip
+    return h('div', { class: 'sheet' },
+      h('h2', null, 'Dinner · ' + longDate(k)),
+      h('div', { class: 'sbody vs', style: '--g:14px' },
+        recent.length > 0 && h('div', { class: 'lab2' }, 'Recent'),
+        recent.length > 0 && h('div', { class: 'wrap' }, recent.map((n) => h('button', { class: 'btn chip2' + (n === d.name ? ' sel' : ''), type: 'button', onclick: () => { d.name = n; redraw(); } }, n))),
+        h('div', { class: 'lab2' }, 'Something else'),
+        h('button', { class: 'btn input', type: 'button', style: 'width:100%;' + (d.name ? '' : 'color:var(--mu)'), onclick: openKeyboard }, d.name || 'Type a dinner…')),
+      h('div', { class: 'hs', style: 'margin-top:18px' },
+        old && h('button', { class: 'btn act dng', type: 'button', onclick: () => { setDinner(k, ''); back(); } }, ico('trash', 26, 2), 'Remove'),
+        h('div', { class: 'grow' }),
+        h('button', { class: 'btn act sec', type: 'button', onclick: back }, 'Cancel'),
+        h('button', { class: 'btn act pri', type: 'button', onclick: () => { const n = d.name.trim(); if (n && n !== old) setDinner(k, n); back(); } }, 'Save')));
+  }
+  scrim = openSheet(build());
 }
 
 // Rename / delete (and due date for to-dos). `draft` carries edits across a trip to the keyboard.
