@@ -166,7 +166,8 @@ try {
   ok('game day: team stickers (at most one per game) never cover the day name', (await ev(`(() => ['Sat 24'].every((l) => { // one game; the two-game day is not in this 7-day window
     const c = [...document.querySelectorAll('.day')].find((d) => d.querySelector('.dn').textContent === l), n = 1;
     const rg = document.createRange(); rg.selectNodeContents(c.querySelector('.dn')); const dn = rg.getBoundingClientRect(), st = [...c.querySelectorAll('.stk')];
-    return st.length <= n && st.every((s) => { const r = s.getBoundingClientRect(); return r.right <= dn.left || r.bottom <= dn.top || r.left >= dn.right; });
+    const hb = document.querySelector('.hdr').getBoundingClientRect().bottom; // and they stay below the header row (pills, clock)
+    return st.length <= n && st.every((s) => { const r = s.getBoundingClientRect(); return r.top >= hb + 1 && (r.right <= dn.left || r.bottom <= dn.top || r.left >= dn.right); });
   }))()`)));
   await ev(`${col('Sat 24')}.querySelector('.gtags').click()`); await wait(`document.querySelectorAll('.sheet .nrow').length > 0`, 'day sheet');
   ok('game day: the day sheet still lists the game with its real title and time', (await ev(`[...document.querySelectorAll('.sheet .nrow')].some((r) => r.textContent === '7:00 PMNebraska vs. Iowa')`)));
