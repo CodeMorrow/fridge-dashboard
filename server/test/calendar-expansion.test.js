@@ -238,3 +238,34 @@ test('calendarSource: a remembered failure is retried once failMs has passed', a
     assert.deepEqual(r.events, []);
   } finally { globalThis.fetch = realFetch; console.warn = warn; }
 });
+
+test('calendarSource: a dropped series makes the window partial; a window that fails later serves its last good events, unless they are a day old', async () => {
+  const good = vevent('good', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=DAILY');
+  const hang = vevent('hang', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=MINUTELY;BYMONTHDAY=31;BYMONTH=2');
+  const hangs = Array.from({ length: 12 }, (_, i) => vevent('h' + i, ':20260101T100000Z', ':20260101T110000Z', 'FREQ=MINUTELY;BYMONTHDAY=31;BYMONTH=2'));
+  const realFetch = globalThis.fetch, realNow = Date.now, warn = console.warn;
+  let body = feed(good), skew = 0, hits = 0;
+  Date.now = () => realNow.call(Date) + skew;
+  globalThis.fetch = async () => { hits++; return new Response(body); };
+  console.warn = () => {};
+  try {
+    const src = calendarSource({ name: 'F', url: 'https://x.test/e.ics', timeoutMs: 200 });
+    // the feed refreshes in the background after 5 minutes: ask once, wait for the fetch to land
+    const refetch = async () => { const n = hits; skew += 6 * 60_000; await src('2026-11-30', '2026-11-30').catch(() => {}); await until(() => hits > n); await sleep(100); };
+    const a = await src('2026-11-22', '2026-11-23');
+    assert.equal(a.partial, false);
+    body = feed(hang, good); await refetch();
+    const b = await src('2026-11-22', '2026-11-23');
+    assert.equal(b.events.length, 2);
+    assert.equal(b.partial, true, 'a series was dropped: the events may be missing some');
+    assert.equal(b.stale, false, 'the data itself is fresh');
+    body = feed(...hangs); await refetch();
+    const c = await src('2026-11-22', '2026-11-23'); // expansion rejects now; the earlier events are served instead
+    assert.deepEqual(c.events, b.events);
+    assert.equal(c.stale, true);
+    assert.equal(c.at, b.at, 'the age is that of the events shown');
+    await assert.rejects(src('2026-12-01', '2026-12-02'), /kept timing out/); // a window never expanded has nothing to fall back on
+    skew += 25 * 3600e3;
+    await assert.rejects(src('2026-11-22', '2026-11-23'), /kept timing out/); // the last good events are too old now
+  } finally { globalThis.fetch = realFetch; Date.now = realNow; console.warn = warn; }
+});

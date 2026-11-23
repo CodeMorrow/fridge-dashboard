@@ -24,7 +24,7 @@ export const doneItems = (list) => S.st.lists[list].items.filter((i) => i.checke
 export function staleNote() {
   const st = S.st;
   const bad = ['weather', 'calendar', 'lists'].filter((k) => st.stale[k]);
-  if (!S.offline && !bad.length) return null;
+  if (!S.offline && !bad.length) return st.partial && st.partial.calendar ? h('span', { class: 'stale' }, 'Some events missing') : null;
   const times = (S.offline ? ['weather', 'calendar', 'lists'] : bad).map((k) => (st.asOf && st.asOf[k]) || null);
   const oldest = times.some((t) => !t) ? null : times.sort()[0];
   return h('span', { class: 'stale' }, (S.offline ? 'Offline' : 'Out of date') + ' · ' + (oldest ? 'updated ' + ageText(oldest, now()) : 'no data yet'));

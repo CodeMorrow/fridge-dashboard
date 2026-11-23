@@ -111,8 +111,9 @@ export function gameStarts(events) {
 // (a game before an all-day event); a game that starts at the same minute as an event comes first. Chrome 61's sort is not stable above
 // 10 items, so ties break on the original position.
 export function dayEntries(k, evs, ids, kick) {
-  const out = evs.map((e, i) => ({ ev: e, at: e.allDay ? -Infinity : Date.parse(e.start), i: ids.length + i }));
-  ids.forEach((id, i) => { const start = kick[k + '|' + id]; out.push({ game: id, start, at: start ? Date.parse(start) : -Infinity, i }); });
+  const t = (s) => { const n = Date.parse(s); return n === n ? n : -Infinity; }; // an unreadable time counts as unknown, so the sort stays consistent
+  const out = evs.map((e, i) => ({ ev: e, at: e.allDay ? -Infinity : t(e.start), i: ids.length + i }));
+  ids.forEach((id, i) => { const start = kick[k + '|' + id]; out.push({ game: id, start, at: start ? t(start) : -Infinity, i }); });
   return out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.i - b.i));
 }
 
@@ -132,6 +133,13 @@ export function monthLines(rows, tags, events) {
   const room = Math.max(0, (rows <= 4 ? 3 : rows === 5 ? 2 : 1) - tags);
   const shown = events > room ? Math.max(0, room - 1) : events;
   return { shown, more: room > 0 ? events - shown : 0 };
+}
+
+// A month cell's lines: games always show, events fill the room monthLines leaves, all in time order. `more` is the "+N more" count.
+export function monthCell(rows, k, evs, ids, kick) {
+  const { shown, more } = monthLines(rows, ids.length, evs.length);
+  let room = shown;
+  return { lines: dayEntries(k, evs, ids, kick).filter((x) => x.game || room-- > 0), more };
 }
 
 export function toast(msg) {
