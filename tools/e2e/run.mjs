@@ -162,6 +162,12 @@ try {
   let c = await colInfo('Sat 24');
   ok('game day: a week column days ahead is tinted, tagged and labelled, with the kickoff in time order among the events, without the long game title', c.game && c.bg.includes(HUSKER) && c.tags.join() === 'Husker game' && c.aria === 'Saturday, October 24, Husker game at 7:00 PM' && !c.text.includes('Nebraska') && c.text.includes('Birthday party') && c.fits && c.text.indexOf('9:00 AM') < c.text.indexOf('2:00 PM') && c.text.indexOf('2:00 PM') < c.text.indexOf('7:00 PM'), JSON.stringify(c).slice(0, 300));
   ok('game day: before the day itself the screen keeps its blue accent', (await accent()) === '#1D5FD6');
+  // the logo files are git-ignored, so a clean checkout has none (a missing logo removes itself): then 0 stickers is fine
+  ok('game day: team stickers (at most one per game) never cover the day name', (await ev(`(() => ['Sat 24'].every((l) => { // one game; the two-game day is not in this 7-day window
+    const c = [...document.querySelectorAll('.day')].find((d) => d.querySelector('.dn').textContent === l), n = 1;
+    const rg = document.createRange(); rg.selectNodeContents(c.querySelector('.dn')); const dn = rg.getBoundingClientRect(), st = [...c.querySelectorAll('.stk')];
+    return st.length <= n && st.every((s) => { const r = s.getBoundingClientRect(); return r.right <= dn.left || r.bottom <= dn.top || r.left >= dn.right; });
+  }))()`)));
   await ev(`${col('Sat 24')}.querySelector('.gtags').click()`); await wait(`document.querySelectorAll('.sheet .nrow').length > 0`, 'day sheet');
   ok('game day: the day sheet still lists the game with its real title and time', (await ev(`[...document.querySelectorAll('.sheet .nrow')].some((r) => r.textContent === '7:00 PMNebraska vs. Iowa')`)));
   await open('/?view=month');
