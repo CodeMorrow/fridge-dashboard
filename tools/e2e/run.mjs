@@ -164,7 +164,7 @@ try {
   await clickText('Change', '.sheet .pillb'); await wait(`!!document.querySelector('.sheet .input')`, 'dinner sheet');
   await clickText('Remove', '.sheet .act'); await wait(`!!document.querySelector('.sheet .drow') && !document.querySelector('.sheet .drow.set')`, 'day sheet without dinner');
   await until(async () => (await dinnerOn('2026-10-22')) === undefined, 10000, 'dinner removed on the server');
-  ok('dinner: Remove clears the day', true);
+  ok('dinner: Remove clears the day on the server', (await dinnerOn('2026-10-22')) === undefined);
   await open('/?view=home');
   ok('home: the empty part of a day card opens the day sheet', (await ev(`(() => { const c = [...document.querySelectorAll('.day')].find((d) => d.querySelector('.dn').textContent === 'Thu 22'); c.querySelector('.evfill').click(); return !!document.querySelector('.sheet .drow'); })()`)));
   await open('/?view=home');
