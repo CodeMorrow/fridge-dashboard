@@ -38,6 +38,6 @@ mv "$tmp" "$out"
 # Names sort by date, so everything past the newest KEEP is old. Only our own pattern is touched.
 prune_failed=0
 find "$BACKUP_DIR" -maxdepth 1 -type f -name 'fridge-backup-*.tar.gz' | sort -r | tail -n +"$((KEEP + 1))" | xargs -r rm -f || prune_failed=1
-say "done; $(find "$BACKUP_DIR" -maxdepth 1 -name 'fridge-backup-*.tar.gz' | wc -l) archive(s) in $BACKUP_DIR"
 # The new archive is safe by now; failing here makes the unit show as failed instead of the disk slowly filling unseen.
 [ "$prune_failed" = 0 ] || die "could not prune old archives (the new backup was written)"
+say "done; $(find "$BACKUP_DIR" -maxdepth 1 -name 'fridge-backup-*.tar.gz' | wc -l) archive(s) in $BACKUP_DIR"
