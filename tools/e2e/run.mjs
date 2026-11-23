@@ -148,6 +148,25 @@ try {
   ok('month: day sheet rows are visible (body not collapsed to 0 height)', (await ev(`document.querySelector('.sheet .nrow').getBoundingClientRect().height > 20 && document.querySelector('.sheet .sbody').getBoundingClientRect().height > 100`)));
   await ev(`document.querySelector('.sheet .nrow').click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Pediatrician'`, 'Pediatrician sheet');
   ok('month: event sheet shows Pediatrician', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'Pediatrician');
+  // ---------- dinner: add, change and remove from the day sheet
+  const dinnerOn = async (d) => ((await (await fetch(`${base}/api/state`)).json()).dinner.week || {})[d];
+  await open('/?view=month');
+  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Thursday, October 22')).click()`); await wait(`!!document.querySelector('.sheet .drow')`, 'day sheet');
+  ok('dinner: the day sheet offers Add dinner when none is set', (await ev(`document.querySelector('.sheet .drow .pillb').textContent`)) === '+ Add dinner');
+  await clickText('+ Add dinner', '.sheet .pillb'); await wait(`!!document.querySelector('.sheet .input')`, 'dinner sheet');
+  await clickText('Type a dinner…', '.sheet .input'); await wait(`!!document.querySelector('.kbd')`, 'keyboard');
+  for (const k of ['T', 'a', 'c', 'o', 's']) await clickText(k, '.key');
+  await clickText('Done', '.key'); await wait(`!!document.querySelector('.sheet .input')`, 'dinner sheet again');
+  ok('dinner: the typed name comes back from the keyboard as the selected chip', (await ev(`document.querySelector('.sheet .chip2.sel').textContent`)) === 'Tacos');
+  await clickText('Save', '.sheet .act'); await wait(`!!document.querySelector('.sheet .drow.set')`, 'day sheet with dinner');
+  ok('dinner: Save returns to the day sheet showing the dinner', (await ev(`document.querySelector('.sheet .drow .v').textContent`)) === 'Tacos');
+  await until(async () => (await dinnerOn('2026-10-22')) === 'Tacos', 10000, 'dinner on the server');
+  await clickText('Change', '.sheet .pillb'); await wait(`!!document.querySelector('.sheet .input')`, 'dinner sheet');
+  await clickText('Remove', '.sheet .act'); await wait(`!!document.querySelector('.sheet .drow') && !document.querySelector('.sheet .drow.set')`, 'day sheet without dinner');
+  await until(async () => (await dinnerOn('2026-10-22')) === undefined, 10000, 'dinner removed on the server');
+  ok('dinner: Remove clears the day', true);
+  await open('/?view=home');
+  ok('home: the empty part of a day card opens the day sheet', (await ev(`(() => { const c = [...document.querySelectorAll('.day')].find((d) => d.querySelector('.dn').textContent === 'Thu 22'); c.querySelector('.evfill').click(); return !!document.querySelector('.sheet .drow'); })()`)));
   await open('/?view=home');
   const before = await ev(`document.getElementById('stage').className`);
   await ev(`document.querySelector('.hdr .round').click()`); await wait(`document.getElementById('stage').className !== ${JSON.stringify(before)}`, 'theme flip');
