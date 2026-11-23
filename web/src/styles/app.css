@@ -34,7 +34,7 @@ h1 { margin: 0; font-size: 38px; font-weight: 700; white-space: nowrap; }
 svg { flex: none; }
 
 /* home: week planner */
-.week { display: flex; flex: 1 1 0; min-height: 0; margin-top: 14px; } /* room for the logo stickers that overhang the cards */
+.week { display: flex; flex: 1 1 0; min-height: 0; margin-top: 22px; } /* room for the logo stickers that overhang the cards */
 .week > * + * { margin-left: 10px; }
 .day { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative; } /* not clipped: the team sticker overhangs the corner */
 .hd { background: var(--alt); color: var(--tx); padding: 12px 6px; text-align: center; width: 100%; display: block; border-radius: 18px 18px 0 0; }
@@ -51,7 +51,7 @@ svg { flex: none; }
 .evb .t { font-size: 16px; color: var(--mu); }
 .evb .n { font-size: 18px; font-weight: 500; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word; } /* a long title is cut after two lines instead of pushing the next event out of the card */
 .moreln { font-size: 15px; font-weight: 700; color: var(--ac); display: flex; align-items: center; min-height: 56px; }
-.dinner { border-top: 1px solid var(--ln); padding: 10px 12px; min-height: 64px; box-sizing: border-box; }
+.dinner { border-top: 1px solid var(--ln); padding: 10px 12px; min-height: 64px; box-sizing: border-box; overflow: hidden; } /* a long name must not spill out of the unclipped card */
 .dinner .lab { font-size: 16px; }
 .dinner div + div { font-size: 16px; font-weight: 500; line-height: 1.2; }
 .lists { display: flex; flex: none; height: 196px; }
@@ -111,9 +111,9 @@ svg { flex: none; }
 .glogo { object-fit: contain; flex: none; }
 .glogo.hl { width: 44px; height: 44px; }
 /* die-cut team sticker over a day card's top-left corner */
-.glogo.stk { position: absolute; left: -14px; top: -26px; z-index: 2; width: 50px; height: 50px; box-sizing: border-box; padding: 5px; border-radius: 25px; background: #fff; box-shadow: 0 0 0 3px #fff, 0 4px 10px rgba(10, 20, 40, .35); transform: rotate(-14deg); pointer-events: none; }
-.glogo.stk.lo { width: 42px; height: 42px; padding: 4px; border-radius: 21px; left: -14px; top: -24px; z-index: 1; }
-.glogo.stk.two { width: 42px; height: 42px; padding: 4px; border-radius: 21px; left: 24px; top: -28px; transform: rotate(12deg); z-index: 2; }
+.glogo.stk { position: absolute; left: -14px; top: -22px; z-index: 2; width: 50px; height: 50px; box-sizing: border-box; padding: 5px; border-radius: 25px; background: #fff; box-shadow: 0 0 0 3px #fff, 0 4px 10px rgba(10, 20, 40, .35); transform: rotate(-14deg); pointer-events: none; }
+.glogo.stk.lo { width: 42px; height: 42px; padding: 4px; border-radius: 21px; left: -14px; top: -20px; z-index: 1; }
+.glogo.stk.two { width: 42px; height: 42px; padding: 4px; border-radius: 21px; left: 18px; top: -26px; transform: rotate(12deg); z-index: 2; }
 .cell { position: relative; }
 .cell .ml { position: absolute; top: 6px; right: 6px; display: flex; margin-top: 0; }
 .glogo.mlg { width: 30px; height: 30px; margin-left: 4px; }
