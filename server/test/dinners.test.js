@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDinners, recentDinners } from '../src/dinners.js';
@@ -47,4 +47,29 @@ test('recent: newest first, distinct, capped', () => {
   const m = { '2026-11-01': 'A', '2026-11-02': 'B', '2026-11-03': 'A', '2026-11-04': 'C' };
   assert.deepEqual(recentDinners(m), ['C', 'A', 'B']);
   assert.deepEqual(recentDinners(m, 2), ['C', 'A']);
+});
+
+test('valid JSON that is not an object is kept as .bad too', async () => {
+  const f = join(dir, 'e.json');
+  writeFileSync(f, '[1,2]');
+  assert.deepEqual(await createDinners(f).all(), {});
+  assert.equal(readFileSync(f + '.bad', 'utf8'), '[1,2]');
+});
+
+test('an unreadable file fails loudly instead of starting empty, and a later save does not overwrite it', async () => {
+  const f = join(dir, 'f.json');
+  mkdirSync(f); // reading a folder as a file: EISDIR
+  const d = createDinners(f);
+  await assert.rejects(d.all());
+  await assert.rejects(d.set('2026-12-01', 'Soup'));
+  assert.equal(existsSync(f + '.bad'), false);
+});
+
+test('a state read and a first save at the same moment keep the saved dinner', async () => {
+  const f = join(dir, 'g.json');
+  writeFileSync(f, JSON.stringify({ '2026-12-01': 'Soup' }));
+  const d = createDinners(f);
+  const [, , all] = await Promise.all([d.all(), d.set('2026-12-02', 'Stew'), d.all()]);
+  assert.ok(all);
+  assert.deepEqual(await createDinners(f).all(), { '2026-12-01': 'Soup', '2026-12-02': 'Stew' });
 });

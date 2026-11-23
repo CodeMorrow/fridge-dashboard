@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { upcomingHolidays } from './holidays.js';
 import { createDinners, recentDinners } from './dinners.js';
+import { logProblem } from './log.js';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, normalize, extname, sep } from 'node:path';
@@ -194,7 +195,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     }
     if (req.method === 'GET' && pathname === '/api/state') {
       const { now, today } = clock();
-      const [w, c, l, dmap] = await Promise.all([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot(), dinners.all()]);
+      const [w, c, l, dmap] = await Promise.all([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot(), dinners.all().catch((e) => { logProblem('dinners', e); return {}; })]); // an unreadable dinners file must not take the whole screen down
       return sendJson(res, 200, {
         now, weather: w.value, calendar: { events: c.value }, lists: l.value,
         dinner: { tonight: dmap[today] ?? null, week: dmap, recent: recentDinners(dmap) }, countdowns: upcomingHolidays(today), headsUp: headsUpFor(today),

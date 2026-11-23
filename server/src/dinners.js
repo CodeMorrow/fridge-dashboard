@@ -1,5 +1,5 @@
 // Dinners: one small JSON file of { "YYYY-MM-DD": "Tacos" }, written whenever someone sets a dinner on the dashboard.
-import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
+import { readFile, open, rename, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { logProblem } from './log.js';
 
@@ -14,15 +14,20 @@ export const recentDinners = (map, n = 8) => {
 };
 
 export function createDinners(file) {
-  let map = null, chain = Promise.resolve();
-  async function load() {
-    if (map) return map;
-    try { map = clean(JSON.parse(await readFile(file, 'utf8'))); } catch (e) {
-      map = {};
-      if (e.code !== 'ENOENT') { logProblem('dinners', e); await rename(file, file + '.bad').catch(() => {}); } // keep a damaged file instead of overwriting it
+  let map = null, loading = null, chain = Promise.resolve();
+  async function read() {
+    let text;
+    try { text = await readFile(file, 'utf8'); } catch (e) {
+      if (e.code === 'ENOENT') return {};
+      throw e; // unreadable (permissions, a folder): fail loudly rather than start empty and overwrite it on the next save
     }
-    return map;
+    let j;
+    try { j = JSON.parse(text); } catch (e) { j = null; logProblem('dinners', e); }
+    if (!j || typeof j !== 'object' || Array.isArray(j)) { await rename(file, file + '.bad').catch(() => {}); return {}; } // keep a damaged file instead of overwriting it
+    return clean(j);
   }
+  // one shared read, so a state request and a first save cannot each load and clobber the other
+  const load = () => (map ? Promise.resolve(map) : (loading ??= read().then((m) => { map = m; loading = null; return m; }, (e) => { loading = null; throw e; })));
   return {
     async all() { return { ...(await load()) }; },
     // name null/empty clears the day. One write at a time; the file is replaced atomically so a power cut leaves the old or the new one.
@@ -31,7 +36,8 @@ export function createDinners(file) {
         const next = { ...(await load()) };
         if (name) next[date] = name; else delete next[date];
         await mkdir(dirname(file), { recursive: true });
-        await writeFile(file + '.tmp', JSON.stringify(next, null, 1) + '\n', { mode: 0o600 });
+        const fh = await open(file + '.tmp', 'w', 0o600);
+        try { await fh.writeFile(JSON.stringify(next, null, 1) + '\n'); await fh.sync(); } finally { await fh.close(); } // flushed before the rename, so a power cut keeps the old or the new file
         await rename(file + '.tmp', file);
         map = next;
         return name || null;
