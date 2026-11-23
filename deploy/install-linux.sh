@@ -25,6 +25,10 @@ case "$BACKUP_DIR" in /*) ;; *) die "BACKUP_DIR must be an absolute path";; esac
 if [ ! -d "$BACKUP_DIR" ] && [ "$BACKUP_DIR" != /var/backups/fridge-dashboard ] && [ "${BACKUP_CREATE_DIR:-}" != 1 ]; then
   die "$BACKUP_DIR does not exist; is the backup drive mounted? (re-run with BACKUP_CREATE_DIR=1 to create it)"
 fi
+# The mount point of an unmounted drive is an empty folder that exists; backups would fill the root disk.
+if findmnt --fstab -n "$BACKUP_DIR" >/dev/null 2>&1 && ! mountpoint -q "$BACKUP_DIR"; then
+  die "$BACKUP_DIR is an fstab mount point but nothing is mounted there; mount the drive (use a subfolder of it for BACKUP_DIR)"
+fi
 case "$APP_DIR" in /home/*|/root/*) die "APP_DIR under /home or /root is hidden from the service (ProtectHome); use /opt";; esac
 [ "$(uname -m)" = x86_64 ] || die "this script downloads the x86-64 Node build; this machine is $(uname -m)"
 [ -f "$SRC/package.json" ] && [ -d "$SRC/server" ] || die "run this from a checkout of the repo ($SRC does not look like one)"
