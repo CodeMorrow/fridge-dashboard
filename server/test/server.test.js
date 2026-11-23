@@ -15,7 +15,7 @@ test('health', async () => assert.equal((await (await fetch(`${base}/api/health`
 test('state matches the contract shape', async () => {
   const s = await (await fetch(`${base}/api/state`)).json();
   assert.equal(s.weather.daily.length, 10);
-  for (const k of ['now', 'calendar', 'lists', 'dinner', 'headsUp', 'stale', 'updatedAt']) assert.ok(k in s, k);
+  for (const k of ['now', 'calendar', 'lists', 'dinner', 'countdowns', 'headsUp', 'stale', 'updatedAt']) assert.ok(k in s, k);
   assert.ok('groceries' in s.lists && 'todos' in s.lists);
 });
 

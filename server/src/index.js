@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { upcomingHolidays } from './holidays.js';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, normalize, extname, sep } from 'node:path';
@@ -182,7 +183,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
       const [w, c, l] = await Promise.all([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot()]);
       return sendJson(res, 200, {
         now, weather: w.value, calendar: { events: c.value }, lists: l.value,
-        dinner: { tonight: null, week: {} }, headsUp: headsUpFor(today), // dinners hidden for now: no real source yet
+        dinner: { tonight: null, week: {} }, countdowns: upcomingHolidays(today), headsUp: headsUpFor(today), // dinners hidden for now: no real source yet
         stale: { weather: w.stale, calendar: c.stale, lists: l.stale },
         partial: { calendar: !!c.partial }, // a calendar series was dropped (too slow to expand), so some events may be missing
         // when each source's data was really fetched (null: never) so an out-of-date note can show its true age
