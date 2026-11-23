@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { upcomingHolidays } from './holidays.js';
+import { countdownsFor } from './holidays.js';
 import { createDinners, recentDinners } from './dinners.js';
 import { logProblem } from './log.js';
 import { readFile } from 'node:fs/promises';
@@ -195,10 +195,12 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     }
     if (req.method === 'GET' && pathname === '/api/state') {
       const { now, today } = clock();
-      const [w, c, l, dmap] = await Promise.all([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot(), dinners.all().catch((e) => { logProblem('dinners', e); return {}; })]); // an unreadable dinners file must not take the whole screen down
+      const [w, c, l, dmap, far] = await Promise.all([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot(), dinners.all().catch((e) => { logProblem('dinners', e); return {}; }),
+        // events 30 days out for #countdown entries; if it fails the chips are just the holidays
+        data.events(today, addKey(today, 30)).then((r) => r.value, (e) => { logProblem('countdowns', e); return []; })]); // an unreadable dinners file must not take the whole screen down
       return sendJson(res, 200, {
         now, weather: w.value, calendar: { events: c.value }, lists: l.value,
-        dinner: { tonight: dmap[today] ?? null, week: dmap, recent: recentDinners(dmap) }, countdowns: upcomingHolidays(today), headsUp: headsUpFor(today),
+        dinner: { tonight: dmap[today] ?? null, week: dmap, recent: recentDinners(dmap) }, countdowns: countdownsFor(today, far), headsUp: headsUpFor(today),
         stale: { weather: w.stale, calendar: c.stale, lists: l.stale },
         partial: { calendar: !!c.partial }, // a calendar series was dropped (too slow to expand), so some events may be missing
         // when each source's data was really fetched (null: never) so an out-of-date note can show its true age
