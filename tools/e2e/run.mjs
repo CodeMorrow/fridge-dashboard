@@ -212,9 +212,9 @@ try {
 
   // ---------- night layout and idle rules
   await open('/?now=2026-10-21T21:42:00-05:00');
-  ok('evening boots into the dark night layout', (await ev(`document.getElementById('stage').className`)) === 't-dark' && (await ev(`!!document.querySelector('.bigclock')`)));
+  ok('evening boots into the dark, dimmed night layout', (await ev(`document.getElementById('stage').className`)) === 't-dark dim' &&(await ev(`!!document.querySelector('.bigclock')`)));
   await ev(`document.querySelector('.screen').click()`); await wait(`!!document.querySelector('.week')`, 'full layout');
-  ok('tap on night wakes the full layout, still dark', (await ev(`!!document.querySelector('.week')`)) && (await ev(`document.getElementById('stage').className`)) === 't-dark');
+  ok('tap on night wakes the full layout, still dark, no longer dimmed', (await ev(`!!document.querySelector('.week')`)) && (await ev(`document.getElementById('stage').className`)) === 't-dark');
   await open('/?idle=2&sheet=event');
   ok('an event sheet opens', (await ev(`!!document.querySelector('.scrim')`)));
   await sleep(4500);

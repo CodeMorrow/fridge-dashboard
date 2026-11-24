@@ -1,7 +1,8 @@
 /* Chrome 61 floor: no flex gap, no inset, no min()/clamp(). Spacing between flex children uses .hs / .vs. */
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0E1519; }
 body { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: manipulation; font-family: 'DM Sans', system-ui, sans-serif; }
-#stage { position: absolute; left: 0; top: 0; width: 1280px; transform-origin: 0 0; background: var(--bg); color: var(--tx); overflow: hidden; transition: background-color 1s, color 1s; }
+#stage { --dim: .6; position: absolute; left: 0; top: 0; width: 1280px; transform-origin: 0 0; background: var(--bg); color: var(--tx); overflow: hidden; transition: background-color 1s, color 1s, filter 1s; }
+#stage.dim { filter: brightness(var(--dim)); } /* night layout only; the frame's backlight is already low */
 .t-light { --bg: #EEF1F6; --sf: #FFFFFF; --alt: #E3E9F3; --ln: #D2D9E5; --tx: #141C2A; --mu: #4C586C; --cb: #6A768B; --dg: #B3261E; --ua: #82ADFF; --uo: #0B1B3F; }
 .t-dark { --bg: #0E1519; --sf: #18222A; --alt: #202C35; --ln: #2C3A45; --tx: #E9F0F4; --mu: #A5B3BD; --cb: #8294A0; --dg: #FF8F86; --ua: #1D5FD6; --uo: #FFFFFF; }
 .hs { display: flex; align-items: center; }

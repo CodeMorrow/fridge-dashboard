@@ -56,6 +56,7 @@ function render() {
   app.appendChild(el);
   if (shown.view === N.view && shown.params === N.params) [].forEach.call(app.querySelectorAll('.js-scroll'), (x, i) => { x.scrollTop = tops[i] || 0; }); // a data refresh keeps your place; navigating resets it
   shown = { view: N.view, params: N.params };
+  stage.classList.toggle('dim', N.view === 'night'); // any touch leaves night, so the dim lifts with it
   tickClock();
 }
 N.render = render;
