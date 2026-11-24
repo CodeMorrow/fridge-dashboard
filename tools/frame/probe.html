@@ -9,7 +9,6 @@
   h1 { margin: 0 0 8px; font-size: 24px; }
   pre { white-space: pre-wrap; word-break: break-word; font-size: 15px; margin: 8px 0; }
   input { font-size: 22px; padding: 8px; width: 60%; }
-  .ok { color: #070; } .no { color: #b00; }
 </style>
 </head>
 <body>
@@ -90,7 +89,7 @@
   var base = { w: window.innerWidth, h: window.innerHeight }, input = document.getElementById('t');
   function log(type) {
     R.input.events.push({ type: type, innerWidth: window.innerWidth, innerHeight: window.innerHeight, at: Date.now() });
-    R.input.baseline = base; R.input.value = input.value; send();
+    R.input.baseline = base; R.input.length = input.value.length; send(); // length only: typed text is not sent
   }
   input.addEventListener('focus', function () { log('focus'); });
   input.addEventListener('blur', function () { log('blur'); });

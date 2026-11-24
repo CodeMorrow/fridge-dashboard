@@ -4,7 +4,7 @@ Run 2026-11-23 with `tools/frame/probe.html`, shown in the kiosk (Wes's Home HQ 
 
 ## Screen
 - Page size: **1808 x 1017 CSS px** (the panel is 1920x1080 at 170 dpi, device pixel ratio 1.0625).
-- Time zone America/Chicago; the clock was correct.
+- Time zone America/Chicago. The clock was correct, which a person checked by eye; the probe only reports the time.
 
 ## Not supported (Chrome 61)
 - JS: optional chaining `?.`, nullish `??`, dynamic `import()`, `ResizeObserver`, `AbortController`.
@@ -15,7 +15,7 @@ Run 2026-11-23 with `tools/frame/probe.html`, shown in the kiosk (Wes's Home HQ 
 - CSS: custom properties, `var()`, grid, `grid-gap`, flex, `position: sticky`, `object-fit`, `-webkit-line-clamp`, transforms, `scroll-behavior`.
 
 ## System keyboard
-Tapping a text box and typing letters, digits and symbols worked. The window size stayed 1808 x 1017 the whole time: the keyboard covers the page instead of resizing it, so a field near the bottom of the screen can end up behind it.
+Typing letters, digits and symbols into a text box worked (checked by hand; the probe logs only how many characters were typed). The window size stayed 1808 x 1017 from focus to blur, so the keyboard probably covers the page instead of resizing it; that is inferred from the size, not seen. A field near the bottom of the screen can then end up behind it.
 
 ## Not checked
 One run, one firmware. Rendering of the real dashboard on this frame, memory use over days, and behavior after a reboot were not tested.
