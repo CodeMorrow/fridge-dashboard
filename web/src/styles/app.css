@@ -44,6 +44,8 @@ svg { flex: none; }
 .ico { display: flex; }
 .ic .sun { stroke: #f0b429; }
 .ic .rn { stroke: #4aa3df; }
+/* the theme toggle and headers on an accent or team color keep the text color: yellow or blue could vanish there */
+.round .ic .sun, .hd.today .ic .sun, .hd.today .ic .rn, .hd.game .ic .sun, .hd.game .ic .rn { stroke: currentColor; }
 .hd .ico { justify-content: center; margin: 6px 0 2px; }
 .vs > .wrap { margin-top: 14px; }
 .hd .tp { font-size: 20px; font-weight: 700; }
