@@ -583,6 +583,8 @@ test('nws: phrases become icons, rain only at 20% or more, night swaps the sun',
   ['sun', 'mostlysunny', 'part', 'mostlycloudy', 'cloud', 'fog', 'shower', 'snowshower', 'storm', 'freezing', 'snow', 'heavysnow', 'heavyrain', 'rain', 'lightrain']
     .forEach((n) => { wxic(n); wxic(nwsIcon(n === 'sun' ? 'Sunny' : 'Cloudy', 0, false)); });
   ['moon', 'mostlyclear', 'nightpart', 'nightmostlycloudy', 'nightshower', 'nightsnowshower'].forEach((n) => wxic(n));
+  // the page and the server keep one night table each; they must not drift apart
+  assert.deepEqual((await import('../src/adapters/nws.js')).NIGHT, (await import('../../web/src/icons.js')).NIGHT);
   // the night twin of every name the day side can return is a known icon too
   ['Rain', 'Heavy Rain', 'Light Rain', 'Showers And Thunderstorms', 'Snow', 'Heavy Snow', 'Snow Showers', 'Freezing Rain', 'Sleet', 'Fog'].forEach((t) => wxic(nwsIcon(t, 80, false)));
 });
