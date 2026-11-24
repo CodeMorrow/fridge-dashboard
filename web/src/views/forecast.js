@@ -1,12 +1,12 @@
 import { h, keyOf, dayLabel, deg, pad } from '../util.js';
-import { wx } from '../icons.js';
+import { wx, wxNight } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
 import { ico, clock, pill } from './shared.js';
 
 const hourLabel = (t) => { const hr = +t.slice(11, 13); return (hr % 12 || 12) + (hr < 12 ? ' AM' : ' PM'); };
 
-// a clear hour between sunset and sunrise gets a moon
+// a clear or partly cloudy hour between sunset and sunrise gets a moon
 function isNight(x, daily) {
   const d = daily.filter((y) => y.date === x.time.slice(0, 10))[0];
   const t = x.time.slice(11, 16);
@@ -44,7 +44,7 @@ export function forecast() {
         !later.length && h('div', { class: 'empty', style: 'font-size:18px;padding:24px 0' }, 'No more hourly data today'),
         later.map((x) => h('div', { class: 'hrow' },
           h('div', { class: 'mu', style: 'width:76px;font-size:18px' }, hourLabel(x.time)),
-          h('span', { style: 'color:var(--ac)' }, ico(isNight(x, w.daily) && x.code <= 1 ? 'moon' : wx(x.code)[0], 28, 1.8)),
+          h('span', { style: 'color:var(--ac)' }, ico((isNight(x, w.daily) ? wxNight : (c) => wx(c)[0])(x.code), 28, 1.8)),
           h('div', { class: 'grow' }),
           h('div', { style: 'font-size:22px;font-weight:700' }, x.temp == null ? '–' : Math.round(x.temp) + '°'))))));
 }
