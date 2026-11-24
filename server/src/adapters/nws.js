@@ -4,7 +4,7 @@ import { readCapped } from '../http-util.js';
 // periods for 7 days plus an hourly forecast. We turn the words into the same icon names the page draws (web/src/icons.js).
 const UA = { 'User-Agent': 'fridge-dashboard', Accept: 'application/geo+json' };
 // the night twin of each icon name; keep in step with NIGHT in web/src/icons.js
-const NIGHT = { sun: 'moon', mostlysunny: 'mostlyclear', part: 'nightpart', mostlycloudy: 'nightmostlycloudy', fog: 'nightfog', lightrain: 'nightlightrain', rain: 'nightrain', heavyrain: 'nightheavyrain',
+export const NIGHT = { sun: 'moon', mostlysunny: 'mostlyclear', part: 'nightpart', mostlycloudy: 'nightmostlycloudy', fog: 'nightfog', lightrain: 'nightlightrain', rain: 'nightrain', heavyrain: 'nightheavyrain',
   freezing: 'nightfreezing', shower: 'nightshower', storm: 'nightstorm', hail: 'nighthail', snow: 'nightsnow', heavysnow: 'nightheavysnow', snowshower: 'nightsnowshower' };
 export const POP_MIN = 20; // below this chance of precipitation the sky icon wins over a rain or snow icon
 

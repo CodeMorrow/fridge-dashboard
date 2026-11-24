@@ -68,7 +68,7 @@ function wxIcon(code) {
   return 'lightrain'; // drizzle 51-55 and slight rain 61; also any unlisted code
 }
 // the same icon after sunset: a sun becomes a moon
-const NIGHT = { sun: 'moon', mostlysunny: 'mostlyclear', part: 'nightpart', mostlycloudy: 'nightmostlycloudy', fog: 'nightfog', lightrain: 'nightlightrain', rain: 'nightrain', heavyrain: 'nightheavyrain',
+export const NIGHT = { sun: 'moon', mostlysunny: 'mostlyclear', part: 'nightpart', mostlycloudy: 'nightmostlycloudy', fog: 'nightfog', lightrain: 'nightlightrain', rain: 'nightrain', heavyrain: 'nightheavyrain',
   freezing: 'nightfreezing', shower: 'nightshower', storm: 'nightstorm', hail: 'nighthail', snow: 'nightsnow', heavysnow: 'nightheavysnow', snowshower: 'nightsnowshower' };
 export function wxNight(code) {
   const n = wx(code)[0];
