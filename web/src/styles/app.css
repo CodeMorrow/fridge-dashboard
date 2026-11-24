@@ -42,6 +42,8 @@ svg { flex: none; }
 .hd.today { background: var(--ac); color: var(--on); }
 .hd .dn { font-size: 18px; font-weight: 700; }
 .ico { display: flex; }
+.ic .sun { stroke: #f0b429; }
+.ic .rn { stroke: #4aa3df; }
 .hd .ico { justify-content: center; margin: 6px 0 2px; }
 .vs > .wrap { margin-top: 14px; }
 .hd .tp { font-size: 20px; font-weight: 700; }

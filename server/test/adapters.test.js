@@ -210,6 +210,7 @@ test('weather: Open-Meteo response maps to the contract', () => {
   assert.equal(w.hourly.length, 9); // 07:00..23:00 is all that's left of this one-day fixture; real data has days of hours, capped at 12
   assert.throws(() => normalize({ current: {}, daily: {} }), /unexpected/);
   assert.equal(wmoText(80), 'Showers');
+  assert.deepEqual([1, 2, 3].map(wmoText), ['Sunny', 'Partly cloudy', 'Cloudy']);
 });
 
 test('floating times and unknown zone names are read in their own zone (or Chicago), never the server\'s zone', () => {

@@ -1,5 +1,5 @@
 import { h, keyOf, addKey, deg, parts, bucketByDay, evTime, longDate, monthDay, DAYS, dow } from '../util.js';
-import { wx } from '../icons.js';
+import { wx, wxNight } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
 import { ico, openItems, staleNote } from './shared.js';
@@ -44,7 +44,7 @@ export function night() {
       h('div', { class: 'vs none', style: '--g:14px;width:400px' },
         h('div', { class: 'card grow vs', style: 'padding:22px 26px;border-radius:22px;--g:0' },
           h('div', { class: 'lab', style: 'font-size:15px' }, 'Right now'),
-          h('div', { class: 'hs grow', style: '--g:18px' }, ico(clear ? 'moon' : wx(cur.code)[0], 72, 1.6), h('div', { style: 'font-size:104px;font-weight:700;line-height:1' }, cur.temp == null ? '–' : Math.round(cur.temp) + '°')),
+          h('div', { class: 'hs grow', style: '--g:18px' }, ico(wxNight(cur.code), 72, 1.6), h('div', { style: 'font-size:104px;font-weight:700;line-height:1' }, cur.temp == null ? '–' : Math.round(cur.temp) + '°')),
           h('div', { style: 'font-size:28px;font-weight:700' }, cur.temp == null ? '' : clear ? 'Clear' : wx(cur.code)[1]),
           h('div', { style: 'font-size:20px;color:var(--mu)' }, cur.hi == null && cur.lo == null ? '' : 'High ' + deg(cur.hi) + ' · Low ' + deg(cur.lo))),
         h('div', { class: 'strip' }, week.map((w) => h('div', { class: 'card' },
