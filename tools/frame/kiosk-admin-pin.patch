@@ -1,0 +1,138 @@
+diff --git a/dashboard/kiosk/src/com/wesbos/homehq/MainActivity.java b/dashboard/kiosk/src/com/wesbos/homehq/MainActivity.java
+index eed40a9..f75086a 100644
+--- a/dashboard/kiosk/src/com/wesbos/homehq/MainActivity.java
++++ b/dashboard/kiosk/src/com/wesbos/homehq/MainActivity.java
+@@ -26,6 +26,7 @@ import android.util.Log;
+ import android.util.TypedValue;
+ import android.view.Gravity;
+ import android.view.InputDevice;
++import android.text.InputType;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.WindowManager;
+@@ -36,9 +37,11 @@ import android.webkit.WebSettings;
+ import android.webkit.WebView;
+ import android.webkit.WebViewClient;
+ import android.widget.Button;
++import android.widget.EditText;
+ import android.widget.FrameLayout;
+ import android.widget.LinearLayout;
+ import android.widget.TextView;
++import android.widget.Toast;
+ import java.io.IOException;
+ import java.io.InputStream;
+ import java.net.HttpURLConnection;
+@@ -51,6 +54,9 @@ import java.util.Map;
+  * Full-screen kiosk WebView for the Home HQ wall tablet.
+  * - Immersive mode hides the status + navigation bars (true 1280x800).
+  * - Controls: hold two fingers still on the screen for 1.5s for launcher/settings/Wi-Fi/reload.
++ *   With an admin PIN set (--es admin_pin 1234; --es admin_pin "" removes it) the menu shows only Reload and
++ *   an Admin entry; launcher, settings and Wi-Fi settings (also the offline screen's button) ask for the PIN.
++ *   This stops wandering, not a determined user: any app on the frame can set or clear the PIN.
+  *   Optional single-tap Menu button: launch with --ez menu_button true (false removes it).
+  * - Offline: a failed page load shows a native screen instead of WebView's error page (which
+  *   prints the full URL, including any token in it). With no Wi-Fi it offers Wi-Fi settings.
+@@ -76,6 +82,7 @@ public class MainActivity extends Activity {
+   static final String PREFS = "kiosk";
+   static final String PREF_URL = "url";
+   static final String PREF_MENU_BUTTON = "menu_button";
++  static final String PREF_ADMIN_PIN = "admin_pin";
+   static final String PREF_BOOTANIM_EXIT = "bootanim_exit";
+   static final long EXIT_HOLD_MS = 1500;
+   static final int CANCEL_POINTER_IDS = 10; // touch ids 0-9
+@@ -170,25 +177,58 @@ public class MainActivity extends Activity {
+       handler.removeCallbacks(showControls);
+       Log.i(TAG, "Opening kiosk controls");
+       cancelPageTouches();
++      if (adminPin().isEmpty()) { showAdminMenu(); return; }
+       new AlertDialog.Builder(MainActivity.this)
+           .setTitle("Home HQ")
+-          .setItems(new String[] {"Open launcher", "Android settings", "Wi-Fi settings", "Reload dashboard"},
++          .setItems(new String[] {"Reload dashboard", "Admin"},
+               (dialog, which) -> {
+-                if (which == 0) openLauncher();
+-                else if (which == 1) startActivity(new Intent(Settings.ACTION_SETTINGS));
+-                else if (which == 2) openWifiSettings();
+-                else web.reload();
++                if (which == 0) web.reload();
++                else asAdmin(MainActivity.this::showAdminMenu);
+               })
+           .setNegativeButton("Back to dashboard", null).show();
+     }
+   };
+ 
++  private void showAdminMenu() {
++    new AlertDialog.Builder(this)
++        .setTitle("Home HQ")
++        .setItems(new String[] {"Open launcher", "Android settings", "Wi-Fi settings", "Reload dashboard"},
++            (dialog, which) -> {
++              if (which == 0) openLauncher();
++              else if (which == 1) startActivity(new Intent(Settings.ACTION_SETTINGS));
++              else if (which == 2) openWifiSettings();
++              else web.reload();
++            })
++        .setNegativeButton("Back to dashboard", null).show();
++  }
++
++  private String adminPin() {
++    return getSharedPreferences(PREFS, MODE_PRIVATE).getString(PREF_ADMIN_PIN, "");
++  }
++
++  /** Runs the action at once when no PIN is set, otherwise after the right PIN is typed. */
++  private void asAdmin(Runnable action) {
++    String pin = adminPin();
++    if (pin.isEmpty()) { action.run(); return; }
++    EditText box = new EditText(this);
++    box.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
++    new AlertDialog.Builder(this)
++        .setTitle("Admin PIN")
++        .setView(box)
++        .setPositiveButton("OK", (dialog, which) -> {
++          if (pin.equals(box.getText().toString())) action.run();
++          else Toast.makeText(this, "Wrong PIN", Toast.LENGTH_SHORT).show();
++        })
++        .setNegativeButton("Cancel", null).show();
++  }
++
+   @Override
+   protected void onCreate(Bundle state) {
+     super.onCreate(state);
+     applyDebugFlag(getIntent());
+     applyHomeFlag(getIntent());
+     applyBootanimFlag(getIntent());
++    applyAdminPinFlag(getIntent());
+     applyBootFlag(getIntent());
+     keepNavigationEnabled();
+     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+@@ -374,6 +414,7 @@ public class MainActivity extends Activity {
+     applyBootFlag(intent);
+     applyMenuButtonFlag(intent);
+     applyBootanimFlag(intent);
++    applyAdminPinFlag(intent);
+     String url = urlFrom(intent);
+     if (url != null) {
+       closePortal();
+@@ -503,7 +544,7 @@ public class MainActivity extends Activity {
+     wifi.setText("Open Wi-Fi settings");
+     wifi.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+     wifi.setPadding(dp(32), dp(16), dp(32), dp(16));
+-    wifi.setOnClickListener(v -> openWifiSettings());
++    wifi.setOnClickListener(v -> asAdmin(this::openWifiSettings));
+     offline.addView(wifi, new LinearLayout.LayoutParams(
+         LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+ 
+@@ -819,6 +860,14 @@ public class MainActivity extends Activity {
+     Log.i(TAG, "WebView remote debugging " + (debug ? "ON" : "off"));
+   }
+ 
++  /** --es admin_pin 1234 saves a PIN for the launcher, settings and Wi-Fi settings; an empty value removes it. */
++  private void applyAdminPinFlag(Intent intent) {
++    if (intent != null && intent.hasExtra(PREF_ADMIN_PIN)) {
++      String pin = intent.getStringExtra(PREF_ADMIN_PIN);
++      getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(PREF_ADMIN_PIN, pin == null ? "" : pin).apply();
++    }
++  }
++
+   /** A saved opt-in for panels where the two-finger gesture is unreliable. */
+   private void applyMenuButtonFlag(Intent intent) {
+     if (intent != null && intent.hasExtra(PREF_MENU_BUTTON)) {
