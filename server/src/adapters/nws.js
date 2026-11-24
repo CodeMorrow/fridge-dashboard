@@ -6,8 +6,8 @@ const UA = { 'User-Agent': 'fridge-dashboard', Accept: 'application/geo+json' };
 const NIGHT = { sun: 'moon', mostlysunny: 'mostlyclear', part: 'nightpart', mostlycloudy: 'nightmostlycloudy', shower: 'nightshower', snowshower: 'nightsnowshower' };
 export const POP_MIN = 20; // below this chance of precipitation the sky icon wins over a rain or snow icon
 
-const SKY = { fog: 'fog', haze: 'fog', smoke: 'fog', 'mostly sunny': 'mostlysunny', 'mostly clear': 'mostlysunny', 'partly sunny': 'part', 'partly cloudy': 'part', 'increasing clouds': 'part', 'decreasing clouds': 'part', 'mostly cloudy': 'mostlycloudy', cloudy: 'cloud', sunny: 'sun', clear: 'sun' };
-const SKY_RE = /fog|haze|smoke|mostly sunny|mostly clear|partly sunny|partly cloudy|increasing clouds|decreasing clouds|mostly cloudy|cloudy|sunny|clear/;
+const SKY = { fog: 'fog', haze: 'fog', smoke: 'fog', 'mostly sunny': 'mostlysunny', 'mostly clear': 'mostlysunny', 'partly sunny': 'part', 'partly cloudy': 'part', 'increasing clouds': 'part', 'decreasing clouds': 'part', 'mostly cloudy': 'mostlycloudy', cloudy: 'cloud', sunny: 'sun', clear: 'sun', frost: 'sun' }; // frost forms on clear nights
+const SKY_RE = /fog|haze|smoke|mostly sunny|mostly clear|partly sunny|partly cloudy|increasing clouds|decreasing clouds|mostly cloudy|cloudy|sunny|clear|frost/;
 
 // shortForecast words + chance of precipitation (0-100) -> icon name; day false gives the night version
 export function nwsIcon(text, pop, day) {
@@ -15,7 +15,7 @@ export function nwsIcon(text, pop, day) {
   let n = null;
   if (pop >= POP_MIN) {
     if (/thunder/.test(t)) n = 'storm';
-    else if (/freezing|sleet|wintry|rain and snow|ice/.test(t)) n = 'freezing';
+    else if (/freezing|sleet|wintry|rain and snow|\bice\b/.test(t)) n = 'freezing';
     else if (/snow showers|flurries/.test(t)) n = 'snowshower';
     else if (/heavy snow|blizzard/.test(t)) n = 'heavysnow';
     else if (/snow/.test(t)) n = 'snow';
@@ -49,7 +49,8 @@ export function parseNws(forecast, hourly) {
   for (const p of fp) {
     const date = String(p.startTime).slice(0, 10), d = daily[date] || (daily[date] = {});
     if (p.isDaytime) Object.assign(d, { hi: p.temperature, icon: nwsIcon(p.shortForecast, pop(p), true), text: p.shortForecast });
-    else Object.assign(d, { lo: p.temperature, nIcon: nwsIcon(p.shortForecast, pop(p), false) }); // a later night period for the same date wins over the early-morning one
+    else Object.assign(d, { lo: p.temperature, // the night that starts on this date, as Weather Underground shows it
+       nIcon: nwsIcon(p.shortForecast, pop(p), false) }); // a later night period for the same date wins over the early-morning one
     d.pop = Math.max(d.pop || 0, pop(p)); // the date's rain chance is the higher of its day and night
   }
   const hours = {};
@@ -61,11 +62,14 @@ export async function fetchNws({ lat, lon }) {
   if (!grid) {
     const pt = await getJson('https://api.weather.gov/points/' + lat.toFixed(4) + ',' + lon.toFixed(4), 'NWS points');
     const { forecast, forecastHourly } = pt.properties || {};
-    if (!forecast || !forecastHourly) throw new Error('unexpected NWS points response');
+    // the URLs come from the response; only ever follow them to NWS itself
+    if (![forecast, forecastHourly].every((u) => typeof u === 'string' && u.startsWith('https://api.weather.gov/'))) throw new Error('unexpected NWS points response');
     grid = { forecast, forecastHourly };
   }
-  const [f, h] = await Promise.all([getJson(grid.forecast, 'NWS forecast'), getJson(grid.forecastHourly, 'NWS hourly')]);
-  return parseNws(f, h);
+  try {
+    const [f, h] = await Promise.all([getJson(grid.forecast, 'NWS forecast'), getJson(grid.forecastHourly, 'NWS hourly')]);
+    return parseNws(f, h);
+  } catch (err) { grid = null; throw err; } // NWS can remap its grid; look it up again next time
 }
 export const resetNws = () => { grid = null; }; // tests only
 

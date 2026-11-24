@@ -619,3 +619,36 @@ test('nws: periods become dates, the overlay replaces only what NWS has, a failu
     assert.deepEqual([r.daily[0].hi, r.daily[0].icon, r.current.code], [60, undefined, 3]);
   } finally { globalThis.fetch = real; console.error = quiet; resetNws(); }
 });
+
+test('nws: the fetch path looks the grid up once, only follows NWS URLs, and looks again after a failure', async () => {
+  const { fetchNws, resetNws, nwsIcon } = await import('../src/adapters/nws.js');
+  const per = (start, isDaytime, temperature, shortForecast) => ({ startTime: start, isDaytime, temperature, shortForecast, probabilityOfPrecipitation: { value: 0 } });
+  const real = globalThis.fetch, calls = [];
+  let mode = 'ok';
+  globalThis.fetch = async (url, opts) => {
+    url = String(url); calls.push(url);
+    assert.equal(opts.headers['User-Agent'], 'fridge-dashboard'); // nothing identifying is sent
+    if (url.includes('/points/')) return new Response(JSON.stringify({ properties: { forecast: mode === 'evil' ? 'http://evil.example/f' : 'https://api.weather.gov/gridpoints/OAX/1,2/forecast', forecastHourly: 'https://api.weather.gov/gridpoints/OAX/1,2/forecast/hourly' } }));
+    if (mode === 'fail' && url.endsWith('/forecast')) return new Response('x', { status: 500 });
+    // evening: the first period is Tonight, with no day period for that date
+    return new Response(JSON.stringify({ properties: { periods: [per('2026-11-24T18:00:00-06:00', false, 26, 'Patchy Frost'), per('2026-11-25T06:00:00-06:00', true, 40, 'Sunny')] } }));
+  };
+  try {
+    resetNws();
+    const a = await fetchNws({ lat: 41.2565, lon: -95.9345 });
+    await fetchNws({ lat: 41.2565, lon: -95.9345 });
+    assert.equal(calls.filter((u) => u.includes('/points/41.2565,-95.9345')).length, 1); // 4 decimals, looked up once
+    assert.deepEqual(a.daily['2026-11-24'], { lo: 26, nIcon: 'moon', pop: 0 }); // night only: no hi, no day icon; frost reads as a clear night
+    assert.equal(a.daily['2026-11-25'].icon, 'sun');
+    mode = 'fail';
+    await assert.rejects(fetchNws({ lat: 41.2565, lon: -95.9345 }), /HTTP 500/);
+    mode = 'ok'; calls.length = 0;
+    await fetchNws({ lat: 41.2565, lon: -95.9345 });
+    assert.equal(calls.filter((u) => u.includes('/points/')).length, 1); // the failure cleared the cached grid
+    resetNws(); mode = 'evil';
+    await assert.rejects(fetchNws({ lat: 1, lon: 2 }), /unexpected NWS points/);
+  } finally { globalThis.fetch = real; resetNws(); }
+  assert.equal(nwsIcon('Patchy Frost', 0, true), 'sun');
+  assert.equal(nwsIcon('Ice Pellets', 50, true), 'freezing');
+  assert.equal(nwsIcon('Nice and Sunny', 0, true), 'sun'); // "ice" only counts as a word
+});
