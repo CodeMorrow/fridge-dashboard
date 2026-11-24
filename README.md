@@ -41,6 +41,9 @@ The header shows a chip like "Christmas in 24 days" starting 30 days out. Major 
 
 Todoist sections show as stores on the Groceries screen. The layout follows the Todoist project's own layout (list -> grouped under headers, board -> side-by-side columns, calendar -> grouped by due date); sub-tasks sit under their parent. Force one per list in `server/displays.json`: `"listLayout": { "groceries": "columns" }` (`grouped`, `columns`, `agenda`, or `auto`). Items added from the fridge go to the store chosen on the screen; the pencil moves an item to another store.
 
+## Weather icons
+The weather pictures are from [Weather Icons](https://github.com/erikflowers/weather-icons) by Erik Flowers (SIL OFL 1.1), split into parts so the sun, rain and bolt can be colored. `web/src/weather-icons.js` is generated: `python3 tools/weather-icons/gen.py <weather-icons>/svg > web/src/weather-icons.js` (steps and license in `tools/weather-icons/`). `GLYPH` in `web/src/icons.js` says which glyph each icon name uses.
+
 ## Tests
 
 `npm test` runs the server tests (the calendar adapter tests run a second time under `TZ=Asia/Tokyo` to prove they don't depend on the server's time zone) and the front-end logic tests. `npm run e2e` builds the page and drives headless Chrome through the real screens (taps, sizes, timing, sections, auto-close); set `CHROME=/path/to/chrome` if it isn't the macOS default.

@@ -8,6 +8,7 @@ import { req } from './api.js';
 import { S, now, init, refresh, subscribe } from './store.js';
 import { N, go, closeSheet } from './nav.js';
 import { wantDark, applyTheme, games } from './theme.js';
+import { SPRITE } from './weather-icons.js';
 import { home } from './views/home.js';
 import { night } from './views/night.js';
 import { month } from './views/month.js';
@@ -19,6 +20,7 @@ import { eventSheet, daySheet, editSheet, dinnerSheet } from './views/sheets.js'
 // Dev/demo flags: ?layout=grouped|columns|agenda  ?display=id  ?now=ISO  ?theme=light|dark  ?game=husker|packer  ?view=home|night|month|forecast|list  ?list=groceries|todos
 const Q = new URLSearchParams(location.search);
 const IDLE_MS = (+Q.get('idle') || 60) * 1000; // ?idle=3 shortens the 60 s auto-return for demos and tests
+document.body.insertAdjacentHTML('afterbegin', SPRITE); // the weather glyphs every <use> points at
 const stage = document.getElementById('stage');
 const app = h('div');
 stage.appendChild(app);

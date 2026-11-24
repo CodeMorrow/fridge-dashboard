@@ -1,8 +1,9 @@
 import { h, ageText, keyOf, addKey, DAYS, dow, monthDay } from '../util.js';
-import { ic } from '../icons.js';
+import { ic, wxic } from '../icons.js';
 import { S, now } from '../store.js';
 
 export const ico = (n, s, w) => h('span', { class: 'ico', html: ic(n, s, w) });
+export const wico = (n, s) => h('span', { class: 'ico', html: wxic(n, s) }); // a weather picture
 export const clock = () => h('div', { class: 'clock js-clock' }, h('span', { class: 'js-t' }), h('small', { class: 'js-ap' }));
 export const pill = (icon, label, fn) => h('button', { class: 'btn pill', type: 'button', onclick: fn }, icon && ico(icon, 24, 2.4), label);
 export const roundBtn = (icon, label, fn) => h('button', { class: 'btn round', type: 'button', 'aria-label': label, onclick: fn }, ico(icon, 24, 2.4));

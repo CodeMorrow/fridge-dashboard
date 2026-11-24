@@ -579,10 +579,12 @@ test('nws: phrases become icons, rain only at 20% or more, night swaps the sun',
     ['rain', 'heavyrain', 'rain', 'storm', 'snow', 'heavysnow', 'snowshower', 'freezing', 'freezing', 'freezing']);
   assert.equal(day(undefined, 0), 'cloud'); // never throws on a missing phrase
   // every icon name it can return exists in the page's icon table (ic throws on an unknown name)
-  const { ic } = await import('../../web/src/icons.js');
+  const { wxic } = await import('../../web/src/icons.js');
   ['sun', 'mostlysunny', 'part', 'mostlycloudy', 'cloud', 'fog', 'shower', 'snowshower', 'storm', 'freezing', 'snow', 'heavysnow', 'heavyrain', 'rain', 'lightrain']
-    .forEach((n) => { ic(n); ic(nwsIcon(n === 'sun' ? 'Sunny' : 'Cloudy', 0, false)); });
-  ['moon', 'mostlyclear', 'nightpart', 'nightmostlycloudy', 'nightshower', 'nightsnowshower'].forEach((n) => ic(n));
+    .forEach((n) => { wxic(n); wxic(nwsIcon(n === 'sun' ? 'Sunny' : 'Cloudy', 0, false)); });
+  ['moon', 'mostlyclear', 'nightpart', 'nightmostlycloudy', 'nightshower', 'nightsnowshower'].forEach((n) => wxic(n));
+  // the night twin of every name the day side can return is a known icon too
+  ['Rain', 'Heavy Rain', 'Light Rain', 'Showers And Thunderstorms', 'Snow', 'Heavy Snow', 'Snow Showers', 'Freezing Rain', 'Sleet', 'Fog'].forEach((t) => wxic(nwsIcon(t, 80, false)));
 });
 
 test('nws: periods become dates, the overlay replaces only what NWS has, a failure leaves Open-Meteo alone', async () => {

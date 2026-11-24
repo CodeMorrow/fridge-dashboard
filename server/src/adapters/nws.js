@@ -3,7 +3,9 @@ import { readCapped } from '../http-util.js';
 // National Weather Service (api.weather.gov, US only, no key). It gives words ("Mostly Sunny"), not codes, in 12-hour day and night
 // periods for 7 days plus an hourly forecast. We turn the words into the same icon names the page draws (web/src/icons.js).
 const UA = { 'User-Agent': 'fridge-dashboard', Accept: 'application/geo+json' };
-const NIGHT = { sun: 'moon', mostlysunny: 'mostlyclear', part: 'nightpart', mostlycloudy: 'nightmostlycloudy', shower: 'nightshower', snowshower: 'nightsnowshower' };
+// the night twin of each icon name; keep in step with NIGHT in web/src/icons.js
+const NIGHT = { sun: 'moon', mostlysunny: 'mostlyclear', part: 'nightpart', mostlycloudy: 'nightmostlycloudy', fog: 'nightfog', lightrain: 'nightlightrain', rain: 'nightrain', heavyrain: 'nightheavyrain',
+  freezing: 'nightfreezing', shower: 'nightshower', storm: 'nightstorm', hail: 'nighthail', snow: 'nightsnow', heavysnow: 'nightheavysnow', snowshower: 'nightsnowshower' };
 export const POP_MIN = 20; // below this chance of precipitation the sky icon wins over a rain or snow icon
 
 const SKY = { fog: 'fog', haze: 'fog', smoke: 'fog', 'mostly sunny': 'mostlysunny', 'mostly clear': 'mostlysunny', 'partly sunny': 'part', 'partly cloudy': 'part', 'increasing clouds': 'part', 'decreasing clouds': 'part', 'mostly cloudy': 'mostlycloudy', cloudy: 'cloud', sunny: 'sun', clear: 'sun', frost: 'sun' }; // frost forms on clear nights
