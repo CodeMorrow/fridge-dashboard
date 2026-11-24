@@ -14,7 +14,7 @@ SRC = sys.argv[1]
 SYMBOLS = ['day-sunny', 'night-clear', 'day-sunny-overcast', 'night-alt-partly-cloudy', 'day-cloudy', 'night-alt-cloudy', 'day-cloudy-high',
            'night-alt-cloudy-high', 'cloud', 'day-fog', 'night-fog', 'day-sprinkle', 'night-alt-sprinkle', 'day-rain', 'night-alt-rain',
            'day-rain-wind', 'night-alt-rain-wind', 'day-sleet', 'night-alt-sleet', 'day-showers', 'night-alt-showers', 'day-thunderstorm',
-           'night-alt-thunderstorm', 'day-sleet-storm', 'night-alt-sleet-storm', 'day-snow', 'night-alt-snow']
+           'night-alt-thunderstorm', 'day-sleet-storm', 'night-alt-sleet-storm', 'day-snow', 'night-alt-snow', 'raindrop']
 # the plain (no sun) icon whose cloud each day icon reuses, shifted into place; the two small-cloud icons fit a scaled plain cloud
 TWIN = {'day-cloudy-high': 'cloud', 'day-sunny-overcast': 'cloud', 'day-fog': 'fog', 'day-cloudy': 'cloud', 'day-snow': 'snow', 'day-rain': 'rain',
         'day-showers': 'showers', 'day-sprinkle': 'sprinkle', 'day-sleet': 'sleet', 'day-thunderstorm': 'thunderstorm', 'day-rain-wind': 'rain-wind',
