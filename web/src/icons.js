@@ -1,8 +1,5 @@
-// Stroke icons for the interface, 24x24 viewBox. The weather pictures are filled glyphs from weather-icons.js, drawn by wxic below; they are chosen from WMO codes.
+// Stroke icons for the interface, 24x24 viewBox (sun, moon and cloud are weather glyphs, see ic). The weather pictures are filled glyphs from weather-icons.js, drawn by wxic below; they are chosen from WMO codes.
 const P = {
-  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
-  cloud: 'M7.5 18h9a4 4 0 0 0 .6-7.95A6 6 0 0 0 5.6 11.2 3.5 3.5 0 0 0 7.5 18z',
-  moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
   cal: 'M5 6h14v13H5zM5 10h14M9 3v4M15 3v4',
   left: 'M15 5l-7 7 7 7',
   right: 'M9 5l7 7-7 7',
@@ -16,7 +13,8 @@ const P = {
   drop: 'M12 3c3 4 5 6.5 5 9.5a5 5 0 0 1-10 0C7 9.5 9 7 12 3z',
 };
 const part = (d) => '<path d="' + d + '"></path>';
-export const ic = (n, s, w) =>
+// a name that is also a weather picture (sun, moon, cloud: the theme toggle and the 10-day button) draws that glyph, a little larger because it has more padding
+export const ic = (n, s, w) => GLYPH[n] ? wxic(n, (s || 24) + 8) :
   '<svg class="ic" width="' + (s || 24) + '" height="' + (s || 24) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 2) +
   '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + part(P[n]) + '</svg>';
 
