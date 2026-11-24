@@ -1,6 +1,8 @@
 import { readCapped } from '../http-util.js';
+import { fetchNws, overlay } from './nws.js';
+import { logProblem } from '../log.js';
 
-// Open-Meteo (no API key). CC BY 4.0: the page shows "Weather data by Open-Meteo.com".
+// Open-Meteo (no API key). CC BY 4.0: the page shows "Weather data by Open-Meteo.com". nws.js overlays the National Weather Service on top of it.
 export function wmoText(code) {
   if (code <= 1) return 'Sunny';
   if (code === 2) return 'Partly cloudy';
@@ -49,5 +51,7 @@ export function normalize(j) {
 export async function fetchWeather(cfg) {
   const res = await fetch(weatherUrl(cfg), { signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error('weather HTTP ' + res.status);
-  return normalize(JSON.parse(await readCapped(res, 1_000_000, 'weather response')));
+  const w = normalize(JSON.parse(await readCapped(res, 1_000_000, 'weather response')));
+  // NWS (US only) has better sky words and temperatures; if it is down or the place is outside the US, Open-Meteo alone is shown
+  try { return overlay(w, await fetchNws(cfg)); } catch (err) { logProblem('weather nws', err); return w; }
 }

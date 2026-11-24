@@ -563,3 +563,92 @@ test('config: an empty or blank numeric env var uses the default, not 0', () => 
   assert.equal(num('TEST_NUM', 41.26, -90, 90), 12);
   delete process.env.TEST_NUM;
 });
+
+test('nws: phrases become icons, rain only at 20% or more, night swaps the sun', async () => {
+  const { nwsIcon } = await import('../src/adapters/nws.js');
+  const day = (t, p) => nwsIcon(t, p, true), night = (t, p) => nwsIcon(t, p, false);
+  assert.deepEqual(['Sunny', 'Mostly Sunny', 'Partly Cloudy', 'Mostly Cloudy', 'Cloudy', 'Patchy Fog', 'Haze', 'Increasing Clouds'].map((t) => day(t, 0)),
+    ['sun', 'mostlysunny', 'part', 'mostlycloudy', 'cloud', 'fog', 'fog', 'part']);
+  assert.deepEqual(['Clear', 'Mostly Clear', 'Partly Cloudy', 'Mostly Cloudy', 'Cloudy'].map((t) => night(t, 0)), ['moon', 'mostlyclear', 'nightpart', 'nightmostlycloudy', 'cloud']);
+  assert.equal(day('Slight Chance Rain Showers then Partly Cloudy', 21), 'shower');
+  assert.equal(night('Slight Chance Rain Showers then Partly Cloudy', 21), 'nightshower');
+  assert.equal(day('Mostly Sunny then Slight Chance Rain Showers', 18), 'mostlysunny'); // under 20%: the sky
+  assert.equal(day('Chance Snow Showers then Mostly Cloudy', 13), 'mostlycloudy');
+  assert.equal(day('Chance Rain And Snow Showers', 12), 'cloud'); // no sky word at all
+  assert.deepEqual([['Rain', 80], ['Heavy Rain', 80], ['Light Rain', 40], ['Showers And Thunderstorms', 60], ['Snow', 70], ['Heavy Snow', 90], ['Snow Showers', 50], ['Freezing Rain', 50], ['Rain And Snow', 50], ['Sleet', 50]].map(([t, p]) => day(t, p)),
+    ['rain', 'heavyrain', 'rain', 'storm', 'snow', 'heavysnow', 'snowshower', 'freezing', 'freezing', 'freezing']);
+  assert.equal(day(undefined, 0), 'cloud'); // never throws on a missing phrase
+  // every icon name it can return exists in the page's icon table (ic throws on an unknown name)
+  const { ic } = await import('../../web/src/icons.js');
+  ['sun', 'mostlysunny', 'part', 'mostlycloudy', 'cloud', 'fog', 'shower', 'snowshower', 'storm', 'freezing', 'snow', 'heavysnow', 'heavyrain', 'rain', 'lightrain']
+    .forEach((n) => { ic(n); ic(nwsIcon(n === 'sun' ? 'Sunny' : 'Cloudy', 0, false)); });
+  ['moon', 'mostlyclear', 'nightpart', 'nightmostlycloudy', 'nightshower', 'nightsnowshower'].forEach((n) => ic(n));
+});
+
+test('nws: periods become dates, the overlay replaces only what NWS has, a failure leaves Open-Meteo alone', async () => {
+  const { parseNws, overlay, resetNws } = await import('../src/adapters/nws.js');
+  const per = (start, isDaytime, temperature, shortForecast, pop) => ({ startTime: start, isDaytime, temperature, shortForecast, probabilityOfPrecipitation: { value: pop } });
+  const nws = parseNws({ properties: { periods: [
+    per('2026-11-24T02:00:00-06:00', false, 23, 'Mostly Cloudy', 1), // early morning of the 24th: the evening's night period replaces it
+    per('2026-11-24T06:00:00-06:00', true, 39, 'Mostly Cloudy', 5),
+    per('2026-11-24T18:00:00-06:00', false, 26, 'Chance Rain And Snow Showers', 12),
+    per('2026-11-25T06:00:00-06:00', true, 40, 'Sunny', 0),
+  ] } }, { properties: { periods: [per('2026-11-24T23:00:00-06:00', false, 22, 'Mostly Clear', 0)] } });
+  assert.deepEqual(nws.daily['2026-11-24'], { hi: 39, icon: 'mostlycloudy', lo: 26, nIcon: 'cloud', pop: 12 });
+  const om = { current: { temp: 22, code: 3, text: 'Cloudy', hi: 37, lo: 22 },
+    daily: [{ date: '2026-11-24', code: 3, hi: 37, lo: 22, precipChance: 12 }, { date: '2026-11-25', code: 3, hi: 38, lo: 28, precipChance: 8 }, { date: '2026-12-02', code: 3, hi: 44, lo: 31, precipChance: 13 }],
+    hourly: [{ time: '2026-11-24T23:00', temp: 21, code: 3 }, { time: '2026-11-25T01:00', temp: 20, code: 3 }] };
+  const w = overlay(om, nws);
+  assert.deepEqual([w.daily[0].hi, w.daily[0].lo, w.daily[0].icon, w.daily[0].nIcon], [39, 26, 'mostlycloudy', 'cloud']);
+  assert.deepEqual([w.daily[1].hi, w.daily[1].lo, w.daily[1].icon, w.daily[1].nIcon, w.daily[1].precipChance], [40, 28, 'sun', undefined, 0]); // no night period yet: low and night icon stay Open-Meteo's
+  assert.deepEqual(w.daily[2], om.daily[2]); // beyond NWS's 7 days: untouched, still just a code
+  assert.deepEqual([w.hourly[0].icon, w.hourly[0].temp, w.hourly[1].icon], ['mostlyclear', 22, undefined]);
+  assert.deepEqual([w.current.icon, w.current.temp, w.current.hi], ['mostlyclear', 22, 39]); // the page words the icon itself
+  assert.equal(om.daily[0].hi, 37); // the input is not changed
+  assert.throws(() => parseNws({}, {}), /unexpected NWS/);
+
+  // NWS down: fetchWeather still returns Open-Meteo's weather
+  const { fetchWeather } = await import('../src/adapters/weather.js');
+  const real = globalThis.fetch, quiet = console.error; console.error = () => {};
+  globalThis.fetch = async (url) => String(url).includes('weather.gov') ? new Response('nope', { status: 503 })
+    : new Response(JSON.stringify({ current: { time: '2026-11-24T07:15', temperature_2m: 50, weather_code: 3 }, hourly: { time: ['2026-11-24T07:00'], temperature_2m: [50], weather_code: [3] },
+      daily: { time: ['2026-11-24'], weather_code: [3], temperature_2m_max: [60], temperature_2m_min: [40], precipitation_probability_max: [5], sunrise: ['2026-11-24T07:30'], sunset: ['2026-11-24T16:55'] } }));
+  try {
+    resetNws();
+    const r = await fetchWeather({ lat: 41.26, lon: -95.93 });
+    assert.deepEqual([r.daily[0].hi, r.daily[0].icon, r.current.code], [60, undefined, 3]);
+  } finally { globalThis.fetch = real; console.error = quiet; resetNws(); }
+});
+
+test('nws: the fetch path looks the grid up once, only follows NWS URLs, and looks again after a failure', async () => {
+  const { fetchNws, resetNws, nwsIcon } = await import('../src/adapters/nws.js');
+  const per = (start, isDaytime, temperature, shortForecast) => ({ startTime: start, isDaytime, temperature, shortForecast, probabilityOfPrecipitation: { value: 0 } });
+  const real = globalThis.fetch, calls = [];
+  let mode = 'ok';
+  globalThis.fetch = async (url, opts) => {
+    url = String(url); calls.push(url);
+    assert.equal(opts.headers['User-Agent'], 'fridge-dashboard'); // nothing identifying is sent
+    if (url.includes('/points/')) return new Response(JSON.stringify({ properties: { forecast: mode === 'evil' ? 'http://evil.example/f' : 'https://api.weather.gov/gridpoints/OAX/1,2/forecast', forecastHourly: 'https://api.weather.gov/gridpoints/OAX/1,2/forecast/hourly' } }));
+    if (mode === 'fail' && url.endsWith('/forecast')) return new Response('x', { status: 500 });
+    // evening: the first period is Tonight, with no day period for that date
+    return new Response(JSON.stringify({ properties: { periods: [per('2026-11-24T18:00:00-06:00', false, 26, 'Patchy Frost'), per('2026-11-25T06:00:00-06:00', true, 40, 'Sunny')] } }));
+  };
+  try {
+    resetNws();
+    const a = await fetchNws({ lat: 41.2565, lon: -95.9345 });
+    await fetchNws({ lat: 41.2565, lon: -95.9345 });
+    assert.equal(calls.filter((u) => u.includes('/points/41.2565,-95.9345')).length, 1); // 4 decimals, looked up once
+    assert.deepEqual(a.daily['2026-11-24'], { lo: 26, nIcon: 'moon', pop: 0 }); // night only: no hi, no day icon; frost reads as a clear night
+    assert.equal(a.daily['2026-11-25'].icon, 'sun');
+    mode = 'fail';
+    await assert.rejects(fetchNws({ lat: 41.2565, lon: -95.9345 }), /HTTP 500/);
+    mode = 'ok'; calls.length = 0;
+    await fetchNws({ lat: 41.2565, lon: -95.9345 });
+    assert.equal(calls.filter((u) => u.includes('/points/')).length, 1); // the failure cleared the cached grid
+    resetNws(); mode = 'evil';
+    await assert.rejects(fetchNws({ lat: 1, lon: 2 }), /unexpected NWS points/);
+  } finally { globalThis.fetch = real; resetNws(); }
+  assert.equal(nwsIcon('Patchy Frost', 0, true), 'sun');
+  assert.equal(nwsIcon('Ice Pellets', 50, true), 'freezing');
+  assert.equal(nwsIcon('Nice and Sunny', 30, true), 'sun'); // "ice" only counts as a word (a precipitation chance, or the rule is skipped)
+});

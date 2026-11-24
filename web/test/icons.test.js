@@ -27,3 +27,22 @@ test('wx: every Open-Meteo code gets an icon that exists, day and night; the new
   assert.deepEqual([81, 85, 75].map(wxNight), ['nightshower', 'nightsnowshower', 'heavysnow']);
   assert.match(ic('snow'), /stroke-width="1.3"/); // snowflakes use a thinner line
 });
+
+test('dayIcon, nightIcon, wxText: the server\'s NWS fields win, the code is the fallback', async () => {
+  const { dayIcon, nightIcon, wxText } = await import('../src/icons.js');
+  const nws = { code: 3, icon: 'mostlysunny', nIcon: 'mostlyclear' };
+  assert.deepEqual([dayIcon(nws), nightIcon(nws), wxText(nws)], ['mostlysunny', 'mostlyclear', 'Mostly sunny']);
+  const om = { code: 2 };
+  assert.deepEqual([dayIcon(om), nightIcon(om), wxText(om)], ['part', 'nightpart', 'Partly cloudy']);
+  assert.deepEqual([dayIcon({ code: 3 }), nightIcon({ code: 3 })], ['cloud', 'cloud']);
+});
+
+test('labelOf: every icon has a short label, and the label matches the icon, day or night', async () => {
+  const { labelOf, wx, wxNight } = await import('../src/icons.js');
+  const icons = ['sun', 'moon', 'mostlysunny', 'mostlyclear', 'part', 'nightpart', 'mostlycloudy', 'nightmostlycloudy', 'cloud', 'fog', 'lightrain', 'rain', 'heavyrain', 'freezing',
+    'shower', 'nightshower', 'storm', 'hail', 'snow', 'heavysnow', 'snowshower', 'nightsnowshower'];
+  icons.forEach((n) => { assert.notEqual(labelOf(n), 'Unknown', n); assert.ok(labelOf(n).length <= 16, n + ' label fits a column'); });
+  assert.equal(labelOf('nope'), 'Unknown');
+  [2, 3, 61, 63, 65, 81, 85, 96].forEach((c) => assert.equal(labelOf(wxNight(c)), wx(c)[1])); // night swaps the picture, not the words
+  assert.deepEqual([labelOf(wxNight(0)), wx(0)[1]], ['Clear', 'Sunny']); // except the sun, which is a moon at night
+});

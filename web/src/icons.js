@@ -18,6 +18,10 @@ const P = {
   heavyrain: [['M7.5 14h9a3.5 3.5 0 0 0 .5-6.96A5.5 5.5 0 0 0 6.4 8.2 3 3 0 0 0 7.5 14z', ''], ['M7 16.5l-.8 2M11 16.5l-.8 2M15 16.5l-.8 2M9 20l-.8 2M13 20l-.8 2M17 20l-.8 2', 'rn']],
   heavysnow: [['M7.5 14h9a3.5 3.5 0 0 0 .5-6.96A5.5 5.5 0 0 0 6.4 8.2 3 3 0 0 0 7.5 14z', ''], ['M6.5 16.2v3.2M5.11 17l2.77 1.6M7.89 17l-2.77 1.6M11 16.2v3.2M9.61 17l2.77 1.6M12.39 17l-2.77 1.6M15.5 16.2v3.2M14.11 17l2.77 1.6M16.89 17l-2.77 1.6M8.8 20.2v3.2M7.41 21l2.77 1.6M10.19 21l-2.77 1.6M13.3 20.2v3.2M11.91 21l2.77 1.6M14.69 21l-2.77 1.6M17.8 20.2v3.2M16.41 21l2.77 1.6M19.19 21l-2.77 1.6', '', 1.3]],
   hail: [['M7.5 14h9a3.5 3.5 0 0 0 .5-6.96A5.5 5.5 0 0 0 6.4 8.2 3 3 0 0 0 7.5 14z', ''], ['M13 14l-3 4h4l-2 4', 'sun'], ['M7.1 17.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0zM8.1 21.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0zM16.1 17.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0zM15.1 21.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0z', '']],
+  mostlysunny: [['M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 1.5v1.5M3.5 10h1.5M5.4 5.4l1 1M14.6 5.4l-1 1M5.4 14.6l1-1', 'sun'], ['M14 21h4.5a2.5 2.5 0 0 0 .3-4.97A3.5 3.5 0 0 0 12 17.6 2 2 0 0 0 14 21z', '']],
+  mostlyclear: [['M14.96 11.55A4.96 4.96 0 1 1 8.45 5.04a4.03 4.03 0 0 0 6.51 6.51z', ''], ['M14 21h4.5a2.5 2.5 0 0 0 .3-4.97A3.5 3.5 0 0 0 12 17.6 2 2 0 0 0 14 21z', '']],
+  mostlycloudy: [['M6 3.3a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM6 .3v1M1.6 5.5h1M2.9 2.4l.6.6M9.1 2.4l-.6.6', 'sun'], ['M7.5 21h9a4 4 0 0 0 .6-7.95A6 6 0 0 0 5.6 14.2 3.5 3.5 0 0 0 7.5 21z', '']],
+  nightmostlycloudy: [['M9.88 6.9A2.88 2.88 0 1 1 6.1 3.12a2.34 2.34 0 0 0 3.78 3.78z', ''], ['M7.5 21h9a4 4 0 0 0 .6-7.95A6 6 0 0 0 5.6 14.2 3.5 3.5 0 0 0 7.5 21z', '']],
   moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
   cal: 'M5 6h14v13H5zM5 10h14M9 3v4M15 3v4',
   left: 'M15 5l-7 7 7 7',
@@ -36,28 +40,45 @@ export const ic = (n, s, w) =>
   '<svg class="ic" width="' + (s || 24) + '" height="' + (s || 24) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 2) +
   '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (typeof P[n] === 'string' ? part(P[n]) : P[n].map((x) => part(x[0], x[1], x[2])).join('')) + '</svg>';
 
+// one short label per icon: the icon carries the detail, so NWS's long phrases are not shown
+const LABEL = {
+  sun: 'Sunny', moon: 'Clear', mostlysunny: 'Mostly sunny', mostlyclear: 'Mostly clear', part: 'Partly cloudy', nightpart: 'Partly cloudy',
+  mostlycloudy: 'Mostly cloudy', nightmostlycloudy: 'Mostly cloudy', cloud: 'Cloudy', fog: 'Fog', lightrain: 'Light rain', rain: 'Rain', heavyrain: 'Heavy rain',
+  freezing: 'Freezing rain', shower: 'Showers', nightshower: 'Showers', storm: 'Storms', hail: 'Storms with hail', snow: 'Snow', heavysnow: 'Heavy snow',
+  snowshower: 'Snow showers', nightsnowshower: 'Snow showers',
+};
+export const labelOf = (icon) => LABEL[icon] || 'Unknown';
+
 // [icon name, text] for a WMO weather code
 export function wx(code) {
   if (typeof code !== 'number' || code !== code) return ['cloud', 'Unknown']; // missing or garbled: not rain, not sun
-  if (code <= 1) return ['sun', 'Sunny'];
-  if (code === 2) return ['part', 'Partly cloudy'];
-  if (code === 3) return ['cloud', 'Cloudy'];
-  if (code === 45 || code === 48) return ['fog', 'Fog'];
-  if (code === 56 || code === 57 || code === 66 || code === 67) return ['freezing', 'Freezing rain'];
-  if (code === 75) return ['heavysnow', 'Heavy snow'];
-  if (code === 85 || code === 86) return ['snowshower', 'Snow showers'];
-  if (code >= 71 && code <= 77) return ['snow', 'Snow'];
-  if (code === 96 || code === 99) return ['hail', 'Storms with hail'];
-  if (code >= 95) return ['storm', 'Storms'];
-  if (code >= 80) return ['shower', 'Showers'];
-  if (code === 65) return ['heavyrain', 'Heavy rain'];
-  if (code === 63) return ['rain', 'Rain'];
-  return ['lightrain', 'Light rain']; // drizzle 51-55 and slight rain 61; also any unlisted code
+  const n = wxIcon(code);
+  return [n, LABEL[n]];
 }
-
+function wxIcon(code) {
+  if (code <= 1) return 'sun';
+  if (code === 2) return 'part';
+  if (code === 3) return 'cloud';
+  if (code === 45 || code === 48) return 'fog';
+  if (code === 56 || code === 57 || code === 66 || code === 67) return 'freezing';
+  if (code === 75) return 'heavysnow';
+  if (code === 85 || code === 86) return 'snowshower';
+  if (code >= 71 && code <= 77) return 'snow';
+  if (code === 96 || code === 99) return 'hail';
+  if (code >= 95) return 'storm';
+  if (code >= 80) return 'shower';
+  if (code === 65) return 'heavyrain';
+  if (code === 63) return 'rain';
+  return 'lightrain'; // drizzle 51-55 and slight rain 61; also any unlisted code
+}
 // the same icon after sunset: a sun becomes a moon
-const NIGHT = { sun: 'moon', part: 'nightpart', shower: 'nightshower', snowshower: 'nightsnowshower' };
+const NIGHT = { sun: 'moon', mostlysunny: 'mostlyclear', part: 'nightpart', mostlycloudy: 'nightmostlycloudy', shower: 'nightshower', snowshower: 'nightsnowshower' };
 export function wxNight(code) {
   const n = wx(code)[0];
   return NIGHT[n] || n;
 }
+
+// A weather row (daily, hourly or current) may carry the server's NWS icon and words (icon, nIcon, text); without them the WMO code decides.
+export const dayIcon = (x) => x.icon || wx(x.code)[0];
+export const nightIcon = (x) => x.nIcon || wxNight(x.code);
+export const wxText = (x) => labelOf(dayIcon(x));

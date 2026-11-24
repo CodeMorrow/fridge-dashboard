@@ -1,5 +1,5 @@
 import { h, keyOf, addKey, deg, parts, bucketByDay, evTime, longDate, monthDay, DAYS, dow } from '../util.js';
-import { wx, wxNight } from '../icons.js';
+import { wx, wxNight, dayIcon, nightIcon, labelOf } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
 import { ico, openItems, staleNote } from './shared.js';
@@ -44,12 +44,12 @@ export function night() {
       h('div', { class: 'vs none', style: '--g:14px;width:400px' },
         h('div', { class: 'card grow vs', style: 'padding:22px 26px;border-radius:22px;--g:0' },
           h('div', { class: 'lab', style: 'font-size:15px' }, 'Right now'),
-          h('div', { class: 'hs grow', style: '--g:18px' }, ico(wxNight(cur.code), 72, 1.6), h('div', { style: 'font-size:104px;font-weight:700;line-height:1' }, cur.temp == null ? '–' : Math.round(cur.temp) + '°')),
-          h('div', { style: 'font-size:28px;font-weight:700' }, cur.temp == null ? '' : clear ? 'Clear' : wx(cur.code)[1]),
+          h('div', { class: 'hs grow', style: '--g:18px' }, ico(cur.icon || wxNight(cur.code), 72, 1.6), h('div', { style: 'font-size:104px;font-weight:700;line-height:1' }, cur.temp == null ? '–' : Math.round(cur.temp) + '°')),
+          h('div', { style: 'font-size:28px;font-weight:700' }, cur.temp == null ? '' : cur.icon ? labelOf(cur.icon) : clear ? 'Clear' : wx(cur.code)[1]),
           h('div', { style: 'font-size:20px;color:var(--mu)' }, cur.hi == null && cur.lo == null ? '' : 'High ' + deg(cur.hi) + ' · Low ' + deg(cur.lo))),
         h('div', { class: 'strip' }, week.map((w) => h('div', { class: 'card' },
           h('div', { style: 'font-size:18px;font-weight:700' }, DAYS[dow(w.date)]),
-          h('div', { style: 'margin:6px 0;display:flex;justify-content:center' }, ico(wx(w.code)[0], 30, 1.8)),
+          h('div', { style: 'margin:6px 0;display:flex;justify-content:center' }, h('div', { class: 'icp' }, ico(dayIcon(w), 26, 1.8), ico(nightIcon(w), 26, 1.8))),
           h('div', { style: 'font-size:22px;font-weight:700' }, deg(w.hi)),
           h('div', { style: 'font-size:17px;color:var(--mu)' }, deg(w.lo))))))),
     h('div', { class: 'bottom' },
