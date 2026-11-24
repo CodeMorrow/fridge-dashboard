@@ -16,6 +16,7 @@ adb install -r build/homehq.apk     # same debug key as before, so the saved URL
 ```
 
 ## Set, change or remove the PIN (the PIN is not in this repo)
+Use digits only (the PIN box is a number keypad) and `--es`, not `--ei`: a number extra reads as empty and removes the PIN. If the PIN is ever forgotten or the box will not open, clear it over USB with the second command below.
 ```
 adb shell am start -n com.wesbos.homehq/.MainActivity --es admin_pin 1234
 adb shell am start -n com.wesbos.homehq/.MainActivity --es admin_pin ""      # remove
