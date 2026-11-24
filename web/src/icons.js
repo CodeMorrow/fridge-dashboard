@@ -1,4 +1,4 @@
-// Stroke icons for the interface, 24x24 viewBox (sun, moon and cloud are weather glyphs, see ic). The weather pictures are filled glyphs from weather-icons.js, drawn by wxic below; they are chosen from WMO codes.
+// Stroke icons for the interface, 24x24 viewBox (sun, moon, cloud and drop are weather glyphs, see ic). The weather pictures are filled glyphs from weather-icons.js, drawn by wxic below; they are chosen from WMO codes.
 const P = {
   cal: 'M5 6h14v13H5zM5 10h14M9 3v4M15 3v4',
   left: 'M15 5l-7 7 7 7',
@@ -10,10 +10,9 @@ const P = {
   x: 'M6 6l12 12M18 6L6 18',
   back: 'M21 5H9l-6 7 6 7h12zM14 9.5l5 5M19 9.5l-5 5',
   shift: 'M12 4l8 9h-5v6H9v-6H4z',
-  drop: 'M12 3c3 4 5 6.5 5 9.5a5 5 0 0 1-10 0C7 9.5 9 7 12 3z',
 };
 const part = (d) => '<path d="' + d + '"></path>';
-// a name that is also a weather picture (sun, moon, cloud: the theme toggle and the 10-day button) draws that glyph, a little larger because it has more padding
+// a name that is also a weather picture (sun, moon, cloud, drop: the theme toggle, the 10-day button, the rain chance) draws that glyph, a little larger because it has more padding
 export const ic = (n, s, w) => GLYPH[n] ? wxic(n, (s || 24) + 8) :
   '<svg class="ic" width="' + (s || 24) + '" height="' + (s || 24) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 2) +
   '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + part(P[n]) + '</svg>';
@@ -25,6 +24,7 @@ const GLYPH = {
   lightrain: 'day-sprinkle', nightlightrain: 'night-alt-sprinkle', rain: 'day-rain', nightrain: 'night-alt-rain', heavyrain: 'day-rain-wind', nightheavyrain: 'night-alt-rain-wind',
   freezing: 'day-sleet', nightfreezing: 'night-alt-sleet', shower: 'day-showers', nightshower: 'night-alt-showers', storm: 'day-thunderstorm', nightstorm: 'night-alt-thunderstorm',
   hail: 'day-sleet-storm', nighthail: 'night-alt-sleet-storm', snow: 'day-snow', heavysnow: 'day-snow', snowshower: 'day-snow', // this set has one snow glyph
+  drop: 'raindrop', // the rain-chance mark in the 10-day list
   nightsnow: 'night-alt-snow', nightheavysnow: 'night-alt-snow', nightsnowshower: 'night-alt-snow',
 };
 // a weather picture; unknown names throw, like ic. Colors: --sunc, --rainc, --boltc (app.css)
