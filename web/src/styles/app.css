@@ -49,7 +49,6 @@ svg { flex: none; }
 .hd .ico { justify-content: center; margin: 6px 0 2px; }
 .icp { display: flex; justify-content: center; } .icp > * + * { margin-left: 4px; } /* no flex gap: Chrome 61 ignores it */
 .hd .icp { margin: 6px 0 2px; } .hd .icp .ico { margin: 0; }
-.wt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vs > .wrap { margin-top: 14px; }
 .hd .tp { font-size: 20px; font-weight: 700; }
 .hd .tp span { font-weight: 400; opacity: .85; }

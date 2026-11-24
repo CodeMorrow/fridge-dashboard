@@ -33,7 +33,7 @@ export function forecast() {
         w.daily.map((x) => h('div', { class: 'frow' + (x.date === today ? ' today' : '') },
           h('div', { style: 'width:92px;font-size:20px;font-weight:700' }, x.date === today ? 'Today' : dayLabel(x.date)),
           h('span', { class: 'icp', style: 'color:var(--ac)' }, ico(dayIcon(x), 28, 1.8), ico(nightIcon(x), 28, 1.8)),
-          h('div', { class: 'mu wt', style: 'width:250px;font-size:18px' }, wxText(x)),
+          h('div', { class: 'mu', style: 'width:150px;font-size:18px' }, wxText(x)),
           h('div', { class: 'mu hs', style: 'width:64px;font-size:16px;--g:4px' }, ico('drop', 16, 2), (x.precipChance == null ? '–' : x.precipChance + '%')),
           h('div', { class: 'mu', style: 'width:36px;text-align:right;font-size:20px' }, deg(x.lo)),
           h('div', { class: 'track' }, x.lo != null && x.hi != null && h('div', { class: 'fill', style: 'left:' + Math.round((x.lo - lo) / span * 100) + '%;width:' + Math.max(Math.round((x.hi - x.lo) / span * 100), 4) + '%' })),

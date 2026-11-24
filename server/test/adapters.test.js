@@ -594,7 +594,7 @@ test('nws: periods become dates, the overlay replaces only what NWS has, a failu
     per('2026-11-24T18:00:00-06:00', false, 26, 'Chance Rain And Snow Showers', 12),
     per('2026-11-25T06:00:00-06:00', true, 40, 'Sunny', 0),
   ] } }, { properties: { periods: [per('2026-11-24T23:00:00-06:00', false, 22, 'Mostly Clear', 0)] } });
-  assert.deepEqual(nws.daily['2026-11-24'], { hi: 39, icon: 'mostlycloudy', text: 'Mostly Cloudy', lo: 26, nIcon: 'cloud', pop: 12 });
+  assert.deepEqual(nws.daily['2026-11-24'], { hi: 39, icon: 'mostlycloudy', lo: 26, nIcon: 'cloud', pop: 12 });
   const om = { current: { temp: 22, code: 3, text: 'Cloudy', hi: 37, lo: 22 },
     daily: [{ date: '2026-11-24', code: 3, hi: 37, lo: 22, precipChance: 12 }, { date: '2026-11-25', code: 3, hi: 38, lo: 28, precipChance: 8 }, { date: '2026-12-02', code: 3, hi: 44, lo: 31, precipChance: 13 }],
     hourly: [{ time: '2026-11-24T23:00', temp: 21, code: 3 }, { time: '2026-11-25T01:00', temp: 20, code: 3 }] };
@@ -603,7 +603,7 @@ test('nws: periods become dates, the overlay replaces only what NWS has, a failu
   assert.deepEqual([w.daily[1].hi, w.daily[1].lo, w.daily[1].icon, w.daily[1].nIcon, w.daily[1].precipChance], [40, 28, 'sun', undefined, 0]); // no night period yet: low and night icon stay Open-Meteo's
   assert.deepEqual(w.daily[2], om.daily[2]); // beyond NWS's 7 days: untouched, still just a code
   assert.deepEqual([w.hourly[0].icon, w.hourly[0].temp, w.hourly[1].icon], ['mostlyclear', 22, undefined]);
-  assert.deepEqual([w.current.icon, w.current.text, w.current.temp, w.current.hi], ['mostlyclear', 'Mostly Clear', 22, 39]);
+  assert.deepEqual([w.current.icon, w.current.temp, w.current.hi], ['mostlyclear', 22, 39]); // the page words the icon itself
   assert.equal(om.daily[0].hi, 37); // the input is not changed
   assert.throws(() => parseNws({}, {}), /unexpected NWS/);
 

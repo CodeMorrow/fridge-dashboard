@@ -40,7 +40,7 @@ async function getJson(url, what) {
   return JSON.parse(await readCapped(res, 3_000_000, what));
 }
 
-// -> { daily: { 'YYYY-MM-DD': { hi, lo, pop, icon, nIcon, text } }, hourly: { 'YYYY-MM-DDTHH:00': { temp, icon, text } } }
+// -> { daily: { 'YYYY-MM-DD': { hi, lo, pop, icon, nIcon } }, hourly: { 'YYYY-MM-DDTHH:00': { temp, icon } } }; the page words each icon itself (icons.js)
 export function parseNws(forecast, hourly) {
   const fp = forecast && forecast.properties && forecast.properties.periods, hp = hourly && hourly.properties && hourly.properties.periods;
   if (!Array.isArray(fp) || !Array.isArray(hp)) throw new Error('unexpected NWS response');
@@ -48,13 +48,13 @@ export function parseNws(forecast, hourly) {
   const daily = {};
   for (const p of fp) {
     const date = String(p.startTime).slice(0, 10), d = daily[date] || (daily[date] = {});
-    if (p.isDaytime) Object.assign(d, { hi: p.temperature, icon: nwsIcon(p.shortForecast, pop(p), true), text: p.shortForecast });
+    if (p.isDaytime) Object.assign(d, { hi: p.temperature, icon: nwsIcon(p.shortForecast, pop(p), true) });
     else Object.assign(d, { lo: p.temperature, // the night that starts on this date, as Weather Underground shows it
        nIcon: nwsIcon(p.shortForecast, pop(p), false) }); // a later night period for the same date wins over the early-morning one
     d.pop = Math.max(d.pop || 0, pop(p)); // the date's rain chance is the higher of its day and night
   }
   const hours = {};
-  for (const p of hp) hours[String(p.startTime).slice(0, 13) + ':00'] = { temp: p.temperature, icon: nwsIcon(p.shortForecast, pop(p), p.isDaytime), text: p.shortForecast };
+  for (const p of hp) hours[String(p.startTime).slice(0, 13) + ':00'] = { temp: p.temperature, icon: nwsIcon(p.shortForecast, pop(p), p.isDaytime) };
   return { daily, hourly: hours };
 }
 
@@ -80,13 +80,13 @@ export function overlay(w, nws) {
     const n = nws.daily[d.date];
     if (!n) return d;
     const o = { ...d };
-    if (n.hi != null) Object.assign(o, { hi: n.hi, precipChance: n.pop, icon: n.icon, text: n.text });
+    if (n.hi != null) Object.assign(o, { hi: n.hi, precipChance: n.pop, icon: n.icon });
     if (n.lo != null) Object.assign(o, { lo: n.lo, nIcon: n.nIcon });
     return o;
   });
-  const hourly = w.hourly.map((x) => { const n = nws.hourly[x.time]; return n ? { ...x, temp: n.temp, icon: n.icon, text: n.text } : x; });
+  const hourly = w.hourly.map((x) => { const n = nws.hourly[x.time]; return n ? { ...x, temp: n.temp, icon: n.icon } : x; });
   const n0 = hourly.length && nws.hourly[hourly[0].time]; // this hour
-  const current = { ...w.current, ...(n0 ? { icon: n0.icon, text: n0.text } : {}) };
+  const current = { ...w.current, ...(n0 ? { icon: n0.icon } : {}) };
   if (daily[0]) { current.hi = daily[0].hi; current.lo = daily[0].lo; }
   return { current, daily, hourly };
 }
