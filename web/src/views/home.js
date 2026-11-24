@@ -1,5 +1,5 @@
 import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, gameStarts, dayEntries, cardLines } from '../util.js';
-import { wx } from '../icons.js';
+import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go } from '../nav.js';
 import { ico, clock, pill, roundBtn, box, openItems, sortedOpen, staleNote } from './shared.js';
@@ -30,7 +30,7 @@ function dayCard(k, i, w, events, g, evs, kick) {
     g.length > 1 && gameLogo(g[1], 'stk lo'), g.length > 0 && gameLogo(g[0], 'stk' + (g.length > 1 ? ' two' : '')),
     h('button', { class: 'btn hd' + (i === 0 ? ' today' : '') + (g.length ? ' game' : '') + (g.length > 1 ? ' split' : ''), type: 'button', onclick: () => go('forecast') },
       h('div', { class: 'dn' }, dayLabel(k)),
-      w ? ico(wx(w.code)[0], 30, 1.8) : h('div', { style: 'height:30px' }),
+      w ? h('div', { class: 'icp' }, ico(dayIcon(w), 28, 1.8), ico(nightIcon(w), 28, 1.8)) : h('div', { style: 'height:30px' }),
       h('div', { class: 'tp' }, w ? [deg(w.hi) + ' ', h('span', null, deg(w.lo))] : '–')),
     h('div', { class: 'evs' },
       shown.map((x) => x.game

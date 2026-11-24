@@ -18,6 +18,10 @@ const P = {
   heavyrain: [['M7.5 14h9a3.5 3.5 0 0 0 .5-6.96A5.5 5.5 0 0 0 6.4 8.2 3 3 0 0 0 7.5 14z', ''], ['M7 16.5l-.8 2M11 16.5l-.8 2M15 16.5l-.8 2M9 20l-.8 2M13 20l-.8 2M17 20l-.8 2', 'rn']],
   heavysnow: [['M7.5 14h9a3.5 3.5 0 0 0 .5-6.96A5.5 5.5 0 0 0 6.4 8.2 3 3 0 0 0 7.5 14z', ''], ['M6.5 16.2v3.2M5.11 17l2.77 1.6M7.89 17l-2.77 1.6M11 16.2v3.2M9.61 17l2.77 1.6M12.39 17l-2.77 1.6M15.5 16.2v3.2M14.11 17l2.77 1.6M16.89 17l-2.77 1.6M8.8 20.2v3.2M7.41 21l2.77 1.6M10.19 21l-2.77 1.6M13.3 20.2v3.2M11.91 21l2.77 1.6M14.69 21l-2.77 1.6M17.8 20.2v3.2M16.41 21l2.77 1.6M19.19 21l-2.77 1.6', '', 1.3]],
   hail: [['M7.5 14h9a3.5 3.5 0 0 0 .5-6.96A5.5 5.5 0 0 0 6.4 8.2 3 3 0 0 0 7.5 14z', ''], ['M13 14l-3 4h4l-2 4', 'sun'], ['M7.1 17.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0zM8.1 21.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0zM16.1 17.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0zM15.1 21.5a0.4 0.4 0 1 0 0.8 0a0.4 0.4 0 1 0 -0.8 0z', '']],
+  mostlysunny: [['M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 1.5v1.5M3.5 10h1.5M5.4 5.4l1 1M14.6 5.4l-1 1M5.4 14.6l1-1', 'sun'], ['M14 21h4.5a2.5 2.5 0 0 0 .3-4.97A3.5 3.5 0 0 0 12 17.6 2 2 0 0 0 14 21z', '']],
+  mostlyclear: [['M14.96 11.55A4.96 4.96 0 1 1 8.45 5.04a4.03 4.03 0 0 0 6.51 6.51z', ''], ['M14 21h4.5a2.5 2.5 0 0 0 .3-4.97A3.5 3.5 0 0 0 12 17.6 2 2 0 0 0 14 21z', '']],
+  mostlycloudy: [['M6 3.3a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM6 .3v1M1.6 5.5h1M2.9 2.4l.6.6M9.1 2.4l-.6.6', 'sun'], ['M7.5 21h9a4 4 0 0 0 .6-7.95A6 6 0 0 0 5.6 14.2 3.5 3.5 0 0 0 7.5 21z', '']],
+  nightmostlycloudy: [['M9.88 6.9A2.88 2.88 0 1 1 6.1 3.12a2.34 2.34 0 0 0 3.78 3.78z', ''], ['M7.5 21h9a4 4 0 0 0 .6-7.95A6 6 0 0 0 5.6 14.2 3.5 3.5 0 0 0 7.5 21z', '']],
   moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
   cal: 'M5 6h14v13H5zM5 10h14M9 3v4M15 3v4',
   left: 'M15 5l-7 7 7 7',
@@ -56,8 +60,13 @@ export function wx(code) {
 }
 
 // the same icon after sunset: a sun becomes a moon
-const NIGHT = { sun: 'moon', part: 'nightpart', shower: 'nightshower', snowshower: 'nightsnowshower' };
+const NIGHT = { sun: 'moon', mostlysunny: 'mostlyclear', part: 'nightpart', mostlycloudy: 'nightmostlycloudy', shower: 'nightshower', snowshower: 'nightsnowshower' };
 export function wxNight(code) {
   const n = wx(code)[0];
   return NIGHT[n] || n;
 }
+
+// A weather row (daily, hourly or current) may carry the server's NWS icon and words (icon, nIcon, text); without them the WMO code decides.
+export const dayIcon = (x) => x.icon || wx(x.code)[0];
+export const nightIcon = (x) => x.nIcon || wxNight(x.code);
+export const wxText = (x) => x.text || wx(x.code)[1];

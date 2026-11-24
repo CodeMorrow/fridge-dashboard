@@ -27,3 +27,12 @@ test('wx: every Open-Meteo code gets an icon that exists, day and night; the new
   assert.deepEqual([81, 85, 75].map(wxNight), ['nightshower', 'nightsnowshower', 'heavysnow']);
   assert.match(ic('snow'), /stroke-width="1.3"/); // snowflakes use a thinner line
 });
+
+test('dayIcon, nightIcon, wxText: the server\'s NWS fields win, the code is the fallback', async () => {
+  const { dayIcon, nightIcon, wxText } = await import('../src/icons.js');
+  const nws = { code: 3, icon: 'mostlysunny', nIcon: 'mostlyclear', text: 'Mostly Sunny' };
+  assert.deepEqual([dayIcon(nws), nightIcon(nws), wxText(nws)], ['mostlysunny', 'mostlyclear', 'Mostly Sunny']);
+  const om = { code: 2 };
+  assert.deepEqual([dayIcon(om), nightIcon(om), wxText(om)], ['part', 'nightpart', 'Partly cloudy']);
+  assert.deepEqual([dayIcon({ code: 3 }), nightIcon({ code: 3 })], ['cloud', 'cloud']);
+});

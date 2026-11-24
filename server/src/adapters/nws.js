@@ -1,0 +1,88 @@
+import { readCapped } from '../http-util.js';
+
+// National Weather Service (api.weather.gov, US only, no key). It gives words ("Mostly Sunny"), not codes, in 12-hour day and night
+// periods for 7 days plus an hourly forecast. We turn the words into the same icon names the page draws (web/src/icons.js).
+const UA = { 'User-Agent': 'fridge-dashboard', Accept: 'application/geo+json' };
+const NIGHT = { sun: 'moon', mostlysunny: 'mostlyclear', part: 'nightpart', mostlycloudy: 'nightmostlycloudy', shower: 'nightshower', snowshower: 'nightsnowshower' };
+export const POP_MIN = 20; // below this chance of precipitation the sky icon wins over a rain or snow icon
+
+const SKY = { fog: 'fog', haze: 'fog', smoke: 'fog', 'mostly sunny': 'mostlysunny', 'mostly clear': 'mostlysunny', 'partly sunny': 'part', 'partly cloudy': 'part', 'increasing clouds': 'part', 'decreasing clouds': 'part', 'mostly cloudy': 'mostlycloudy', cloudy: 'cloud', sunny: 'sun', clear: 'sun' };
+const SKY_RE = /fog|haze|smoke|mostly sunny|mostly clear|partly sunny|partly cloudy|increasing clouds|decreasing clouds|mostly cloudy|cloudy|sunny|clear/;
+
+// shortForecast words + chance of precipitation (0-100) -> icon name; day false gives the night version
+export function nwsIcon(text, pop, day) {
+  const t = String(text).toLowerCase();
+  let n = null;
+  if (pop >= POP_MIN) {
+    if (/thunder/.test(t)) n = 'storm';
+    else if (/freezing|sleet|wintry|rain and snow|ice/.test(t)) n = 'freezing';
+    else if (/snow showers|flurries/.test(t)) n = 'snowshower';
+    else if (/heavy snow|blizzard/.test(t)) n = 'heavysnow';
+    else if (/snow/.test(t)) n = 'snow';
+    else if (/heavy rain/.test(t)) n = 'heavyrain';
+    else if (/showers/.test(t)) n = 'shower';
+    else if (/drizzle/.test(t)) n = 'lightrain';
+    else if (/rain/.test(t)) n = 'rain';
+  }
+  if (!n) {
+    // a "chance of ..." clause is not the sky; read the sky word from what is left, else from the whole text
+    const rest = t.replace(/\b(slight )?chance [a-z ]+?( then|$)/g, ' ').replace(/\bthen\b/g, ' ');
+    const m = rest.match(SKY_RE) || t.match(SKY_RE);
+    n = m ? SKY[m[0]] : 'cloud';
+  }
+  return day ? n : (NIGHT[n] || n);
+}
+
+let grid = null; // the forecast URLs for this place; they do not change, so look them up once
+async function getJson(url, what) {
+  const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(what + ' HTTP ' + res.status);
+  return JSON.parse(await readCapped(res, 3_000_000, what));
+}
+
+// -> { daily: { 'YYYY-MM-DD': { hi, lo, pop, icon, nIcon, text } }, hourly: { 'YYYY-MM-DDTHH:00': { temp, icon, text } } }
+export function parseNws(forecast, hourly) {
+  const fp = forecast && forecast.properties && forecast.properties.periods, hp = hourly && hourly.properties && hourly.properties.periods;
+  if (!Array.isArray(fp) || !Array.isArray(hp)) throw new Error('unexpected NWS response');
+  const pop = (p) => (p.probabilityOfPrecipitation && p.probabilityOfPrecipitation.value) || 0;
+  const daily = {};
+  for (const p of fp) {
+    const date = String(p.startTime).slice(0, 10), d = daily[date] || (daily[date] = {});
+    if (p.isDaytime) Object.assign(d, { hi: p.temperature, icon: nwsIcon(p.shortForecast, pop(p), true), text: p.shortForecast });
+    else Object.assign(d, { lo: p.temperature, nIcon: nwsIcon(p.shortForecast, pop(p), false) }); // a later night period for the same date wins over the early-morning one
+    d.pop = Math.max(d.pop || 0, pop(p)); // the date's rain chance is the higher of its day and night
+  }
+  const hours = {};
+  for (const p of hp) hours[String(p.startTime).slice(0, 13) + ':00'] = { temp: p.temperature, icon: nwsIcon(p.shortForecast, pop(p), p.isDaytime), text: p.shortForecast };
+  return { daily, hourly: hours };
+}
+
+export async function fetchNws({ lat, lon }) {
+  if (!grid) {
+    const pt = await getJson('https://api.weather.gov/points/' + lat.toFixed(4) + ',' + lon.toFixed(4), 'NWS points');
+    const { forecast, forecastHourly } = pt.properties || {};
+    if (!forecast || !forecastHourly) throw new Error('unexpected NWS points response');
+    grid = { forecast, forecastHourly };
+  }
+  const [f, h] = await Promise.all([getJson(grid.forecast, 'NWS forecast'), getJson(grid.forecastHourly, 'NWS hourly')]);
+  return parseNws(f, h);
+}
+export const resetNws = () => { grid = null; }; // tests only
+
+// Lay NWS's words over an Open-Meteo weather object. Only fields NWS actually has are replaced, so a date NWS lacks (days 8-10, or the
+// morning half of today) keeps Open-Meteo's values and the page falls back to the weather code for its icon.
+export function overlay(w, nws) {
+  const daily = w.daily.map((d) => {
+    const n = nws.daily[d.date];
+    if (!n) return d;
+    const o = { ...d };
+    if (n.hi != null) Object.assign(o, { hi: n.hi, precipChance: n.pop, icon: n.icon, text: n.text });
+    if (n.lo != null) Object.assign(o, { lo: n.lo, nIcon: n.nIcon });
+    return o;
+  });
+  const hourly = w.hourly.map((x) => { const n = nws.hourly[x.time]; return n ? { ...x, temp: n.temp, icon: n.icon, text: n.text } : x; });
+  const n0 = hourly.length && nws.hourly[hourly[0].time]; // this hour
+  const current = { ...w.current, ...(n0 ? { icon: n0.icon, text: n0.text } : {}) };
+  if (daily[0]) { current.hi = daily[0].hi; current.lo = daily[0].lo; }
+  return { current, daily, hourly };
+}
