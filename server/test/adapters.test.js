@@ -650,5 +650,5 @@ test('nws: the fetch path looks the grid up once, only follows NWS URLs, and loo
   } finally { globalThis.fetch = real; resetNws(); }
   assert.equal(nwsIcon('Patchy Frost', 0, true), 'sun');
   assert.equal(nwsIcon('Ice Pellets', 50, true), 'freezing');
-  assert.equal(nwsIcon('Nice and Sunny', 0, true), 'sun'); // "ice" only counts as a word
+  assert.equal(nwsIcon('Nice and Sunny', 30, true), 'sun'); // "ice" only counts as a word (a precipitation chance, or the rule is skipped)
 });
