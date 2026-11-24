@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frame probe</title>
+<style>
+  body { margin: 0; padding: 16px; font: 18px/1.4 sans-serif; background: #fff; color: #111; }
+  h1 { margin: 0 0 8px; font-size: 24px; }
+  pre { white-space: pre-wrap; word-break: break-word; font-size: 15px; margin: 8px 0; }
+  input { font-size: 22px; padding: 8px; width: 60%; }
+</style>
+</head>
+<body>
+<h1>Frame probe</h1>
+<div>Tap the box, type a few letters, then tap elsewhere. Results go to the server on their own.</div>
+<p><input id="t" type="text" placeholder="tap to test the keyboard"></p>
+<pre id="out">running...</pre>
+<script>
+// Written in ES5 on purpose: it has to run on the oldest browser we care about (Chrome 61).
+(function () {
+  var R = { features: {}, css: {}, input: { events: [] } };
+  function t(name, fn) { try { R.features[name] = !!fn(); } catch (e) { R.features[name] = false; } }
+  function ev(src) { return new Function(src)(); }
+
+  R.userAgent = navigator.userAgent;
+  R.innerWidth = window.innerWidth; R.innerHeight = window.innerHeight;
+  R.outerWidth = window.outerWidth; R.outerHeight = window.outerHeight;
+  R.devicePixelRatio = window.devicePixelRatio;
+  R.screen = { width: screen.width, height: screen.height, availWidth: screen.availWidth, availHeight: screen.availHeight };
+  R.time = new Date().toString();
+  R.timezone = (typeof Intl !== 'undefined' && Intl.DateTimeFormat) ? Intl.DateTimeFormat().resolvedOptions().timeZone : null;
+
+  t('fetch', function () { return typeof fetch === 'function'; });
+  t('Promise', function () { return typeof Promise === 'function'; });
+  t('Symbol', function () { return typeof Symbol === 'function'; });
+  t('Map/Set', function () { return typeof Map === 'function' && typeof Set === 'function'; });
+  t('arrow functions', function () { return ev('return (() => 1)() === 1'); });
+  t('let/const', function () { return ev('let a = 1; const b = 2; return a + b === 3'); });
+  t('template literals', function () { return ev('return `a${1}` === "a1"'); });
+  t('classes', function () { return ev('class A {} return typeof A === "function"'); });
+  t('destructuring', function () { return ev('var {a} = {a: 1}; return a === 1'); });
+  t('default params', function () { return ev('return (function (a = 2) { return a; })() === 2'); });
+  t('object spread', function () { return ev('var o = {a: 1}; return ({...o}).a === 1'); });
+  t('async/await', function () { return ev('return typeof (async function () {}) === "function"'); });
+  t('optional chaining (?.)', function () { return ev('var o = null; return o?.a === undefined'); });
+  t('nullish (??)', function () { return ev('return (null ?? 1) === 1'); });
+  t('Array.includes', function () { return [1].includes(1); });
+  t('Object.entries', function () { return typeof Object.entries === 'function'; });
+  t('String.padStart', function () { return typeof ''.padStart === 'function'; });
+  t('ES modules (script type=module)', function () { return 'noModule' in document.createElement('script'); });
+  t('dynamic import()', function () { return ev('import("data:text/javascript,0"); return true').constructor === Boolean; });
+  t('IntersectionObserver', function () { return typeof IntersectionObserver === 'function'; });
+  t('ResizeObserver', function () { return typeof ResizeObserver === 'function'; });
+  t('MutationObserver', function () { return typeof MutationObserver === 'function'; });
+  t('requestAnimationFrame', function () { return typeof requestAnimationFrame === 'function'; });
+  t('Web Workers', function () { return typeof Worker === 'function'; });
+  t('localStorage', function () { localStorage.setItem('p', '1'); localStorage.removeItem('p'); return true; });
+  t('AbortController', function () { return typeof AbortController === 'function'; });
+  t('Intl.DateTimeFormat', function () { return typeof Intl === 'object' && typeof Intl.DateTimeFormat === 'function'; });
+  t('Intl timeZone option', function () { new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' }); return true; });
+  t('touch events', function () { return 'ontouchstart' in window; });
+  t('pointer events', function () { return typeof window.PointerEvent === 'function'; });
+  t('matchMedia', function () { return typeof matchMedia === 'function'; });
+  t('CSS.supports', function () { return window.CSS && typeof CSS.supports === 'function'; });
+
+  function css(name, prop, val) {
+    try { R.css[name] = window.CSS && CSS.supports ? CSS.supports(prop, val) : null; } catch (e) { R.css[name] = false; }
+  }
+  css('custom properties', '--a', '0');
+  css('var()', 'color', 'var(--a)');
+  css('grid', 'display', 'grid');
+  css('flex', 'display', 'flex');
+  css('flex gap', 'gap', '1px');
+  css('grid gap', 'grid-gap', '1px');
+  css('position: sticky', 'position', 'sticky');
+  css('aspect-ratio', 'aspect-ratio', '1 / 1');
+  css('inset', 'inset', '0');
+  css('min()/clamp()', 'width', 'min(1px, 2px)');
+  css('color-mix', 'color', 'color-mix(in srgb, red, blue)');
+  css('backdrop-filter', 'backdrop-filter', 'blur(1px)');
+  css('object-fit', 'object-fit', 'cover');
+  css('overflow-wrap: anywhere', 'overflow-wrap', 'anywhere');
+  css('-webkit-line-clamp', '-webkit-line-clamp', '2');
+  css('transform', 'transform', 'translateZ(0)');
+  css('scroll-behavior', 'scroll-behavior', 'smooth');
+
+  // Keyboard behaviour: log focus/blur and any window resize (an on-screen keyboard usually resizes the window).
+  var base = { w: window.innerWidth, h: window.innerHeight }, input = document.getElementById('t');
+  function log(type) {
+    R.input.events.push({ type: type, innerWidth: window.innerWidth, innerHeight: window.innerHeight, at: Date.now() });
+    R.input.baseline = base; R.input.length = input.value.length; send(); // length only: typed text is not sent
+  }
+  input.addEventListener('focus', function () { log('focus'); });
+  input.addEventListener('blur', function () { log('blur'); });
+  input.addEventListener('input', function () { log('input'); });
+  window.addEventListener('resize', function () { log('resize'); });
+
+  var sendTimer = null;
+  function send() {
+    clearTimeout(sendTimer);
+    sendTimer = setTimeout(function () {
+      var body = JSON.stringify(R), x = new XMLHttpRequest();
+      x.open('POST', '/result'); x.setRequestHeader('Content-Type', 'application/json');
+      x.onload = function () { R.sent = x.status; render(); };
+      x.onerror = function () { R.sent = 'failed'; render(); };
+      x.send(body);
+    }, 300);
+  }
+
+  function render() {
+    var lines = [];
+    lines.push('UA: ' + R.userAgent);
+    lines.push('inner ' + R.innerWidth + 'x' + R.innerHeight + '  dpr ' + R.devicePixelRatio + '  screen ' + R.screen.width + 'x' + R.screen.height);
+    lines.push('sent to server: ' + (R.sent === undefined ? '...' : R.sent));
+    lines.push('');
+    ['features', 'css'].forEach(function (g) {
+      lines.push('-- ' + g);
+      Object.keys(R[g]).forEach(function (k) { lines.push((R[g][k] ? 'yes ' : 'NO  ') + k); });
+    });
+    document.getElementById('out').textContent = lines.join('\n');
+  }
+  render(); send();
+})();
+</script>
+</body>
+</html>
