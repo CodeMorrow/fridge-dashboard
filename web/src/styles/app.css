@@ -18,8 +18,8 @@ body { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user
 .screen > * + * { margin-top: 14px; }
 .hdr { height: 60px; flex: none; display: flex; align-items: center; }
 .hdr > * + * { margin-left: 12px; }
-h1 { margin: 0; font-size: 38px; font-weight: 700; white-space: nowrap; }
-.clock { font-size: 38px; font-weight: 700; white-space: nowrap; }
+h1 { margin: 0; font-size: 38px; font-weight: 500; white-space: nowrap; }
+.clock { font-size: 38px; font-weight: 500; white-space: nowrap; }
 .clock small { font-size: 20px; color: var(--mu); margin-left: 6px; font-weight: 500; }
 
 .btn { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
@@ -27,8 +27,8 @@ h1 { margin: 0; font-size: 38px; font-weight: 700; white-space: nowrap; }
 .pill > * + * { margin-left: 10px; }
 .round { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 28px; background: var(--sf); border: 2px solid var(--ln); color: var(--tx); flex: none; }
 .card { background: var(--sf); border: 1px solid var(--ln); border-radius: 20px; box-sizing: border-box; transition: background-color 1s, border-color 1s; }
-.lab { font-size: 16px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ac); }
-.lab2 { font-size: 16px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mu); }
+.lab { font-size: 16px; font-weight: 500; color: var(--ac); }
+.lab2 { font-size: 16px; font-weight: 500; color: var(--mu); }
 .chip { background: var(--ac); color: var(--on); border-radius: 20px; padding: 6px 16px; font-size: 16px; font-weight: 700; white-space: nowrap; }
 .chip.soft { background: var(--soft); color: var(--ac); }
 .mu { color: var(--mu); }
@@ -81,7 +81,7 @@ svg { flex: none; }
 .night { display: flex; flex: 1 1 0; min-height: 0; }
 .night > * + * { margin-left: 18px; }
 .bigclock { display: flex; align-items: baseline; line-height: 1; }
-.bigclock b { font-size: 132px; font-weight: 700; letter-spacing: -.02em; }
+.bigclock b { font-size: 132px; font-weight: 500; letter-spacing: -.02em; }
 .bigclock small { font-size: 40px; font-weight: 500; color: var(--mu); margin-left: 10px; }
 .nrow { display: flex; align-items: center; height: 56px; border-bottom: 1px solid var(--ln); }
 .nrow .t { width: 120px; font-size: 20px; color: var(--mu); flex: none; }
@@ -97,7 +97,7 @@ svg { flex: none; }
 /* month */
 .wdrow, .mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-gap: 8px; }
 .mgrid { grid-template-rows: repeat(var(--rows, 5), minmax(0, 1fr)); flex: 1 1 0; min-height: 0; }
-.wd { font-size: 16px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mu); text-align: center; }
+.wd { font-size: 16px; font-weight: 500; color: var(--mu); text-align: center; }
 .cell { background: var(--sf); border: 1px solid var(--ln); border-radius: 14px; padding: 8px; overflow: hidden; box-sizing: border-box; min-width: 0; }
 /* the cell is a <button>, and Chrome before ~83 ignores display:flex on a button (chips ran past the edge, no ellipsis), so the flex column is an inner span */
 .ci { display: flex; flex-direction: column; height: 100%; min-width: 0; }
@@ -175,7 +175,7 @@ svg { flex: none; }
 .sheet { width: 760px; max-height: 660px; box-sizing: border-box; padding: 28px 32px 32px; border-radius: 28px; background: var(--sf); border: 1px solid var(--ln); overflow: hidden; display: flex; flex-direction: column; }
 .sbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .sheet > * + * { margin-top: 14px; }
-.sheet h2 { margin: 0; font-size: 32px; font-weight: 700; }
+.sheet h2 { margin: 0; font-size: 32px; font-weight: 500; }
 .act { display: flex; align-items: center; justify-content: center; min-height: 68px; padding: 0 30px; border-radius: 34px; font-size: 22px; font-weight: 700; white-space: nowrap; }
 .act > * + * { margin-left: 10px; }
 .act.pri { background: var(--ac); color: var(--on); }
@@ -183,7 +183,7 @@ svg { flex: none; }
 .act.dng { border: 2px solid var(--dg); color: var(--dg); }
 .input { display: flex; align-items: center; height: 76px; padding: 0 24px; border-radius: 20px; border: 3px solid var(--ac); box-sizing: border-box; background: var(--bg); font-size: 34px; font-weight: 500; overflow: hidden; white-space: nowrap; }
 .kv { font-size: 22px; line-height: 1.35; }
-.kv b { display: block; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--mu); margin-bottom: 2px; }
+.kv b { display: block; font-size: 14px; font-weight: 500; color: var(--mu); margin-bottom: 2px; }
 .agenda { overflow-y: auto; }
 .drow { display: flex; align-items: center; min-height: 64px; box-sizing: border-box; border-radius: 14px; border: 2px dashed var(--ln); padding: 4px 8px 4px 18px; font-size: 22px; }
 .drow.set { border-style: solid; }
@@ -217,7 +217,7 @@ svg { flex: none; }
 .lrow.compact .main > * + * { margin-left: 14px; }
 .sub-note { font-size: 18px; color: var(--mu); padding: 4px 0 10px 4px; }
 
-.lab.store { text-transform: none; letter-spacing: 0; font-size: 19px; }
+.lab.store { font-size: 19px; }
 
 /* a tap should look like something happened, even before the answer arrives */
 .btn:active { opacity: .65; }
