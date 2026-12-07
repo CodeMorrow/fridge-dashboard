@@ -3,6 +3,7 @@ import { wx, wxNight, dayIcon, nightIcon, labelOf } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
 import { wico, openItems, staleNote } from './shared.js';
+import { SEASON_ICONS } from '../season-icons.js';
 
 // Simple, dark idle layout. Next up = what's left today, else everything tomorrow (4 or fewer shown whole, else 3 + "+N more").
 function nextUp(d) {
@@ -31,7 +32,8 @@ export function night() {
   return h('div', { class: 'screen', style: 'padding:28px 36px', onclick: () => go('home') },
     h('div', { class: 'night' },
       h('div', { class: 'grow vs', style: '--g:14px' },
-        h('div', { class: 'none' },
+        h('div', { class: 'none', style: 'position:relative' },
+          S.season && h('span', { class: 'ico season night', html: SEASON_ICONS[S.season.id] }),
           h('div', { class: 'bigclock js-clock' }, h('b', { class: 'js-t' }), h('small', { class: 'js-ap' })),
           h('div', { style: 'font-size:28px;color:var(--mu);margin-top:6px' }, longDate(today)),
           staleNote()),
