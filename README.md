@@ -16,7 +16,7 @@ Phase 0 serves mock data from `server/mock/state.json`.
 
 ## Demo flags (query string)
 
-`?view=home|night|month|forecast|list|keyboard`, `?list=groceries|todos`, `?theme=light|dark`, `?game=husker|packer`, `?now=2026-10-21T21:42:00-05:00`, `?sheet=event|day|edit`, `?text=Oat` (keyboard). The mock server pins "now" to the sample week (Wed Oct 21 2026, 7:42 AM); set `MOCK_NOW=real` for the live clock. With `?view=` the idle auto-return is off.
+`?view=home|night|month|forecast|list|keyboard`, `?list=groceries|todos`, `?theme=light|dark`, `?game=husker|packer`, `?season=christmas|newyear|thanksgiving|valentines|easter|mothers|memorial|fathers|july4|labor|halloween`, `?now=2026-10-21T21:42:00-05:00`, `?sheet=event|day|edit`, `?text=Oat` (keyboard). The mock server pins "now" to the sample week (Wed Oct 21 2026, 7:42 AM); set `MOCK_NOW=real` for the live clock. With `?view=` the idle auto-return is off.
 
 The page lays out on a 1280-wide stage and scales to the screen, so 1280x720, 1920x1080 and other 16:9 sizes look the same.
 
@@ -43,6 +43,9 @@ Todoist sections show as stores on the Groceries screen. The layout follows the 
 
 ## Weather icons
 The weather pictures are from [Weather Icons](https://github.com/erikflowers/weather-icons) by Erik Flowers (SIL OFL 1.1), split into parts so the sun, rain and bolt can be colored. `web/src/weather-icons.js` is generated: `python3 tools/weather-icons/gen.py <weather-icons>/svg > web/src/weather-icons.js` (steps and license in `tools/weather-icons/`). `GLYPH` in `web/src/icons.js` says which glyph each icon name uses.
+
+## Holiday themes
+The screen wears a holiday's colors and picture: Christmas Dec 1-25, New Year Dec 26-Jan 7, Thanksgiving week (Monday to Saturday around the 4th Thursday), and Valentine's Day, Easter, Mother's Day, Memorial Day, Father's Day, the Fourth of July, Labor Day and Halloween on their own day. The rules and colors are in `web/src/season.js` (the page's own clock decides, so `?now=` works; a test keeps the dates equal to `server/src/holidays.js`). A holiday beats a team's game-day colors; today's game keeps its logo sticker and tag. The pictures are [Noto Emoji](https://github.com/googlefonts/noto-emoji) by Google (Apache 2.0); `web/src/season-icons.js` is generated: see `tools/season-icons/gen.py` for the steps and `tools/season-icons/LICENSE.txt` for the license.
 
 ## Tests
 

@@ -1,0 +1,89 @@
+import './dom-stub.js';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { S } from '../src/store.js';
+import { applyTheme } from '../src/theme.js';
+import { SEASONS, seasonIdFor, seasonFor } from '../src/season.js';
+import { SEASON_ICONS } from '../src/season-icons.js';
+import { HOLIDAYS } from '../../server/src/holidays.js';
+
+test('Christmas is Dec 1-25, New Year Dec 26-Jan 7', () => {
+  assert.equal(seasonIdFor('2026-11-30'), null);
+  assert.equal(seasonIdFor('2026-12-01'), 'christmas');
+  assert.equal(seasonIdFor('2026-12-25'), 'christmas');
+  assert.equal(seasonIdFor('2026-12-26'), 'newyear');
+  assert.equal(seasonIdFor('2027-01-01'), 'newyear');
+  assert.equal(seasonIdFor('2027-01-07'), 'newyear');
+  assert.equal(seasonIdFor('2027-01-08'), null);
+});
+
+test('Thanksgiving week runs Monday to Saturday around the 4th Thursday', () => {
+  // 2026: Thanksgiving is Nov 26
+  assert.deepEqual(['22', '23', '26', '28', '29'].map((d) => seasonIdFor('2026-11-' + d)), [null, 'thanksgiving', 'thanksgiving', 'thanksgiving', null]);
+  // 2024: Thanksgiving is Nov 28, so the week ends Nov 30 and Christmas starts the next day
+  assert.deepEqual(['24', '25', '30'].map((d) => seasonIdFor('2024-11-' + d)), [null, 'thanksgiving', 'thanksgiving']);
+  assert.equal(seasonIdFor('2024-12-01'), 'christmas');
+});
+
+test('every other holiday is themed on its own day only', () => {
+  const want = { '2027-02-14': 'valentines', '2027-03-28': 'easter', '2027-05-09': 'mothers', '2027-05-31': 'memorial', '2027-06-20': 'fathers',
+    '2027-07-04': 'july4', '2027-09-06': 'labor', '2027-10-31': 'halloween' };
+  Object.keys(want).forEach((k) => assert.equal(seasonIdFor(k), want[k], k));
+  assert.equal(seasonIdFor('2027-02-13'), null);
+  assert.equal(seasonIdFor('2027-02-15'), null);
+});
+
+test('exactly the right days are themed in a year: 52 (Dec 1-31, Jan 1-7, Thanksgiving week, 8 single days)', () => {
+  for (let y = 2026; y <= 2036; y++) {
+    let n = 0;
+    for (let t = Date.UTC(y, 0, 1); t < Date.UTC(y + 1, 0, 1); t += 864e5) if (seasonIdFor(new Date(t).toISOString().slice(0, 10))) n++;
+    assert.equal(n, 31 + 7 + 6 + 8, String(y)); // Dec has 31 days, all themed
+  }
+});
+
+test('the page rules agree with the server holiday list (the chip countdowns) for ten years', () => {
+  const id = { "New Year's Day": 'newyear', "Valentine's Day": 'valentines', Easter: 'easter', "Mother's Day": 'mothers', 'Memorial Day': 'memorial', "Father's Day": 'fathers',
+    'Fourth of July': 'july4', 'Labor Day': 'labor', Halloween: 'halloween', Thanksgiving: 'thanksgiving', Christmas: 'christmas' };
+  assert.equal(HOLIDAYS.length, Object.keys(id).length); // a holiday added to the server needs a theme, or a decision to skip it
+  for (let y = 2026; y <= 2035; y++) HOLIDAYS.forEach(([label, f]) => assert.equal(seasonIdFor(f(y)), id[label], label + ' ' + y));
+});
+
+test('every theme has colors and a picture', () => {
+  Object.keys(SEASONS).forEach((k) => {
+    assert.match(SEASONS[k].light, /^#[0-9A-F]{6}$/);
+    assert.match(SEASONS[k].dark, /^#[0-9A-F]{6}$/);
+    assert.match(SEASON_ICONS[k], /^<svg /, k);
+    assert.equal(SEASONS[k].id, k);
+  });
+  assert.deepEqual(Object.keys(SEASON_ICONS).sort(), Object.keys(SEASONS).sort());
+  assert.equal(seasonFor('2026-12-07'), SEASONS.christmas);
+  assert.equal(seasonFor('2026-10-20'), null);
+});
+
+const stage = () => ({ className: '', style: { p: {}, setProperty(k, v) { this.p[k] = v; }, removeProperty(k) { delete this.p[k]; } } });
+const profile = () => ({ accent: { light: '#1D5FD6', dark: '#82ADFF' }, gameDay: { husker: { light: '#D0112B', dark: '#FF5F73' } } });
+
+test('a holiday sets the accent (beating a game day) and warms the light neutrals; no holiday clears them', () => {
+  S.profile = profile();
+  S.game = 'husker';
+  const s = stage();
+  applyTheme(s, false);
+  assert.equal(s.style.p['--ac'], '#D0112B'); // game day, no holiday
+  S.season = SEASONS.christmas;
+  applyTheme(s, false);
+  assert.equal(s.style.p['--ac'], '#B3202A');
+  assert.equal(s.style.p['--soft'], '#FBE3E2');
+  assert.equal(s.style.p['--bg'], '#F3F0E8');
+  assert.equal(s.style.p['--gc-husker'], '#D0112B'); // the week's other game cards keep their team colors
+  applyTheme(s, true);
+  assert.equal(s.style.p['--ac'], '#FF7A80');
+  assert.equal('--bg' in s.style.p, false); // dark keeps its own neutrals
+  S.season = SEASONS.valentines; // a single-day holiday changes the accent only
+  applyTheme(s, false);
+  assert.equal(s.style.p['--ac'], '#C2185B');
+  assert.equal('--bg' in s.style.p, false);
+  S.season = null;
+  applyTheme(s, false);
+  assert.equal(s.style.p['--ac'], '#D0112B');
+  S.game = null;
+});
