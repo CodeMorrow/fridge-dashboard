@@ -2,6 +2,7 @@ import { h, fmtTime, evStartKey, evEndKey, evTime, longDate, monthDay, keyOf, ad
 import { S, now, rename, setDue, setSection, remove, findOrGone, setDinner } from '../store.js';
 import { N, go, openSheet, closeSheet } from '../nav.js';
 import { ico, dueLabel } from './shared.js';
+import { games, isGame, gameTag, gameStyle, gameLogo, teamTint } from '../theme.js';
 
 const closeBtn = () => h('button', { class: 'btn act pri', type: 'button', style: 'width:100%', onclick: closeSheet }, 'Close');
 const kv = (k, v) => v && h('div', { class: 'kv' }, h('b', null, k), v);
@@ -16,13 +17,16 @@ export function eventSheet(e) {
 
 export function daySheet(k, events) {
   const evs = eventsOn(events, k), dn = (S.st.dinner.week || {})[k];
+  // a game day shows its logos after the date and a tag on the game's row, colored as on the week card (holiday tint for today on a holiday)
+  const g = games(events)[k] || [], tint = teamTint(g, k === keyOf(now()));
+  const tag = (e) => isGame(e) && h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([e.team]) : null }, gameTag(e.team));
   openSheet(h('div', { class: 'sheet' },
-    h('h2', null, longDate(k)),
+    h('h2', g.length ? { class: 'hs', style: '--g:16px' } : null, g.length ? [h('span', null, longDate(k))].concat(g.map((id) => gameLogo(id, 'hl'))) : longDate(k)),
     h('div', { class: 'drow' + (dn ? ' set' : '') }, h('span', { class: 'lab' }, 'Dinner'),
       dn ? h('span', { class: 'v' }, dn) : h('span', { class: 'mu' }, 'Nothing planned'),
       h('button', { class: 'btn pillb', type: 'button', onclick: () => dinnerSheet(k, events) }, dn ? 'Change' : '+ Add dinner')),
     h('div', { class: 'agenda sbody' }, evs.length
-      ? evs.map((e) => h('button', { class: 'btn nrow', type: 'button', style: 'width:100%', onclick: () => eventSheet(e) }, h('span', { class: 't' }, evTime(e)), h('span', { class: 'n' }, e.title)))
+      ? evs.map((e) => h('button', { class: 'btn nrow', type: 'button', style: 'width:100%', onclick: () => eventSheet(e) }, h('span', { class: 't' }, evTime(e)), tag(e), h('span', { class: 'n' }, e.title)))
       : h('div', { class: 'empty' }, 'Nothing scheduled')),
     closeBtn()));
 }
