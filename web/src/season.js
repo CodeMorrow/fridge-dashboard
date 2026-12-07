@@ -22,7 +22,7 @@ const N = (bg, alt, ln, mu, cb) => ({ bg, alt, ln, mu, cb });
 export const SEASONS = {
   christmas: { light: '#B3202A', dark: '#FF7A80', soft: { light: '#FBE3E2' }, neutrals: N('#F3F0E8', '#E7E1D2', '#D8D2C2', '#5A5547', '#7A7466') },
   newyear: { light: '#1C2B5E', dark: '#9DB2FF', soft: { light: '#E3E6F4' }, neutrals: N('#F3F1EA', '#E4E4EC', '#D3D4DE', '#515668', '#767B8C') },
-  thanksgiving: { light: '#A64B12', dark: '#F29A62', soft: { light: '#F7E3D0' }, neutrals: N('#F5EEE3', '#EADFCF', '#DCD0BD', '#5C5143', '#7D7262') },
+  thanksgiving: { light: '#9A430F', dark: '#F29A62', soft: { light: '#F7E3D0' }, neutrals: N('#F5EEE3', '#EADFCF', '#DCD0BD', '#5C5143', '#7D7262') },
   valentines: { light: '#C2185B', dark: '#FF7DAE', soft: { light: '#FCE4EC' } },
   easter: { light: '#6A45B8', dark: '#B79CFF', soft: { light: '#EDE7F6' } },
   mothers: { light: '#B8325F', dark: '#FF86AA', soft: { light: '#FDE7EF' } },
@@ -30,7 +30,7 @@ export const SEASONS = {
   fathers: { light: '#1E5A8A', dark: '#7FBCEB', soft: { light: '#E1EEF7' } },
   july4: { light: '#B3261E', dark: '#FF8A80', soft: { light: '#FBE3E1' } },
   labor: { light: '#2F5D8A', dark: '#86B7E8', soft: { light: '#E2ECF5' } },
-  halloween: { light: '#B84D08', dark: '#FF9A4D', soft: { light: '#FDEBD8' } },
+  halloween: { light: '#A64403', dark: '#FF9A4D', soft: { light: '#FDEBD8' } },
 };
 Object.keys(SEASONS).forEach((id) => { SEASONS[id].id = id; });
 
