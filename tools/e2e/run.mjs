@@ -43,6 +43,8 @@ try {
     const ready = `location.href === ${JSON.stringify(base + path)} && document.readyState === 'complete' && !!document.querySelector('#stage > div > *')`;
     for (let t = Date.now(); Date.now() - t < 20000 && !(await ev(ready).catch(() => false)); ) await sleep(100);
     await sleep(500); // let the first data fetches and layout settle
+    // the month view draws its cells before the month's events arrive: wait for them, or a click can open a day without its events
+    if (path.includes('view=month')) await until(() => ev(`[...document.querySelectorAll('.cell')].some((c) => / events?$/.test(c.getAttribute('aria-label')))`), 10000, 'month events');
   };
   const wait = (expr, what) => until(() => ev(expr), 10000, what); // poll a page condition instead of sleeping after a click
   const clickText = (txt, sel = 'button') => ev(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.trim() === ${JSON.stringify(txt)}); if (!b) return false; b.click(); return true; })()`);
