@@ -195,8 +195,8 @@ svg { flex: none; }
 .drow .mu { color: var(--mu); flex: 1 1 0; }
 .pillb { display: block; height: 56px; line-height: 56px; text-align: center; padding: 0 22px; border-radius: 28px; background: var(--soft); color: var(--ac); font-size: 18px; font-weight: 700; white-space: nowrap; flex: none; }
 .toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--tx); color: var(--bg); padding: 14px 28px; border-radius: 30px; font-size: 20px; font-weight: 700; z-index: 9; max-width: 900px; }
-.toast.undo { display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 28px; overflow: hidden; }
-.toast.undo .btn { min-height: 56px; padding: 0 32px; border-radius: 28px; border: 0; background: var(--ua); color: var(--uo); font-size: 22px; font-weight: 700; }
+.toast.undo { display: flex; align-items: center; padding: 8px 8px 8px 28px; overflow: hidden; } /* no flex gap: Chrome 61 ignores it; the button carries the space */
+.toast.undo .btn { margin-left: 16px; min-height: 56px; padding: 0 32px; border-radius: 28px; border: 0; background: var(--ua); color: var(--uo); font-size: 22px; font-weight: 700; }
 .toast.undo .bar { position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: var(--ua); animation: drain linear forwards; }
 @keyframes drain { from { width: 100%; } to { width: 0; } }
 .stale { font-size: 15px; font-weight: 700; color: var(--dg); white-space: nowrap; }
