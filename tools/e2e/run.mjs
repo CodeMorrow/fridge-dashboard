@@ -43,6 +43,8 @@ try {
     const ready = `location.href === ${JSON.stringify(base + path)} && document.readyState === 'complete' && !!document.querySelector('#stage > div > *')`;
     for (let t = Date.now(); Date.now() - t < 20000 && !(await ev(ready).catch(() => false)); ) await sleep(100);
     await sleep(500); // let the first data fetches and layout settle
+    // the month view draws its cells before the month's events arrive: wait for them, or a click can open a day without its events
+    if (path.includes('view=month')) await until(() => ev(`[...document.querySelectorAll('.cell')].some((c) => / events?$/.test(c.getAttribute('aria-label')))`), 10000, 'month events');
   };
   const wait = (expr, what) => until(() => ev(expr), 10000, what); // poll a page condition instead of sleeping after a click
   const clickText = (txt, sel = 'button') => ev(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.trim() === ${JSON.stringify(txt)}); if (!b) return false; b.click(); return true; })()`);
@@ -149,11 +151,9 @@ try {
   await ev(`document.querySelector('.sheet .nrow').click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Pediatrician'`, 'Pediatrician sheet');
   ok('month: event sheet shows Pediatrician', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'Pediatrician');
   await open('/?view=month');
-  await wait(`[...document.querySelectorAll('.cell')].some((c) => c.getAttribute('aria-label').startsWith('Saturday, October 31, Husker game'))`, 'Oct 31 games loaded'); // the month's events arrive after its cells
   await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Saturday, October 31')).click()`); await wait(`document.querySelectorAll('.sheet h2 .glogo').length === 2`, 'game day sheet');
   ok('month: a game day sheet shows both team logos and a tag on each game row', (await ev(`[...document.querySelectorAll('.sheet .nrow .gtag')].map((t) => t.textContent).join()`)) === 'Husker game,Packer game');
   await open('/?view=month&now=2026-10-31T10:00&season=christmas');
-  await wait(`[...document.querySelectorAll('.cell')].some((c) => c.getAttribute('aria-label').startsWith('Saturday, October 31, Husker game'))`, 'Oct 31 games loaded'); // the month's events arrive after its cells
   await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Saturday, October 31')).click()`); await wait(`document.querySelectorAll('.sheet .nrow .gtag').length === 2`, 'holiday game day sheet');
   ok('month: today\'s game tags on a holiday take the holiday tint', (await ev(`[...document.querySelectorAll('.sheet .nrow .gtag')].every((t) => t.classList.contains('th'))`)));
   // ---------- dinner: add, change and remove from the day sheet
