@@ -63,7 +63,7 @@ test('every theme has colors and a picture', () => {
 const stage = () => ({ className: '', style: { p: {}, setProperty(k, v) { this.p[k] = v; }, removeProperty(k) { delete this.p[k]; } } });
 const profile = () => ({ accent: { light: '#1D5FD6', dark: '#82ADFF' }, gameDay: { husker: { light: '#D0112B', dark: '#FF5F73' } } });
 
-test('a holiday sets the accent (beating a game day) and warms the light neutrals; no holiday clears them', () => {
+test('a holiday sets the accent (beating a game day) and its neutrals; no holiday clears them', () => {
   S.profile = profile();
   S.game = 'husker';
   const s = stage();
@@ -76,8 +76,11 @@ test('a holiday sets the accent (beating a game day) and warms the light neutral
   assert.equal(s.style.p['--bg'], '#F3F0E8');
   assert.equal(s.style.p['--gc-husker'], '#D0112B'); // the week's other game cards keep their team colors
   applyTheme(s, true);
-  assert.equal(s.style.p['--ac'], '#FF7A80');
-  assert.equal('--bg' in s.style.p, false); // dark keeps its own neutrals
+  assert.equal(s.style.p['--ac'], '#5FCB8A');
+  assert.equal(s.style.p['--bg'], '#15110F'); // the long seasons have dark neutrals too
+  assert.equal(s.style.p['--sf'], '#1F1A17');
+  applyTheme(s, false);
+  assert.equal('--sf' in s.style.p, false); // light keeps its white cards
   S.season = SEASONS.valentines; // a single-day holiday changes the accent only
   applyTheme(s, false);
   assert.equal(s.style.p['--ac'], '#C2185B');
@@ -99,21 +102,23 @@ test('today on a holiday keeps its logo but not its team colors; other days and 
   S.season = null;
 });
 
-test('every theme is readable: text on the accent, accent on its tint and on the page, muted text on the tint, 4.5:1 or better', () => {
+test('every theme is readable: text on the accent, accent on its tint, the page and a card, muted text on the tint and a card, 4.5:1 or better', () => {
   const lum = (x) => { const c = [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
   const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
-  const base = { false: { bg: '#EEF1F6', mu: '#4C586C' }, true: { bg: '#0E1519', mu: '#A5B3BD' } }; // the .t-light / .t-dark values in app.css
+  const base = { false: { bg: '#EEF1F6', sf: '#FFFFFF', mu: '#4C586C' }, true: { bg: '#0E1519', sf: '#18222A', mu: '#A5B3BD' } }; // the .t-light / .t-dark values in app.css
   S.profile = profile();
   S.game = null;
   for (const id in SEASONS) for (const dark of [false, true]) {
     S.season = SEASONS[id];
     const s = stage();
     applyTheme(s, dark);
-    const p = s.style.p, bg = p['--bg'] || base[dark].bg, mu = p['--mu'] || base[dark].mu, what = id + (dark ? ' dark' : ' light');
+    const p = s.style.p, bg = p['--bg'] || base[dark].bg, sf = p['--sf'] || base[dark].sf, mu = p['--mu'] || base[dark].mu, what = id + (dark ? ' dark' : ' light');
     assert.ok(ratio(p['--on'], p['--ac']) >= 4.5, what + ' text on accent');
     assert.ok(ratio(p['--ac'], p['--soft']) >= 4.5, what + ' accent on tint');
     assert.ok(ratio(p['--ac'], bg) >= 4.5, what + ' accent on page');
+    assert.ok(ratio(p['--ac'], sf) >= 4.5, what + ' accent on a card');
     assert.ok(ratio(mu, p['--soft']) >= 4.5, what + ' muted on tint');
+    assert.ok(ratio(mu, sf) >= 4.5, what + ' muted on a card');
   }
   S.season = null;
 });
