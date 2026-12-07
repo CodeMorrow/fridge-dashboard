@@ -79,7 +79,7 @@ export function list() {
     main = h('div', { class: 'cols' }, groups.map((g) => {
       const mine = done.filter((d) => (d.sectionId || null) === g.id || (g.id === null && !known[d.sectionId]));
       return h('div', { class: 'card col' },
-        h('div', { class: 'colhead' }, h('span', { class: 'lab store' }, g.title), h('span', { class: 'mu', style: 'margin-left:10px;font-size:15px' }, g.items.length || ''), h('div', { class: 'grow' }),
+        h('div', { class: 'colhead' }, h('span', { class: 'lab store' }, g.title), h('span', { class: 'mu', style: 'margin-left:10px;font-size:16px' }, g.items.length || ''), h('div', { class: 'grow' }),
           h('button', { class: 'btn edit', type: 'button', 'aria-label': 'Add to ' + g.title, onclick: () => addTo(g.id) }, ico('plus', 26, 2.4))),
         h('div', { class: 'scroll js-scroll' },
           g.items.length ? rows(g.items, true) : h('div', { class: 'sub-note' }, 'Nothing needed'),
@@ -100,7 +100,7 @@ export function list() {
       h('div', { class: 'card grow', style: 'padding:4px 8px 12px 20px;display:flex;flex-direction:column;overflow:hidden' },
         h('div', { class: 'scroll js-scroll' },
           blocks.map((g) => [
-            g.title !== null && h('div', { class: 'ghead' }, h('span', { class: 'lab store' }, g.title), h('span', { class: 'mu', style: 'margin-left:10px;font-size:15px' }, g.items.length || ''), h('div', { class: 'grow' }),
+            g.title !== null && h('div', { class: 'ghead' }, h('span', { class: 'lab store' }, g.title), h('span', { class: 'mu', style: 'margin-left:10px;font-size:16px' }, g.items.length || ''), h('div', { class: 'grow' }),
               g.add && h('button', { class: 'btn edit', type: 'button', 'aria-label': 'Add to ' + g.title, onclick: () => addTo(g.id) }, ico('plus', 26, 2.4))),
             g.items.length ? rows(g.items, false) : h('div', { class: 'sub-note' }, 'Nothing needed'),
           ]),

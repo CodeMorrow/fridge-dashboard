@@ -41,7 +41,7 @@ function fatal(text, afterMs) {
   fit();
   stage.style.color = '#E9F0F4';
   app.innerHTML = '';
-  app.appendChild(h('div', { style: 'padding:48px;font-size:34px;line-height:1.4' }, text));
+  app.appendChild(h('div', { style: 'padding:48px;font-size:32px;line-height:1.4' }, text));
   setTimeout(() => location.reload(), afterMs);
 }
 
