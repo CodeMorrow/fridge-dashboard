@@ -1,7 +1,7 @@
 import { get, req } from './api.js';
 import { toast, undoToast, keyOf } from './util.js';
 
-export const S = { st: null, profile: null, skew: 0, offline: false, game: null, srv: null, fixedClock: false, lastNow: null };
+export const S = { st: null, profile: null, skew: 0, offline: false, game: null, season: null, srv: null, fixedClock: false, lastNow: null };
 
 // Subscribers hear 'local' (the user just changed something: redraw at once) or 'bg' (a background refresh: redraw when no finger is down).
 const subs = [];

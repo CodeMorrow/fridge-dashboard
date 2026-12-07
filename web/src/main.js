@@ -8,6 +8,7 @@ import { req } from './api.js';
 import { S, now, init, refresh, subscribe } from './store.js';
 import { N, go, closeSheet } from './nav.js';
 import { wantDark, applyTheme, games } from './theme.js';
+import { seasonFor, SEASONS } from './season.js';
 import { SPRITE } from './weather-icons.js';
 import { home } from './views/home.js';
 import { night } from './views/night.js';
@@ -17,7 +18,7 @@ import { list } from './views/list.js';
 import { keyboard } from './views/keyboard.js';
 import { eventSheet, daySheet, editSheet, dinnerSheet } from './views/sheets.js';
 
-// Dev/demo flags: ?layout=grouped|columns|agenda  ?display=id  ?now=ISO  ?theme=light|dark  ?game=husker|packer  ?view=home|night|month|forecast|list  ?list=groceries|todos
+// Dev/demo flags: ?layout=grouped|columns|agenda  ?display=id  ?now=ISO  ?theme=light|dark  ?game=husker|packer  ?season=christmas|newyear|thanksgiving|valentines|easter|mothers|memorial|fathers|july4|labor|halloween  ?view=home|night|month|forecast|list  ?list=groceries|todos
 const Q = new URLSearchParams(location.search);
 const IDLE_MS = (+Q.get('idle') || 60) * 1000; // ?idle=3 shortens the 60 s auto-return for demos and tests
 document.body.insertAdjacentHTML('afterbegin', SPRITE); // the weather glyphs every <use> points at
@@ -93,6 +94,9 @@ function themeTick() {
 
 N.toggleTheme = () => { manual = { dark: !dark, was: wantDark(now()) }; setDark(!dark); };
 
+// The holiday theme follows the page's own date (so ?now= works); ?season=id forces one for demos.
+const seasonToday = () => (Q.get('season') ? SEASONS[Q.get('season')] || null : seasonFor(keyOf(now())));
+
 // Game-day colors switch on by date: a game from a team's schedule feed, or the profile's hand-typed gameSchedule; with two games
 // the lower priority number wins (?game=husker in the address still forces one for demos).
 function gameToday() {
@@ -114,6 +118,7 @@ function tick() {
   if (k !== dayKey) {
     dayKey = k;
     S.game = gameToday();
+    S.season = seasonToday();
     applyTheme(stage, dark);
     if (N.view === 'home' || N.view === 'night') render();
   }
@@ -148,6 +153,7 @@ async function boot() {
   try { await init(Q.get('display') || 'fridge', Q.get('now')); } catch (e) { fatal('Cannot reach the dashboard server. Trying again…', 10000); return; }
   try {
     S.game = gameToday();
+    S.season = seasonToday();
     if (Q.get('layout')) S.profile.listLayout = { groceries: Q.get('layout'), todos: Q.get('layout') }; // demo: grouped | columns | agenda
     dark = Q.get('theme') ? Q.get('theme') === 'dark' : wantDark(now());
     if (Q.get('theme')) manual = { dark, was: wantDark(now()) };

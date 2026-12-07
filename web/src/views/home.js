@@ -3,8 +3,9 @@ import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go } from '../nav.js';
 import { wico, clock, pill, roundBtn, box, openItems, sortedOpen, staleNote } from './shared.js';
-import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo } from '../theme.js';
+import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint } from '../theme.js';
 import { eventSheet, daySheet } from './sheets.js';
+import { SEASON_ICONS } from '../season-icons.js';
 
 export function chips() {
   const st = S.st, today = keyOf(now());
@@ -25,10 +26,11 @@ function dayCard(k, i, w, events, g, evs, kick) {
   const { shown, hidden } = cardLines(dayEntries(k, evs, g, kick));
   const d = S.st.dinner;
   const dinner = (d.week && d.week[k]) || (i === 0 ? d.tonight : null);
+  const tint = teamTint(g, i === 0);
   // team logos are stickers on the header's top-left corner; with two games the first (priority) team sits in front
-  return h('div', { class: 'card day' + (g.length ? ' game' : ''), style: g.length ? gameStyle(g) : null },
+  return h('div', { class: 'card day' + (tint ? ' game' : ''), style: tint ? gameStyle(g) : null },
     g.length > 1 && gameLogo(g[1], 'stk lo'), g.length > 0 && gameLogo(g[0], 'stk' + (g.length > 1 ? ' two' : '')),
-    h('button', { class: 'btn hd' + (i === 0 ? ' today' : '') + (g.length ? ' game' : '') + (g.length > 1 ? ' split' : ''), type: 'button', onclick: () => go('forecast') },
+    h('button', { class: 'btn hd' + (i === 0 ? ' today' : '') + (tint ? ' game' : '') + (tint && g.length > 1 ? ' split' : ''), type: 'button', onclick: () => go('forecast') },
       h('div', { class: 'dn' }, dayLabel(k)),
       w ? h('div', { class: 'icp' }, wico(dayIcon(w), 34), wico(nightIcon(w), 34)) : h('div', { style: 'height:30px' }),
       h('div', { class: 'tp' }, w ? [deg(w.hi) + ' ', h('span', null, deg(w.lo))] : '–')),
@@ -36,7 +38,7 @@ function dayCard(k, i, w, events, g, evs, kick) {
       shown.map((x) => x.game
         ? h('button', { class: 'btn evb gtags', type: 'button', 'aria-label': longDate(k) + ', ' + gameNames([x.game]) + (x.start ? ' at ' + fmtTime(new Date(x.start)) : ''), onclick: () => daySheet(k, events) },
           x.start && h('div', { class: 't' }, fmtTime(new Date(x.start))),
-          h('span', { class: 'gtag', style: gameStyle([x.game]) }, gameTag(x.game)))
+          h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, gameTag(x.game)))
         : h('button', { class: 'btn evb', type: 'button', onclick: () => eventSheet(x.ev) }, h('div', { class: 't' }, evTime(x.ev)), h('div', { class: 'n' }, x.ev.title))),
       hidden > 0 && h('button', { class: 'btn moreln', type: 'button', onclick: () => daySheet(k, events) }, '+' + hidden + ' more'),
       h('button', { class: 'btn evfill', type: 'button', 'aria-label': longDate(k) + ' details', onclick: () => daySheet(k, events) })), // the empty part of the card opens the day too
@@ -62,6 +64,7 @@ export function home(dark) {
   return h('div', { class: 'screen' },
     h('div', { class: 'hdr' },
       h('h1', null, 'Next 7 days'),
+      S.season && h('span', { class: 'ico season', html: SEASON_ICONS[S.season.id] }), // the holiday's picture, beside the title
       h('div', { class: 'grow hs', style: 'overflow:hidden;margin-left:18px' }, chips(), staleNote()),
       pill('cal', 'Month', () => go('month')),
       pill('cloud', '10-day', () => go('forecast')),

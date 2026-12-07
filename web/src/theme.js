@@ -31,6 +31,8 @@ const teams = () => (S.profile.teams || []).filter((t) => S.profile.gameDay && S
 export const games = (events) => gamesByDay(events, teams(), S.profile.gameSchedule);
 export const isGame = (e) => !!e.team && teams().some((t) => t.id === e.team); // shown as its day's tag, not as a line
 export const gameTag =(id) => S.profile.gameDay[id].tag || S.profile.gameDay[id].label; // "Husker game"
+// Does this day's cell or card get its teams' colors? Not today on a holiday: the holiday's colors win and only the logo sticker stays.
+export const teamTint = (g, isToday) => g.length > 0 && !(S.season && isToday);
 // A team's logo (server/team-logos/<id>.png); it removes itself when the owner has not added one.
 export const gameLogo = (id, cls) => h('img', { class: 'glogo ' + cls, src: '/team-logos/' + id + '.png', alt: '', onerror: (e) => e.target.remove() });
 export const gameNames = (ids) => ids.map(gameTag).join(' and ');
@@ -45,16 +47,21 @@ export const gameStyle = (ids) => {
 const soft = (c, dark) => { const m = dark ? 'dark' : 'light'; return (c.soft && c.soft[m]) || mix(c[m], dark ? '#18222A' : '#FFFFFF', dark ? 0.16 : 0.14); };
 const onOf = (ac) => (contrast(ac, '#FFFFFF') >= contrast(ac, '#0B1220') ? '#FFFFFF' : '#0B1220');
 
-// One accent per theme; a game-day override swaps it (per theme). Neutrals come from CSS (.t-light / .t-dark).
+// One accent per theme; a game-day override swaps it (per theme), and a holiday (S.season, see season.js) beats the game day.
+// Neutrals come from CSS (.t-light / .t-dark); the long holiday seasons warm the light ones.
 // Every team's colors are also set as --gc-<id> / --gs-<id> / --gon-<id> for tinting game days on the week and month.
 export function applyTheme(stage, dark) {
   const g = game();
-  const c = g || S.profile.accent;
+  const c = S.season || g || S.profile.accent;
   const ac = c[dark ? 'dark' : 'light'];
   stage.className = dark ? 't-dark' : 't-light';
   stage.style.setProperty('--ac', ac);
   stage.style.setProperty('--soft', soft(c, dark));
   stage.style.setProperty('--on', onOf(ac));
+  ['bg', 'alt', 'ln', 'mu', 'cb'].forEach((n) => {
+    const v = S.season && !dark && S.season.neutrals && S.season.neutrals[n];
+    if (v) stage.style.setProperty('--' + n, v); else stage.style.removeProperty('--' + n);
+  });
   const gd = S.profile.gameDay || {};
   for (const id in gd) {
     const tc = gd[id][dark ? 'dark' : 'light'];
