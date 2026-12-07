@@ -19,7 +19,7 @@ export function daySheet(k, events) {
   const evs = eventsOn(events, k), dn = (S.st.dinner.week || {})[k];
   // a game day shows its logos after the date and a tag on the game's row, colored as on the week card (holiday tint for today on a holiday)
   const g = games(events)[k] || [], tint = teamTint(g, k === keyOf(now()));
-  const tag = (e) => isGame(e) && h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([e.team]) : null }, gameTag(e.team));
+  const tag = (e) => isGame(e) && evStartKey(e) === k && g.indexOf(e.team) >= 0 && h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([e.team]) : null }, gameTag(e.team));
   openSheet(h('div', { class: 'sheet' },
     h('h2', g.length ? { class: 'hs', style: '--g:16px' } : null, g.length ? [h('span', null, longDate(k))].concat(g.map((id) => gameLogo(id, 'hl'))) : longDate(k)),
     h('div', { class: 'drow' + (dn ? ' set' : '') }, h('span', { class: 'lab' }, 'Dinner'),
