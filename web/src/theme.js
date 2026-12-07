@@ -48,7 +48,7 @@ const soft = (c, dark) => { const m = dark ? 'dark' : 'light'; return (c.soft &&
 const onOf = (ac) => (contrast(ac, '#FFFFFF') >= contrast(ac, '#0B1220') ? '#FFFFFF' : '#0B1220');
 
 // One accent per theme; a game-day override swaps it (per theme), and a holiday (S.season, see season.js) beats the game day.
-// Neutrals come from CSS (.t-light / .t-dark); the long holiday seasons warm the light ones.
+// Neutrals come from CSS (.t-light / .t-dark); the long holiday seasons swap in their own.
 // Every team's colors are also set as --gc-<id> / --gs-<id> / --gon-<id> for tinting game days on the week and month.
 export function applyTheme(stage, dark) {
   const g = game();
@@ -58,8 +58,9 @@ export function applyTheme(stage, dark) {
   stage.style.setProperty('--ac', ac);
   stage.style.setProperty('--soft', soft(c, dark));
   stage.style.setProperty('--on', onOf(ac));
-  ['bg', 'alt', 'ln', 'mu', 'cb'].forEach((n) => {
-    const v = S.season && !dark && S.season.neutrals && S.season.neutrals[n];
+  const sn = S.season && S.season[dark ? 'darkNeutrals' : 'neutrals'];
+  ['bg', 'sf', 'alt', 'ln', 'mu', 'cb'].forEach((n) => {
+    const v = sn && sn[n];
     if (v) stage.style.setProperty('--' + n, v); else stage.style.removeProperty('--' + n);
   });
   const gd = S.profile.gameDay || {};
