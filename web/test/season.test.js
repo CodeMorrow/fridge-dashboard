@@ -102,7 +102,7 @@ test('today on a holiday keeps its logo but not its team colors; other days and 
   S.season = null;
 });
 
-test('every theme is readable: text on the accent, accent on its tint, the page and a card, muted text on the tint, 4.5:1 or better', () => {
+test('every theme is readable: text on the accent, accent on its tint, the page and a card, muted text on the tint and a card, 4.5:1 or better', () => {
   const lum = (x) => { const c = [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
   const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
   const base = { false: { bg: '#EEF1F6', sf: '#FFFFFF', mu: '#4C586C' }, true: { bg: '#0E1519', sf: '#18222A', mu: '#A5B3BD' } }; // the .t-light / .t-dark values in app.css
@@ -118,6 +118,7 @@ test('every theme is readable: text on the accent, accent on its tint, the page 
     assert.ok(ratio(p['--ac'], bg) >= 4.5, what + ' accent on page');
     assert.ok(ratio(p['--ac'], sf) >= 4.5, what + ' accent on a card');
     assert.ok(ratio(mu, p['--soft']) >= 4.5, what + ' muted on tint');
+    assert.ok(ratio(mu, sf) >= 4.5, what + ' muted on a card');
   }
   S.season = null;
 });
