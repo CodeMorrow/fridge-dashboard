@@ -227,6 +227,13 @@ try {
   await sleep(4500); // beyond 3x: someone really left
   ok('keyboard: an abandoned draft is dropped after a longer idle time', (await ev(`!document.querySelector('.kbd') && !!document.querySelector('.week')`)));
 
+  // ---------- night: the holiday picture sits right of the clock, clear of its widest time
+  await open('/?theme=dark&view=night&season=christmas&now=2026-10-21T12:59');
+  await wait(`!!document.querySelector('.js-t') && document.querySelector('.js-t').textContent.length > 0`, 'night clock');
+  ok('night: a holiday shows its picture, clear of the clock at 12:59', (await ev(`(() => { const p = document.querySelector('.ico.season.night svg'); if (!p) return false; const r = p.getBoundingClientRect(), ap = document.querySelector('.js-ap').getBoundingClientRect(); return r.width > 140 && ap.right < r.left; })()`)));
+  await open('/?theme=dark&view=night');
+  ok('night: no holiday, no picture', (await ev(`!!document.querySelector('.bigclock') && !document.querySelector('.ico.season')`)));
+
   // ---------- data the page doesn't expect: the state without any weather section must not blank a screen
   await patchState((body) => { delete body.weather; });
   await open('/?view=forecast');
