@@ -3,7 +3,7 @@ import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go } from '../nav.js';
 import { wico, clock, pill, roundBtn, box, openItems, sortedOpen, staleNote } from './shared.js';
-import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo } from '../theme.js';
+import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint } from '../theme.js';
 import { eventSheet, daySheet } from './sheets.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
@@ -26,8 +26,7 @@ function dayCard(k, i, w, events, g, evs, kick) {
   const { shown, hidden } = cardLines(dayEntries(k, evs, g, kick));
   const d = S.st.dinner;
   const dinner = (d.week && d.week[k]) || (i === 0 ? d.tonight : null);
-  // On a holiday the whole screen wears the holiday's colors, so today's game keeps its logo sticker but not its team colors.
-  const tint = g.length && !(S.season && i === 0);
+  const tint = teamTint(g, i === 0);
   // team logos are stickers on the header's top-left corner; with two games the first (priority) team sits in front
   return h('div', { class: 'card day' + (tint ? ' game' : ''), style: tint ? gameStyle(g) : null },
     g.length > 1 && gameLogo(g[1], 'stk lo'), g.length > 0 && gameLogo(g[0], 'stk' + (g.length > 1 ? ' two' : '')),

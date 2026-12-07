@@ -31,6 +31,8 @@ const teams = () => (S.profile.teams || []).filter((t) => S.profile.gameDay && S
 export const games = (events) => gamesByDay(events, teams(), S.profile.gameSchedule);
 export const isGame = (e) => !!e.team && teams().some((t) => t.id === e.team); // shown as its day's tag, not as a line
 export const gameTag =(id) => S.profile.gameDay[id].tag || S.profile.gameDay[id].label; // "Husker game"
+// Does this day's cell or card get its teams' colors? Not today on a holiday: the holiday's colors win and only the logo sticker stays.
+export const teamTint = (g, isToday) => g.length > 0 && !(S.season && isToday);
 // A team's logo (server/team-logos/<id>.png); it removes itself when the owner has not added one.
 export const gameLogo = (id, cls) => h('img', { class: 'glogo ' + cls, src: '/team-logos/' + id + '.png', alt: '', onerror: (e) => e.target.remove() });
 export const gameNames = (ids) => ids.map(gameTag).join(' and ');

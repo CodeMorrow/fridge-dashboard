@@ -3,7 +3,7 @@ import { now, calendar } from '../store.js';
 import { N, go } from '../nav.js';
 import { clock, pill, roundBtn } from './shared.js';
 import { daySheet } from './sheets.js';
-import { games, isGame, gameTag, gameNames, gameStyle, gameLogo } from '../theme.js';
+import { games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint } from '../theme.js';
 
 const short = (e) => (e.allDay ? e.title : fmtTime(new Date(e.start)).replace(/ [AP]M/, '') + ' ' + e.title);
 const shiftMonth = (ym, n) => { const t = (+ym.slice(0, 4)) * 12 + (+ym.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + pad((t % 12) + 1); };
@@ -40,13 +40,14 @@ export function month() {
     const evs = out ? [] : params.byDay[k] || [];
     const g = out ? [] : params.games[k] || [];
     const { lines, more } = monthCell(rows, k, evs, g, params.kick);
-    cells.push(h('button', { class: 'btn cell' + (out ? ' out' : '') + (k === today ? ' today' : '') + (g.length ? ' game' : ''), style: g.length ? gameStyle(g) : null,
+    const tint = teamTint(g, k === today); // a holiday's colors beat the team's on that day; the logos stay
+    cells.push(h('button', { class: 'btn cell' + (out ? ' out' : '') + (k === today ? ' today' : '') + (tint ? ' game' : ''), style: tint ? gameStyle(g) : null,
       type: 'button', 'aria-label': longDate(k) + (g.length ? ', ' + gameNames(g) : '') + (evs.length ? ', ' + evs.length + (evs.length === 1 ? ' event' : ' events') : ''), onclick: () => daySheet(k, events) },
       h('span', { class: 'ci' },
       h('span', { class: 'num' + (k === today ? ' today' : '') }, dayNum(k)),
       g.length > 0 && h('span', { class: 'ml' }, g.map((id) => gameLogo(id, 'mlg'))),
       lines.map((x) => x.game
-        ? h('span', { class: 'ev gtag', style: gameStyle([x.game]) }, (x.start ? fmtTime(new Date(x.start)).replace(/ [AP]M/, '') + ' ' : '') + gameTag(x.game))
+        ? h('span', { class: 'ev gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, (x.start ? fmtTime(new Date(x.start)).replace(/ [AP]M/, '') + ' ' : '') + gameTag(x.game))
         : h('span', { class: 'ev' }, short(x.ev))),
       more > 0 && h('span', { class: 'more' }, '+' + more + ' more'))));
   }

@@ -2,7 +2,7 @@ import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S } from '../src/store.js';
-import { applyTheme } from '../src/theme.js';
+import { applyTheme, teamTint } from '../src/theme.js';
 import { SEASONS, seasonIdFor, seasonFor } from '../src/season.js';
 import { SEASON_ICONS } from '../src/season-icons.js';
 import { HOLIDAYS } from '../../server/src/holidays.js';
@@ -86,4 +86,15 @@ test('a holiday sets the accent (beating a game day) and warms the light neutral
   applyTheme(s, false);
   assert.equal(s.style.p['--ac'], '#D0112B');
   S.game = null;
+});
+
+test('today on a holiday keeps its logo but not its team colors; other days and non-holidays keep them', () => {
+  S.season = null;
+  assert.equal(teamTint(['husker'], true), true); // game day, no holiday
+  assert.equal(teamTint([], true), false); // no game
+  S.season = SEASONS.christmas;
+  assert.equal(teamTint(['husker'], true), false); // today on a holiday: the holiday's colors
+  assert.equal(teamTint(['husker'], false), true); // a later day's game card keeps its team colors
+  assert.equal(teamTint([], false), false);
+  S.season = null;
 });
