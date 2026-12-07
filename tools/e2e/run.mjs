@@ -231,7 +231,7 @@ try {
   await open('/?theme=dark&view=night&season=christmas&now=2026-10-21T12:59');
   await wait(`!!document.querySelector('.js-t') && document.querySelector('.js-t').textContent.length > 0`, 'night clock');
   ok('night: a holiday shows its picture, clear of the clock at 12:59', (await ev(`(() => { const p = document.querySelector('.ico.season.night svg'); if (!p) return false; const r = p.getBoundingClientRect(), ap = document.querySelector('.js-ap').getBoundingClientRect(); return r.width > 140 && ap.right < r.left; })()`)));
-  await open('/?theme=dark&view=night');
+  await open('/?theme=dark&view=night&now=2026-10-21T12:00'); // a date with no holiday, whatever the real date is
   ok('night: no holiday, no picture', (await ev(`!!document.querySelector('.bigclock') && !document.querySelector('.ico.season')`)));
 
   // ---------- data the page doesn't expect: the state without any weather section must not blank a screen
