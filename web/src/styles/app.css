@@ -131,6 +131,7 @@ svg { flex: none; }
 .gtag { background: var(--gc); color: var(--gon); border-radius: 8px; padding: 3px 10px; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .gtag.th { background: var(--soft); color: var(--ac); } /* today's game on a holiday: the holiday's tint, the logo sticker carries the team */
 .ev.gtag { padding: 3px 8px; }
+.nrow .gtag { flex: none; margin-right: 16px; } /* the day sheet's game row */
 .ico.season.night { position: absolute; right: 8px; top: 12px; } /* night: the holiday picture large in the corner right of the clock (12:59 PM still clears it) */
 .ico.season.night svg { width: 150px; height: 150px; }
 .ico.season svg { width: 44px; height: 44px; } /* the holiday picture beside the title (a Noto drawing, see tools/season-icons) */

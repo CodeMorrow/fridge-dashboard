@@ -148,6 +148,12 @@ try {
   ok('month: day sheet rows are visible (body not collapsed to 0 height)', (await ev(`document.querySelector('.sheet .nrow').getBoundingClientRect().height > 20 && document.querySelector('.sheet .sbody').getBoundingClientRect().height > 100`)));
   await ev(`document.querySelector('.sheet .nrow').click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Pediatrician'`, 'Pediatrician sheet');
   ok('month: event sheet shows Pediatrician', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'Pediatrician');
+  await open('/?view=month');
+  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Saturday, October 31')).click()`); await wait(`document.querySelectorAll('.sheet h2 .glogo').length === 2`, 'game day sheet');
+  ok('month: a game day sheet shows both team logos and a tag on each game row', (await ev(`[...document.querySelectorAll('.sheet .nrow .gtag')].map((t) => t.textContent).join()`)) === 'Husker game,Packer game');
+  await open('/?view=month&now=2026-10-31T10:00&season=christmas');
+  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Saturday, October 31')).click()`); await wait(`document.querySelectorAll('.sheet .nrow .gtag').length === 2`, 'holiday game day sheet');
+  ok('month: today\'s game tags on a holiday take the holiday tint', (await ev(`[...document.querySelectorAll('.sheet .nrow .gtag')].every((t) => t.classList.contains('th'))`)));
   // ---------- dinner: add, change and remove from the day sheet
   const dinnerOn = async (d) => ((await (await fetch(`${base}/api/state`)).json()).dinner.week || {})[d];
   await open('/?view=month');
@@ -189,7 +195,7 @@ try {
     return st.length <= n && st.every((s) => { const r = s.getBoundingClientRect(); return r.top >= hb + 1 && (r.right <= dn.left || r.bottom <= dn.top || r.left >= dn.right); });
   }))()`)));
   await ev(`${col('Sat 24')}.querySelector('.gtags').click()`); await wait(`document.querySelectorAll('.sheet .nrow').length > 0`, 'day sheet');
-  ok('game day: the day sheet still lists the game with its real title and time', (await ev(`[...document.querySelectorAll('.sheet .nrow')].some((r) => r.textContent === '7:00 PMNebraska vs. Iowa')`)));
+  ok('game day: the day sheet still lists the game with its real title and time, after its tag', (await ev(`[...document.querySelectorAll('.sheet .nrow')].some((r) => r.textContent === '7:00 PMHusker gameNebraska vs. Iowa')`)));
   await open('/?view=month');
   const cell = (aria) => ev(`(() => { const c = [...document.querySelectorAll('.cell')].find((x) => x.getAttribute('aria-label').startsWith(${JSON.stringify(aria)})); return c && { bg: getComputedStyle(c).backgroundImage, tags: [...c.querySelectorAll('.gtag')].map((t) => t.textContent), text: c.textContent }; })()`);
   const m24 = await cell('Saturday, October 24, Husker game');
