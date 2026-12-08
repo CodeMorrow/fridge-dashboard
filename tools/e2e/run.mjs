@@ -69,6 +69,7 @@ try {
   // ---------- home, navigation, theme
   await open('/?view=home');
   ok('home: 7 day columns', (await ev(`document.querySelectorAll('.day').length`)) === 7);
+  ok('home: today\'s card says "Today" before its date, and only today\'s', (await ev(`[...document.querySelectorAll('.day .dn')].map((d) => d.textContent).join()`)) === 'Today · Wed 21,Thu 22,Fri 23,Sat 24,Sun 25,Mon 26,Tue 27');
   const hdBottoms = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom))`);
   ok('home: every day header ends at the same line (game days have a thicker border)', new Set(hdBottoms).size === 1, JSON.stringify(hdBottoms));
   await ev(`document.querySelector('.lcard .mini button').click()`); await until(async () => (await byName('Milk')).checked, 10000, 'Milk checked on server');
@@ -230,6 +231,7 @@ try {
   ok('game day: in the dark theme a two-game header (team stripe on top) still ends at the same line as the others', darkSplit.some((x) => x.endsWith('s')) && new Set(darkSplit.map((x) => x.replace('s', ''))).size === 1, JSON.stringify(darkSplit));
   await unpatch();
   await open('/?view=home&now=2026-10-24T09:00:00-05:00');
+  ok('game day: on a game day that is today the card still says "Today · Sat 24", on one line', (await ev(`(() => { const d = document.querySelector('.day .dn'); return d.textContent === 'Today · Sat 24' && d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().height < 30; })()`)));
   c = await colInfo('Sun 25');
   ok('game day: on the day the whole screen takes the team accent and the chip shows', (await accent()) === '#E41C38' && (await ev(`[...document.querySelectorAll('.hdr .chip')].some((x) => x.textContent === 'Husker game day')`)));
   ok('game day: the other team\'s later game stays tinted in its own color', c.game && c.bg.includes(PACKER) && c.tags.join() === 'Packer game');
