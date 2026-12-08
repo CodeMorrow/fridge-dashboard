@@ -40,6 +40,7 @@ svg { flex: none; }
 .day { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative; } /* not clipped: the team sticker overhangs the corner */
 .hd { background: var(--alt); color: var(--tx); padding: 12px 6px; text-align: center; width: 100%; display: block; border-radius: 18px 18px 0 0; }
 .hd.today { background: var(--ac); color: var(--on); }
+.day.game .hd { padding-top: 11px; } /* the game card's 2px border (1px elsewhere) would push its header 1px lower */
 .hd .dn { font-size: 18px; font-weight: 700; }
 .ico { display: flex; }
 .wi { fill: currentColor; stroke: none; --sunc: #f0b429; --rainc: #4aa3df; --boltc: #f0b429; }
@@ -116,7 +117,7 @@ svg { flex: none; }
 .cell.game { padding: 7px; }
 .hd.game { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%); color: var(--gon); }
 /* dark theme: white text would sit on the yellow half, so the split header keeps its neutral color with a split stripe on top */
-.t-dark .hd.split { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) top / 100% 8px no-repeat, var(--alt); color: var(--tx); padding-top: 20px; }
+.t-dark .hd.split { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) top / 100% 8px no-repeat, var(--alt); color: var(--tx); padding-top: 11px; } /* 11px like every game header; the text still clears the 8px stripe */
 .glogo { object-fit: contain; flex: none; }
 .glogo.hl { width: 44px; height: 44px; }
 /* die-cut team sticker over a day card's top-left corner; the disc is a gradient, not border-radius, which would clip a square logo's corners */
