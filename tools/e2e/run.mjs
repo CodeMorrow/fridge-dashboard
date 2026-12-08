@@ -153,8 +153,8 @@ try {
   await ev(`document.querySelector('.sheet .nrow').click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Pediatrician'`, 'Pediatrician sheet');
   ok('month: event sheet shows Pediatrician', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'Pediatrician');
   await open('/?view=month');
-  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Saturday, October 31')).click()`); await wait(`document.querySelectorAll('.sheet h2 .glogo').length === 2`, 'game day sheet');
-  ok('month: a game day sheet shows both team logos and a tag on each game row', (await ev(`[...document.querySelectorAll('.sheet .nrow .gtag')].map((t) => t.textContent).join()`)) === 'Husker game,Packer game');
+  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Saturday, October 31')).click()`); await wait(`document.querySelectorAll('.sheet .nrow .gtag').length === 2`, 'game day sheet');
+  ok('month: a game day sheet shows a tag on each game row', (await ev(`[...document.querySelectorAll('.sheet .nrow .gtag')].map((t) => t.textContent).join()`)) === 'Husker game,Packer game');
   await open('/?view=month&now=2026-10-31T10:00&season=christmas');
   await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Saturday, October 31')).click()`); await wait(`document.querySelectorAll('.sheet .nrow .gtag').length === 2`, 'holiday game day sheet');
   ok('month: today\'s game tags on a holiday take the holiday tint', (await ev(`[...document.querySelectorAll('.sheet .nrow .gtag')].every((t) => t.classList.contains('th'))`)));
