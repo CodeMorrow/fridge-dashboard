@@ -177,9 +177,9 @@ raw = {n: load(n) for n in NAMES}
 rl = {n: roles(n, raw[n]) for n in NAMES}
 
 
-def crescent(cx, cy, r, k=1):
-    """outline of a crescent: the circle (cx, cy, r) minus a smaller one shifted up and right (k=-1: down and left), as one closed path"""
-    c2x, c2y, r2 = cx + k * .525 * r, cy - k * .35 * r, .875 * r
+def crescent(cx, cy, r):
+    """outline of a crescent: the circle (cx, cy, r) minus a smaller one shifted up and right, as one closed path"""
+    c2x, c2y, r2 = cx + .525 * r, cy - .35 * r, .875 * r
     dx, dy = c2x - cx, c2y - cy; d = math.hypot(dx, dy)
     a = (r * r - r2 * r2 + d * d) / (2 * d); h = math.sqrt(r * r - a * a)
     mx, my = cx + a * dx / d, cy + a * dy / d
@@ -216,8 +216,8 @@ def symbol(n, night=None):
         body += (f'<mask id="wm-{night or n}" maskUnits="userSpaceOnUse" x="-5" y="-5" width="40" height="40"><rect x="-5" y="-5" width="40" height="40" fill="#fff"/>'
                  f'<path transform="{sil}" d="{raw["cloud"][0]["d"]}" fill="#000" stroke="#000" stroke-width="{GAP}" stroke-linejoin="round"/></mask>')
         if hole: body += f'<clipPath id="wc-{night or n}"><path clip-rule="evenodd" d="M-5 -5H35V35H-5Z{hole}"/></clipPath>'
-        # behind a cloud the crescent opens toward it and sits a little further out, so its full curve shows above the cloud
-        if night: body += MOON.format(d=crescent(cx + 1, cy - 1, ro + .6, -1), w=f'{ro - ri + .1:.2f}', m=f' mask="url(#wm-{night})"')
+        # behind a cloud the crescent sits further out and a little larger than the sun, so its lit curve clears the cloud
+        if night: body += MOON.format(d=crescent(cx + 3, cy - 3, ro * 1.15), w=f'{ro - ri + .1:.2f}', m=f' mask="url(#wm-{night})"')
         else: body += (f'<circle mask="url(#wm-{n})" cx="{cx:.2f}" cy="{cy:.2f}" r="{(ro + ri) / 2:.2f}" fill="none" stroke-width="{ro - ri + .1:.2f}" style="stroke:var(--sunc)"/>')
         g = f'<g transform="{xf}">' + ''.join(f'<path d="{d}"/>' for d in cloud) + '</g>'
         body += f'<g clip-path="url(#wc-{night or n})">{g}</g>' if hole else g
