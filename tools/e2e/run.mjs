@@ -79,6 +79,7 @@ try {
   const tooSmall = await ev(`(() => { const bad = []; for (const sel of ['.evb', '.moreln', '.gtags', '.lhead', '.hd', '.pill', '.round', '.lcard .mini .btn', '.cell']) for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.height && r.height < 55.5) bad.push(sel + ' ' + Math.round(r.height)); } return bad; })()`);
   ok('home: tap targets are at least 56 px high', tooSmall.length === 0, tooSmall.slice(0, 4).join(', '));
   ok('home: checkboxes are 44 px', (await ev(`[...document.querySelectorAll('.cb')].every((e) => e.getBoundingClientRect().width >= 43.5)`)));
+  ok('home: list labels (Groceries, To do) are as big as their items, bold, in the text color', (await ev(`(() => { const l = [...document.querySelectorAll('.lhead .lab')], size = getComputedStyle(document.querySelector('.mini .txt')).fontSize; const p = l[0].appendChild(document.createElement('i')); p.style.color = 'var(--tx)'; const tx = getComputedStyle(p).color; p.remove(); return l.length === 2 && l.every((e) => { const s = getComputedStyle(e); return s.fontSize === size && s.fontWeight === '700' && s.color === tx; }); })()`)));
 
   ok('home: long event titles are cut after two lines', (await ev(`(() => { const n = document.querySelector('.evb .n'); const s = getComputedStyle(n); return s.webkitLineClamp === '2' && s.overflow === 'hidden'; })()`)));
 

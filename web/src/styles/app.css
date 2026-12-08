@@ -71,6 +71,7 @@ svg { flex: none; }
 .lcard { flex: 1 1 0; min-width: 0; padding: 4px 20px 8px; box-sizing: border-box; overflow: hidden; }
 .lhead { display: flex; justify-content: space-between; align-items: center; width: 100%; height: 56px; }
 .lhead span + span { font-size: 16px; font-weight: 700; color: var(--ac); }
+.lhead .lab { font-size: 20px; font-weight: 700; color: var(--tx); } /* "Groceries", "To do" on home: as big as the items under them */
 .mini { display: flex; flex-wrap: wrap; }
 .mini .btn { width: 50%; box-sizing: border-box; display: flex; align-items: center; min-height: 56px; }
 .mini .btn > * + * { margin-left: 12px; }
