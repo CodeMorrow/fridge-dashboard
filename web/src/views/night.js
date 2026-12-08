@@ -6,19 +6,24 @@ import { wico, openItems, staleNote } from './shared.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
 // Simple, dark idle layout. Next up = what's left today, else "Coming up": the next three days grouped by date,
-// an empty day folded into its date line. At most ROWS event rows; the rest become "+N more".
+// an empty day folded into its date line. Both fill the space of 4 rows + "+N more" (5 rows at the 1280x720 stage).
 const ROWS = 4;
+// shortcut: room is counted in half rows (an .nrow is 57px, an .nday date line about 27px); measure the DOM if either grows.
+const ROOM = 2 * (ROWS + 1);
 function nextUp(d) {
   const today = keyOf(d), ev = S.st.calendar.events;
   const left = (bucketByDay(ev, today, today)[today] || []).filter((e) => e.allDay || new Date(e.end) > d);
   if (left.length) return { label: 'Next up · Later today', rows: (left.length <= ROWS ? left : left.slice(0, ROWS - 1)).map(evRow), more: left.length <= ROWS ? 0 : left.length - ROWS + 1 };
   const from = addKey(today, 1), byDay = bucketByDay(ev, from, addKey(today, 3));
-  const rows = []; let n = 0, more = 0;
-  [0, 1, 2].forEach((i) => {
-    const k = addKey(from, i), list = byDay[k] || [], date = (i ? '' : 'Tomorrow, ') + DAYS[dow(k)] + ' ' + monthDay(k);
-    if (n >= ROWS) { more += list.length; return; }
-    rows.push(h('div', { class: 'nday' }, list.length ? date : date + ' · nothing planned'));
-    list.forEach((e) => { if (n < ROWS) { rows.push(evRow(e)); n++; } else more++; });
+  const days = [0, 1, 2].map((i) => { const k = addKey(from, i); return { date: (i ? '' : 'Tomorrow, ') + DAYS[dow(k)] + ' ' + monthDay(k), list: byDay[k] || [] }; });
+  const all = days.reduce((n, x) => n + 1 + 2 * x.list.length, 0) <= ROOM; // everything fits: no "+N more" needed
+  let room = all ? ROOM : ROOM - 2, more = 0;
+  const rows = [];
+  days.forEach((x) => {
+    if (more || room < (x.list.length ? 3 : 1)) { more += x.list.length; return; } // a day was cut short, or no room for its date line and a row
+    rows.push(h('div', { class: 'nday' }, x.list.length ? x.date : x.date + ' · nothing planned'));
+    room -= 1;
+    x.list.forEach((e) => { if (room >= 2) { rows.push(evRow(e)); room -= 2; } else more++; });
   });
   return { label: 'Coming up', rows, more };
 }
