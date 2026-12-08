@@ -178,9 +178,15 @@ try {
   ok('home: today with no dinner shows "+ Add dinner" at the bottom of its card, and no other day does', (await ev(`(() => { const d = [...document.querySelectorAll('.day')]; const a = d[0].querySelector('.dinner.add'); return !!a && a.textContent === '+ Add dinner' && d[0].lastElementChild === a && d.slice(1).every((x) => !x.querySelector('.dinner.add')); })()`)));
   await ev(`document.querySelector('.day .dinner.add').click()`); await wait(`!!document.querySelector('.sheet .input')`, 'dinner sheet from the card');
   ok('home: "+ Add dinner" opens the dinner picker for today', (await ev(`document.querySelector('.sheet').textContent`)).includes('Wednesday, October 21'));
-  await fetch(base + '/api/dinner/2026-10-21', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ name: 'Chili' }) });
-  await open('/?view=home');
-  ok('home: once today has a dinner, the dinner strip takes the place of "+ Add dinner"', (await ev(`(() => { const c = document.querySelector('.day'); return !c.querySelector('.dinner.add') && c.querySelector('.dinner').textContent === 'DinnerChili'; })()`)));
+  await clickText('Cancel', '.sheet .act'); await sleep(300);
+  ok('home: Cancel in the dinner picker opened from the card goes back to the week, not to a day sheet', (await ev(`!document.querySelector('.sheet') && document.querySelectorAll('.day').length === 7`)));
+  await ev(`document.querySelector('.day .dinner.add').click()`); await wait(`!!document.querySelector('.sheet .input')`, 'dinner sheet from the card again');
+  await clickText('Type a dinner…', '.sheet .input'); await wait(`!!document.querySelector('.kbd')`, 'keyboard');
+  for (const k of ['C', 'h', 'i', 'l', 'i']) await clickText(k, '.key');
+  await clickText('Done', '.key'); await wait(`!!document.querySelector('.sheet .input')`, 'dinner sheet after the keyboard');
+  await clickText('Save', '.sheet .act'); await wait(`!document.querySelector('.sheet') && !!document.querySelector('.day .dinner:not(.add)')`, 'week with the new dinner');
+  ok('home: Save from the card (after a trip to the keyboard) goes back to the week, and the dinner strip takes the place of "+ Add dinner"', (await ev(`(() => { const c = document.querySelector('.day'); return !document.querySelector('.sheet') && !c.querySelector('.dinner.add') && c.querySelector('.dinner').textContent === 'DinnerChili'; })()`)));
+  await until(async () => (await dinnerOn('2026-10-21')) === 'Chili', 10000, 'card dinner on the server');
   await fetch(base + '/api/dinner/2026-10-21', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ name: '' }) });
   await open('/?view=home');
   const before = await ev(`document.getElementById('stage').className`);

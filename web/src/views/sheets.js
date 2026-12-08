@@ -31,19 +31,20 @@ export function daySheet(k, events) {
     closeBtn()));
 }
 
-// Pick or type a dinner for a day. Save, Cancel and Remove all return to the day sheet. `draft` carries the choice across a trip to the keyboard.
-export function dinnerSheet(k, events, draft) {
+// Pick or type a dinner for a day. Save, Cancel and Remove all return to where it was opened from: `back` (the day sheet unless given).
+// `draft` carries the choice across a trip to the keyboard, and `back` goes along with it.
+export function dinnerSheet(k, events, draft, back) {
   const old = (S.st.dinner.week || {})[k] || '';
   const d = draft || { name: old };
   let scrim;
   const redraw = () => scrim.replaceChild(build(), scrim.firstChild);
-  const back = () => daySheet(k, events);
+  back = back || (() => daySheet(k, events));
   function build() {
     const here = { view: N.view, params: N.params };
     const openKeyboard = () => go('keyboard', {
       title: 'Dinner', text: d.name, goLabel: 'Done',
-      onDone: (t) => { go(here.view, here.params); dinnerSheet(k, events, { name: t }); },
-      onCancel: () => { go(here.view, here.params); dinnerSheet(k, events, d); },
+      onDone: (t) => { go(here.view, here.params); dinnerSheet(k, events, { name: t }, back); },
+      onCancel: () => { go(here.view, here.params); dinnerSheet(k, events, d, back); },
     });
     const recent = (S.st.dinner.recent || []).slice();
     if (d.name && recent.indexOf(d.name) < 0) recent.unshift(d.name); // a typed name shows as the selected chip
