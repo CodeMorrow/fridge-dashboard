@@ -222,7 +222,7 @@ svg { flex: none; }
 .lrow.compact .main > * + * { margin-left: 14px; }
 .sub-note { font-size: 18px; color: var(--mu); padding: 4px 0 10px 4px; }
 
-.lab.store { font-weight: 700; }
+.lab.store { font-weight: 700; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } /* a long store name is cut, never pushes the + button off the card */
 
 /* a tap should look like something happened, even before the answer arrives */
 .btn:active { opacity: .65; }
