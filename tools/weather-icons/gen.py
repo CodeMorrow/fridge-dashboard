@@ -7,6 +7,8 @@
 Each wi-*.svg is one path made of several subpaths (cloud, sun rays, drops). This splits them so the page can color the
 parts (CSS variables --sunc, --rainc, --boltc), and redraws the sun ring as a real circle behind the cloud (a mask hides it
 where the cloud is, with a small gap), because in the originals the ring and the cloud outline are one merged contour.
+Night icons are drawn the same way from their day twin, with an outlined crescent moon in place of the sun; the clear-night
+moon is that crescent alone (the set's own moons are a bitten disc).
 Standard library only. The result is deterministic; the icon name table that picks a symbol is GLYPH in web/src/icons.js."""
 import json, math, re, sys
 
@@ -23,7 +25,12 @@ FIT = {'day-cloudy-high': 1, 'day-sunny-overcast': 3}  # which subpath of the da
 RING_GUESS = {'day-sunny-overcast': (15.1, 12.6, 6.1, 4.2), 'day-cloudy-high': (17.4, 15.6, 4.2, 2.5)}
 RING_STD = (17.3, 12.1, 5.8, 4.2)
 GAP = 1.7  # the sun stops this far (half of it each side) from the cloud outline
-NAMES = sorted(set(SYMBOLS) | set(TWIN.values()))
+# each night icon is its day twin with the sun swapped for a crescent moon (rays dropped), so cloud, drops and gaps match
+NIGHT = {'night-alt-partly-cloudy': 'day-sunny-overcast', 'night-alt-cloudy': 'day-cloudy', 'night-alt-cloudy-high': 'day-cloudy-high',
+         'night-fog': 'day-fog', 'night-alt-sprinkle': 'day-sprinkle', 'night-alt-rain': 'day-rain', 'night-alt-rain-wind': 'day-rain-wind',
+         'night-alt-sleet': 'day-sleet', 'night-alt-showers': 'day-showers', 'night-alt-thunderstorm': 'day-thunderstorm',
+         'night-alt-sleet-storm': 'day-sleet-storm', 'night-alt-snow': 'day-snow'}
+NAMES = sorted((set(SYMBOLS) - set(NIGHT) - {'night-clear'}) | set(TWIN.values()))
 
 
 def parse(d):
@@ -170,8 +177,25 @@ raw = {n: load(n) for n in NAMES}
 rl = {n: roles(n, raw[n]) for n in NAMES}
 
 
-def symbol(n):
+def crescent(cx, cy, r):
+    """outline of a crescent: the circle (cx, cy, r) minus a smaller one shifted up and right, as one closed path"""
+    c2x, c2y, r2 = cx + .525 * r, cy - .35 * r, .875 * r
+    dx, dy = c2x - cx, c2y - cy; d = math.hypot(dx, dy)
+    a = (r * r - r2 * r2 + d * d) / (2 * d); h = math.sqrt(r * r - a * a)
+    mx, my = cx + a * dx / d, cy + a * dy / d
+    p1, p2 = (mx + h * dy / d, my - h * dx / d), (mx - h * dy / d, my + h * dx / d)
+    return f'M{p1[0]:.2f} {p1[1]:.2f}A{r:.2f} {r:.2f} 0 1 0 {p2[0]:.2f} {p2[1]:.2f}A{r2:.2f} {r2:.2f} 0 0 1 {p1[0]:.2f} {p1[1]:.2f}Z'
+
+
+MOON = '<path d="{d}" fill="none" stroke="currentColor" stroke-width="{w}" stroke-linejoin="round"{m}/>'
+
+
+def symbol(n, night=None):
+    if n == 'night-clear':
+        return f'<symbol id="w-{n}" viewBox="0 0 30 30">' + MOON.format(d=crescent(15, 15, 8), w=1.7, m='') + '</symbol>'
+    if n in NIGHT: return symbol(NIGHT[n], n)
     items, shapes, hole, over, body = raw[n], rl[n], '', '', ''
+    if night: shapes = [[d, c] for d, c in shapes if c != 'sun']
     if n in TWIN:
         t = TWIN[n]; cx, cy, ro, ri = ring(items, n)
         dx = items[0]['bb'][0] - raw[t][0]['bb'][0]
@@ -189,12 +213,14 @@ def symbol(n):
             b = bolt(items); hole += b; over += f'<path style="fill:var(--boltc);stroke:var(--boltc)" stroke-width=".5" stroke-linejoin="round" d="{b}"/>'
         if 'rain-wind' in n:
             s_ = streak(items); hole += s_; over += f'<path style="fill:var(--rainc);stroke:var(--rainc)" stroke-width=".4" stroke-linejoin="round" d="{s_}"/>'
-        body += (f'<mask id="wm-{n}" maskUnits="userSpaceOnUse" x="-5" y="-5" width="40" height="40"><rect x="-5" y="-5" width="40" height="40" fill="#fff"/>'
+        body += (f'<mask id="wm-{night or n}" maskUnits="userSpaceOnUse" x="-5" y="-5" width="40" height="40"><rect x="-5" y="-5" width="40" height="40" fill="#fff"/>'
                  f'<path transform="{sil}" d="{raw["cloud"][0]["d"]}" fill="#000" stroke="#000" stroke-width="{GAP}" stroke-linejoin="round"/></mask>')
-        if hole: body += f'<clipPath id="wc-{n}"><path clip-rule="evenodd" d="M-5 -5H35V35H-5Z{hole}"/></clipPath>'
-        body += (f'<circle mask="url(#wm-{n})" cx="{cx:.2f}" cy="{cy:.2f}" r="{(ro + ri) / 2:.2f}" fill="none" stroke-width="{ro - ri + .1:.2f}" style="stroke:var(--sunc)"/>')
+        if hole: body += f'<clipPath id="wc-{night or n}"><path clip-rule="evenodd" d="M-5 -5H35V35H-5Z{hole}"/></clipPath>'
+        # behind a cloud the crescent sits further out and a little larger than the sun, so its lit curve clears the cloud
+        if night: body += MOON.format(d=crescent(cx + 3, cy - 3, ro * 1.15), w=f'{ro - ri + .1:.2f}', m=f' mask="url(#wm-{night})"')
+        else: body += (f'<circle mask="url(#wm-{n})" cx="{cx:.2f}" cy="{cy:.2f}" r="{(ro + ri) / 2:.2f}" fill="none" stroke-width="{ro - ri + .1:.2f}" style="stroke:var(--sunc)"/>')
         g = f'<g transform="{xf}">' + ''.join(f'<path d="{d}"/>' for d in cloud) + '</g>'
-        body += f'<g clip-path="url(#wc-{n})">{g}</g>' if hole else g
+        body += f'<g clip-path="url(#wc-{night or n})">{g}</g>' if hole else g
         body += ''.join(f'<path{CLS[c]} d="{d}"/>' for d, c in shapes if [d, c] != own) + over
     else:
         if 'thunder' in n or 'sleet-storm' in n:
@@ -203,7 +229,7 @@ def symbol(n):
             s_ = streak(items); hole += s_; over += f'<path style="fill:var(--rainc);stroke:var(--rainc)" stroke-width=".4" stroke-linejoin="round" d="{s_}"/>'
         if hole: body += f'<clipPath id="wc-{n}"><path clip-rule="evenodd" d="M-5 -5H35V35H-5Z{hole}"/></clipPath>'
         body += ''.join((f'<path clip-path="url(#wc-{n})" d="{d}"/>' if (hole and c == '') else f'<path{CLS[c]} d="{d}"/>') for d, c in shapes) + over
-    return f'<symbol id="w-{n}" viewBox="0 0 30 30">{body}</symbol>'
+    return f'<symbol id="w-{night or n}" viewBox="0 0 30 30">{body}</symbol>'
 
 
 sprite = '<svg width="0" height="0" style="position:absolute" aria-hidden="true">' + ''.join(symbol(n) for n in SYMBOLS) + '</svg>'
