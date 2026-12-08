@@ -41,7 +41,8 @@ export function month() {
     const g = out ? [] : params.games[k] || [];
     const { lines, more } = monthCell(rows, k, evs, g, params.kick);
     const tint = teamTint(g, k === today); // a holiday's colors beat the team's on that day; the logos stay
-    cells.push(h('button', { class: 'btn cell' + (out ? ' out' : '') + (k === today ? ' today' : '') + (tint ? ' game' : ''), style: tint ? gameStyle(g) : null,
+    const past = !out && !tint && k < today; // this month's past days are muted; a past game day keeps its team colors
+    cells.push(h('button', { class: 'btn cell' + (out ? ' out' : '') + (k === today ? ' today' : '') + (tint ? ' game' : '') + (past ? ' past' : ''), style: tint ? gameStyle(g) : null,
       type: 'button', 'aria-label': longDate(k) + (g.length ? ', ' + gameNames(g) : '') + (evs.length ? ', ' + evs.length + (evs.length === 1 ? ' event' : ' events') : ''), onclick: () => daySheet(k, events) },
       h('span', { class: 'ci' },
       h('span', { class: 'num' + (k === today ? ' today' : '') }, dayNum(k)),

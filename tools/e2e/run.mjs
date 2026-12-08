@@ -148,6 +148,8 @@ try {
   ok('month: Today in this month opens today\'s sheet', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'Wednesday, October 21');
   await open('/?view=month');
   ok('month: no cell clips its content (a cut-off "+N more" or chip)', (await ev(`[...document.querySelectorAll('.cell')].filter((c) => c.scrollHeight > c.clientHeight + 1 || [...c.querySelectorAll('.ev,.more')].some((e) => e.getBoundingClientRect().bottom > c.getBoundingClientRect().bottom)).length`)) === 0);
+  ok('month: this month\'s past days are muted, today and after are not', (await ev(`(() => { const c = (a) => [...document.querySelectorAll('.cell')].find((x) => x.getAttribute('aria-label').startsWith(a)); const mu = (a) => { const x = c(a); return x.classList.contains('past') && getComputedStyle(x.querySelector('.num')).color === getComputedStyle(document.querySelector('.wd')).color; };
+    return mu('Saturday, October 17') && mu('Monday, October 12') && !c('Wednesday, October 21').classList.contains('past') && !c('Thursday, October 22').classList.contains('past') && !c('Wednesday, September 30').classList.contains('past'); })()`)));
   ok('month: cells have readable labels', (await ev(`[...document.querySelectorAll('.cell')].some((c) => c.getAttribute('aria-label') === 'Thursday, October 22, 4 events')`)));
   await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label') === 'Thursday, October 22, 4 events').click()`); await wait(`document.querySelectorAll('.sheet .nrow').length > 0`, 'day sheet');
   ok('month: day sheet lists 4 events', (await ev(`document.querySelectorAll('.sheet .nrow').length`)) === 4);

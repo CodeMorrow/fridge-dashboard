@@ -109,6 +109,7 @@ svg { flex: none; }
 .ci > * + * { margin-top: 4px; }
 .cell.out { background: transparent; color: var(--mu); }
 .cell.today { border: 2px solid var(--ac); padding: 7px; }
+.cell.past .num, .cell.past .ev { color: var(--mu); } /* this month's past days: a solid muted grey, not opacity, which would drop under 4.5:1 (season.test.js checks muted on tint) */
 .num { width: 32px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; flex: none; }
 .num.today { background: var(--ac); color: var(--on); }
 .ev { background: var(--soft); color: var(--ac); border-radius: 8px; padding: 3px 8px; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
