@@ -210,19 +210,19 @@ svg { flex: none; }
 
 /* sections: grouped list, columns, sub-tasks */
 .ghead { display: flex; align-items: center; height: 56px; padding-top: 8px; box-sizing: border-box; }
-.ghead .lab { font-size: 16px; }
+.ghead .lab.store { font-size: 28px; } /* section headings match their items: 28px rows here, 22px in columns */
 .lrow.sub { padding-left: 52px; }
 .lrow.sub .name { font-size: 22px; }
 .cols { display: flex; flex: 1 1 0; min-height: 0; }
 .cols > * + * { margin-left: 14px; }
 .col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding: 8px 8px 8px 16px; overflow: hidden; }
 .colhead { display: flex; align-items: center; height: 60px; flex: none; }
-.colhead .lab { font-size: 16px; }
+.colhead .lab.store { font-size: 22px; }
 .lrow.compact .name { font-size: 22px; }
 .lrow.compact .main > * + * { margin-left: 14px; }
 .sub-note { font-size: 18px; color: var(--mu); padding: 4px 0 10px 4px; }
 
-.lab.store { font-size: 20px; }
+.lab.store { font-weight: 700; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } /* a long store name is cut, never pushes the + button off the card */
 
 /* a tap should look like something happened, even before the answer arrives */
 .btn:active { opacity: .65; }
