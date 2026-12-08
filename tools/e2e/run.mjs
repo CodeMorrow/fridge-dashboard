@@ -175,6 +175,13 @@ try {
   ok('dinner: Remove clears the day on the server', (await dinnerOn('2026-10-22')) === undefined);
   await open('/?view=home');
   ok('home: the empty part of a day card opens the day sheet', (await ev(`(() => { const c = [...document.querySelectorAll('.day')].find((d) => d.querySelector('.dn').textContent === 'Thu 22'); c.querySelector('.evfill').click(); return !!document.querySelector('.sheet .drow'); })()`)));
+  ok('home: today with no dinner shows "+ Add dinner" at the bottom of its card, and no other day does', (await ev(`(() => { const d = [...document.querySelectorAll('.day')]; const a = d[0].querySelector('.dinner.add'); return !!a && a.textContent === '+ Add dinner' && d[0].lastElementChild === a && d.slice(1).every((x) => !x.querySelector('.dinner.add')); })()`)));
+  await ev(`document.querySelector('.day .dinner.add').click()`); await wait(`!!document.querySelector('.sheet .input')`, 'dinner sheet from the card');
+  ok('home: "+ Add dinner" opens the dinner picker for today', (await ev(`document.querySelector('.sheet').textContent`)).includes('Wednesday, October 21'));
+  await fetch(base + '/api/dinner/2026-10-21', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ name: 'Chili' }) });
+  await open('/?view=home');
+  ok('home: once today has a dinner, the dinner strip takes the place of "+ Add dinner"', (await ev(`(() => { const c = document.querySelector('.day'); return !c.querySelector('.dinner.add') && c.querySelector('.dinner').textContent === 'DinnerChili'; })()`)));
+  await fetch(base + '/api/dinner/2026-10-21', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ name: '' }) });
   await open('/?view=home');
   const before = await ev(`document.getElementById('stage').className`);
   await ev(`document.querySelector('.hdr .round').click()`); await wait(`document.getElementById('stage').className !== ${JSON.stringify(before)}`, 'theme flip');

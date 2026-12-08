@@ -4,7 +4,7 @@ import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go } from '../nav.js';
 import { wico, clock, pill, roundBtn, box, openItems, sortedOpen, staleNote } from './shared.js';
 import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint } from '../theme.js';
-import { eventSheet, daySheet } from './sheets.js';
+import { eventSheet, daySheet, dinnerSheet } from './sheets.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
 export function chips() {
@@ -42,7 +42,8 @@ function dayCard(k, i, w, events, g, evs, kick) {
         : h('button', { class: 'btn evb', type: 'button', onclick: () => eventSheet(x.ev) }, h('div', { class: 't' }, evTime(x.ev)), h('div', { class: 'n' }, x.ev.title))),
       hidden > 0 && h('button', { class: 'btn moreln', type: 'button', onclick: () => daySheet(k, events) }, '+' + hidden + ' more'),
       h('button', { class: 'btn evfill', type: 'button', 'aria-label': longDate(k) + ' details', onclick: () => daySheet(k, events) })), // the empty part of the card opens the day too
-    dinner && h('div', { class: 'dinner' }, h('div', { class: 'lab' }, 'Dinner'), h('div', null, dinner)));
+    dinner ? h('div', { class: 'dinner' }, h('div', { class: 'lab' }, 'Dinner'), h('div', null, dinner))
+      : i === 0 && h('button', { class: 'btn dinner add', type: 'button', onclick: () => dinnerSheet(k, events) }, '+ Add dinner')); // today only: same spot and height as the dinner strip it becomes
 }
 
 function listCard(list, title) {

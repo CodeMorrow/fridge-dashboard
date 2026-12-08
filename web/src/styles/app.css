@@ -61,6 +61,8 @@ svg { flex: none; }
 .evb .n { font-size: 18px; font-weight: 500; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word; } /* a long title is cut after two lines instead of pushing the next event out of the card */
 .moreln { font-size: 16px; font-weight: 700; color: var(--ac); display: flex; align-items: center; min-height: 56px; }
 .dinner { border-top: 1px solid var(--ln); padding: 10px 12px; min-height: 64px; box-sizing: border-box; overflow: hidden; } /* a long name must not spill out of the unclipped card */
+.dinner.add { display: block; width: 100%; font-size: 16px; font-weight: 700; color: var(--ac); }
+.day.game .dinner.add { color: var(--tx); } /* a team red on its pink tint is under 4.5:1 */
 .dinner .lab { font-size: 16px; }
 .dinner div + div { font-size: 16px; font-weight: 500; line-height: 1.2; }
 .lists { display: flex; flex: none; height: 196px; }
