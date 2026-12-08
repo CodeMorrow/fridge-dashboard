@@ -179,8 +179,10 @@ try {
   ok('home: the empty part of a day card opens the day sheet', (await ev(`(() => { const c = [...document.querySelectorAll('.day')].find((d) => d.querySelector('.dn').textContent === 'Thu 22'); c.querySelector('.evfill').click(); return !!document.querySelector('.sheet .drow'); })()`)));
   await open('/?view=home');
   const before = await ev(`document.getElementById('stage').className`);
+  ok('home: the moon button is named for what it opens, the night layout', (await ev(`document.querySelector('.hdr .round').getAttribute('aria-label')`)) === 'Night mode');
   await ev(`document.querySelector('.hdr .round').click()`); await wait(`document.getElementById('stage').className !== ${JSON.stringify(before)}`, 'theme flip');
   ok('theme toggle flips light/dark at once', (await ev(`document.getElementById('stage').className`)) !== before);
+  ok('home: Night mode opens the night layout', (await ev(`!!document.querySelector('.bigclock')`)));
 
   // ---------- game days (sample data: Huskers Sat Oct 24 at 7 PM, Packers Sun Oct 25, both on Sat Oct 31; "now" is Wed Oct 21)
   const HUSKER = 'rgb(228, 28, 56)', PACKER = 'rgb(32, 55, 49)';

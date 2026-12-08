@@ -68,7 +68,7 @@ export function home(dark) {
       h('div', { class: 'grow hs', style: 'overflow:hidden;margin-left:18px' }, chips(), staleNote()),
       pill('cal', 'Month', () => go('month')),
       pill('cloud', '10-day', () => go('forecast')),
-      roundBtn(dark ? 'sun' : 'moon', dark ? 'Switch to light theme' : 'Switch to dark theme', () => N.toggleTheme()),
+      roundBtn(dark ? 'sun' : 'moon', dark ? 'Switch to light theme' : 'Night mode', () => N.toggleTheme()),
       clock()),
     h('div', { class: 'week' }, days.map((k, i) => dayCard(k, i, w[k], st.calendar.events, gm[k] || [], byDay[k] || [], kick))),
     h('div', { class: 'lists' }, listCard('groceries', 'Groceries'), listCard('todos', 'To do')));
