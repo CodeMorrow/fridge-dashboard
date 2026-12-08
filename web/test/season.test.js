@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S } from '../src/store.js';
 import { applyTheme, teamTint } from '../src/theme.js';
-import { SEASONS, seasonIdFor, seasonFor } from '../src/season.js';
+import { SEASONS, seasonIdFor, seasonFor, holidayIdFor } from '../src/season.js';
 import { SEASON_ICONS } from '../src/season-icons.js';
 import { HOLIDAYS } from '../../server/src/holidays.js';
 
@@ -46,6 +46,11 @@ test('the page rules agree with the server holiday list (the chip countdowns) fo
     'Fourth of July': 'july4', 'Labor Day': 'labor', Halloween: 'halloween', Thanksgiving: 'thanksgiving', Christmas: 'christmas' };
   assert.equal(HOLIDAYS.length, Object.keys(id).length); // a holiday added to the server needs a theme, or a decision to skip it
   for (let y = 2026; y <= 2035; y++) HOLIDAYS.forEach(([label, f]) => assert.equal(seasonIdFor(f(y)), id[label], label + ' ' + y));
+  for (let y = 2026; y <= 2035; y++) { // the month view marks exactly the holidays themselves, not every day of a long season
+    const marked = [];
+    for (let t = Date.UTC(y, 0, 1); t < Date.UTC(y + 1, 0, 1); t += 864e5) { const k = new Date(t).toISOString().slice(0, 10); if (holidayIdFor(k)) marked.push(k + ' ' + holidayIdFor(k)); }
+    assert.deepEqual(marked, HOLIDAYS.map(([label, f]) => f(y) + ' ' + id[label]).sort(), String(y));
+  }
 });
 
 test('every theme has colors and a picture', () => {

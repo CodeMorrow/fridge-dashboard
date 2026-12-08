@@ -52,3 +52,9 @@ export function seasonIdFor(k) {
   return null;
 }
 export const seasonFor = (k) => SEASONS[seasonIdFor(k)] || null;
+// The id of the holiday that falls on this very day (the month view's mark), or null: a long season counts only its holiday itself.
+export function holidayIdFor(k) {
+  const id = seasonIdFor(k), y = +k.slice(0, 4);
+  const day = { christmas: key(y, 12, 25), newyear: key(y, 1, 1), thanksgiving: nth(y, 11, 4, 4) }[id];
+  return id && (!day || day === k) ? id : null;
+}

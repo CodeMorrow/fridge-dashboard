@@ -130,6 +130,7 @@ svg { flex: none; }
 .cell { position: relative; }
 .cell .ml { position: absolute; top: 6px; right: 6px; display: flex; margin-top: 0; }
 .glogo.mlg { width: 30px; height: 30px; margin-left: 4px; }
+.ml .ico.mhol { margin: 1px 0 0 4px; } .ico.mhol svg { width: 28px; height: 28px; } /* the holiday's picture in a month cell, left of any team logos */
 .gtags { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; width: 100%; min-height: 56px; }
 .gtags > * + * { margin-top: 6px; }
 .gtag { background: var(--gc); color: var(--gon); border-radius: 8px; padding: 3px 10px; font-size: 14px; font-weight: 700; white-space: nowrap; }
