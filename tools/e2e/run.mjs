@@ -212,6 +212,9 @@ try {
   ok('game day: two games on one day split the week column and header, Husker side first; both games show, in time order; the events fall under +2 more', c.bg.indexOf(HUSKER) >= 0 && c.bg.indexOf(HUSKER) < c.bg.indexOf(PACKER) && c.hd.indexOf(HUSKER) < c.hd.indexOf(PACKER) && c.hd.indexOf(HUSKER) >= 0 && c.tags.join() === 'Packer game,Husker game' && /\+2 more/.test(c.text) && !c.text.includes('Farmers market') && c.aria === 'Saturday, October 24, Packer game at 11:00 AM' && c.fits, JSON.stringify(c).slice(0, 300));
   await open('/?view=home&now=2026-10-24T09:00:00-05:00');
   ok('game day: with two games today the lower priority number (Huskers) takes the screen', (await accent()) === '#E41C38');
+  await open('/?view=home&theme=dark');
+  const darkSplit = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom) + (h.classList.contains('split') ? 's' : ''))`);
+  ok('game day: in the dark theme a two-game header (team stripe on top) still ends at the same line as the others', darkSplit.some((x) => x.endsWith('s')) && new Set(darkSplit.map((x) => x.replace('s', ''))).size === 1, JSON.stringify(darkSplit));
   await unpatch();
   await open('/?view=home&now=2026-10-24T09:00:00-05:00');
   c = await colInfo('Sun 25');
