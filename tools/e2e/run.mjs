@@ -225,6 +225,9 @@ try {
   ok('game day: the month cell is tinted and tagged, with the kickoff time, instead of showing the game title', !!m24 && m24.bg.includes(HUSKER) && m24.tags.join() === '7:00 Husker game' && !m24.text.includes('Nebraska'), JSON.stringify(m24));
   const m31 = await cell('Saturday, October 31, Husker game and Packer game');
   ok('game day: two games on one day split the month cell, Husker side first', !!m31 && m31.bg.indexOf(HUSKER) >= 0 && m31.bg.indexOf(HUSKER) < m31.bg.indexOf(PACKER) && m31.tags.join() === '2:30 Husker game,7:15 Packer game', JSON.stringify(m31));
+  ok('month: Halloween shows its picture left of the team logos, inside the cell; other days have none', (await ev(`(() => { const c = [...document.querySelectorAll('.cell')].find((x) => x.getAttribute('aria-label').startsWith('Saturday, October 31')); const ml = c && c.querySelector('.ml');
+    const kids = ml ? [...ml.children].map((x) => x.className) : []; const r = ml && ml.getBoundingClientRect(), cr = c && c.getBoundingClientRect(), n = c && c.querySelector('.num').getBoundingClientRect();
+    return kids[0] === 'ico mhol' && kids.slice(1).every((k) => k === 'glogo mlg') /* CI has no logo files: a missing logo removes itself */ && !!ml.querySelector('svg') && r.right <= cr.right && r.left > n.right && document.querySelectorAll('.mhol').length === 1; })()`)));
   await patchState((body) => { body.calendar.events.push({ id: 'x1', title: 'Packers at Bears', start: '2026-10-24T11:00:00-05:00', end: '2026-10-24T14:15:00-05:00', allDay: false, location: '', calendarName: 'Packers', team: 'packer' }); });
   await open('/?view=home');
   c = await colInfo('Sat 24');
