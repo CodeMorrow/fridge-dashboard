@@ -261,6 +261,10 @@ try {
   ok('night: a holiday shows its picture, clear of the clock at 12:59', (await ev(`(() => { const p = document.querySelector('.ico.season.night svg'); if (!p) return false; const r = p.getBoundingClientRect(), ap = document.querySelector('.js-ap').getBoundingClientRect(); return r.width > 140 && ap.right < r.left; })()`)));
   await open('/?theme=dark&view=night&now=2026-10-21T12:00'); // a date with no holiday, whatever the real date is
   ok('night: no holiday, no picture', (await ev(`!!document.querySelector('.bigclock') && !document.querySelector('.ico.season')`)));
+  await open('/?theme=dark&view=night&now=2026-10-19T21:30'); // nothing left today, nothing tomorrow
+  const coming = await ev(`(() => { const c = document.querySelector('.night .card.grow'); return { lab: c.querySelector('.lab').textContent, days: [...c.querySelectorAll('.nday')].map((x) => x.textContent), rows: [...c.querySelectorAll('.nrow:not(.btn) .n')].map((x) => x.textContent), more: (c.querySelector('.btn.nrow') || {}).textContent, fits: c.getBoundingClientRect().bottom <= document.querySelector('.bottom').getBoundingClientRect().top }; })()`);
+  ok('night: with tomorrow empty, "Coming up" folds it into its date line, shows the next days and counts what does not fit', coming.lab === 'Coming up' && coming.days.join() === 'Tomorrow, Tue Oct 20 · nothing planned,Wed Oct 21' && coming.rows.join() === 'Dentist,Soccer practice' && coming.more === '+4 more ›', JSON.stringify(coming));
+  ok('night: "Coming up" ends above the bottom bar', coming.fits);
 
   // ---------- data the page doesn't expect: the state without any weather section must not blank a screen
   await patchState((body) => { delete body.weather; });

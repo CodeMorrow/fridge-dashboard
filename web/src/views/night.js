@@ -5,21 +5,35 @@ import { go } from '../nav.js';
 import { wico, openItems, staleNote } from './shared.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
-// Simple, dark idle layout. Next up = what's left today, else everything tomorrow (4 or fewer shown whole, else 3 + "+N more").
+// Simple, dark idle layout. Next up = what's left today, else "Coming up": the next three days grouped by date,
+// an empty day folded into its date line. Both fill the space of 4 rows + "+N more" (5 rows at the 1280x720 stage).
+const ROWS = 4;
+// shortcut: room is counted in half rows (an .nrow is 57px, an .nday date line about 27px); measure the DOM if either grows.
+const ROOM = 2 * (ROWS + 1);
 function nextUp(d) {
   const today = keyOf(d), ev = S.st.calendar.events;
-  const tom = addKey(today, 1), byDay = bucketByDay(ev, today, tom);
-  const left = (byDay[today] || []).filter((e) => e.allDay || new Date(e.end) > d);
-  if (left.length) return { label: 'Later today', list: left };
-  return { label: 'Tomorrow, ' + DAYS[dow(tom)] + ' ' + monthDay(tom), list: byDay[tom] || [] };
+  const left = (bucketByDay(ev, today, today)[today] || []).filter((e) => e.allDay || new Date(e.end) > d);
+  if (left.length) return { label: 'Next up · Later today', rows: (left.length <= ROWS ? left : left.slice(0, ROWS - 1)).map(evRow), more: left.length <= ROWS ? 0 : left.length - ROWS + 1 };
+  const from = addKey(today, 1), byDay = bucketByDay(ev, from, addKey(today, 3));
+  const days = [0, 1, 2].map((i) => { const k = addKey(from, i); return { date: (i ? '' : 'Tomorrow, ') + DAYS[dow(k)] + ' ' + monthDay(k), list: byDay[k] || [] }; });
+  const all = days.reduce((n, x) => n + 1 + 2 * x.list.length, 0) <= ROOM; // everything fits: no "+N more" needed
+  let room = all ? ROOM : ROOM - 2, more = 0;
+  const rows = [];
+  days.forEach((x) => {
+    if (more || room < (x.list.length ? 3 : 1)) { more += x.list.length; return; } // a day was cut short, or no room for its date line and a row
+    rows.push(h('div', { class: 'nday' }, x.list.length ? x.date : x.date + ' · nothing planned'));
+    room -= 1;
+    x.list.forEach((e) => { if (room >= 2) { rows.push(evRow(e)); room -= 2; } else more++; });
+  });
+  return { label: 'Coming up', rows, more };
 }
+const evRow = (e) => h('div', { class: 'nrow' }, h('span', { class: 't' }, evTime(e)), h('span', { class: 'n' }, e.title));
 
 const stat = (label, value, grow) => h('div', { class: 'card', style: 'flex:' + (grow || 1) + ' 1 0;min-width:0' }, h('div', { class: 'lab2' }, label), h('div', { class: 'v' }, value));
 
 export function night() {
   const st = S.st, d = now(), p = parts(d), today = keyOf(d);
   const nu = nextUp(d);
-  const shown = nu.list.length <= 4 ? nu.list : nu.list.slice(0, 3);
   const wx0 = weatherOf(st);
   const cur = wx0.current; // missing weather: dashes, not a crash
   const clear = cur.code <= 1;
@@ -38,11 +52,11 @@ export function night() {
           h('div', { style: 'font-size:28px;color:var(--mu);margin-top:6px' }, longDate(today)),
           staleNote()),
         h('div', { class: 'card grow', style: 'padding:22px 28px;border-radius:22px' },
-          h('div', { class: 'lab', style: 'font-size:16px' }, 'Next up · ' + nu.label),
+          h('div', { class: 'lab', style: 'font-size:16px' }, nu.label),
           h('div', { style: 'margin-top:8px' },
-            shown.length ? shown.map((e) => h('div', { class: 'nrow' }, h('span', { class: 't' }, evTime(e)), h('span', { class: 'n' }, e.title))) : h('div', { class: 'empty' }, 'Nothing scheduled'),
-            nu.list.length > 4 && h('button', { class: 'btn nrow', type: 'button', style: 'width:100%', onclick: (e) => { e.stopPropagation(); go('home'); } },
-              h('span', { class: 'n', style: 'color:var(--ac);font-weight:700' }, '+' + (nu.list.length - 3) + ' more ›'))))),
+            nu.rows,
+            nu.more > 0 && h('button', { class: 'btn nrow', type: 'button', style: 'width:100%', onclick: (e) => { e.stopPropagation(); go('home'); } },
+              h('span', { class: 'n', style: 'color:var(--ac);font-weight:700' }, '+' + nu.more + ' more ›'))))),
       h('div', { class: 'vs none', style: '--g:14px;width:400px' },
         h('div', { class: 'card grow vs', style: 'padding:22px 26px;border-radius:22px;--g:0' },
           h('div', { class: 'lab', style: 'font-size:16px' }, 'Right now'),
