@@ -32,7 +32,7 @@ function dayCard(k, i, w, events, g, evs, kick) {
     g.length > 1 && gameLogo(g[1], 'stk lo'), g.length > 0 && gameLogo(g[0], 'stk' + (g.length > 1 ? ' two' : '')),
     h('button', { class: 'btn hd' + (i === 0 ? ' today' : '') + (tint ? ' game' : '') + (tint && g.length > 1 ? ' split' : ''), type: 'button', onclick: () => go('forecast') },
       h('div', { class: 'dn' }, dayLabel(k)),
-      w ? h('div', { class: 'icp' }, wico(dayIcon(w), 34), wico(nightIcon(w), 34)) : h('div', { style: 'height:30px' }),
+      w ? h('div', { class: 'icp' }, wico(dayIcon(w), 34), wico(nightIcon(w), 34)) : h('div', { style: 'height:42px' }) /* the icon row's height, so every header ends at one line */,
       h('div', { class: 'tp' }, w ? [deg(w.hi) + ' ', h('span', null, deg(w.lo))] : '–')),
     h('div', { class: 'evs' },
       shown.map((x) => x.game

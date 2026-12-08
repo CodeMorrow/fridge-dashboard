@@ -40,6 +40,7 @@ svg { flex: none; }
 .day { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative; } /* not clipped: the team sticker overhangs the corner */
 .hd { background: var(--alt); color: var(--tx); padding: 12px 6px; text-align: center; width: 100%; display: block; border-radius: 18px 18px 0 0; }
 .hd.today { background: var(--ac); color: var(--on); }
+.day.game .hd { padding-top: 11px; } /* the game card's 2px border (1px elsewhere) would push its header 1px lower */
 .hd .dn { font-size: 18px; font-weight: 700; }
 .ico { display: flex; }
 .wi { fill: currentColor; stroke: none; --sunc: #f0b429; --rainc: #4aa3df; --boltc: #f0b429; }

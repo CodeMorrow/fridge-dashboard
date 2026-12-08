@@ -69,6 +69,8 @@ try {
   // ---------- home, navigation, theme
   await open('/?view=home');
   ok('home: 7 day columns', (await ev(`document.querySelectorAll('.day').length`)) === 7);
+  const hdBottoms = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom))`);
+  ok('home: every day header ends at the same line (game days have a thicker border)', new Set(hdBottoms).size === 1, JSON.stringify(hdBottoms));
   await ev(`document.querySelector('.lcard .mini button').click()`); await until(async () => (await byName('Milk')).checked, 10000, 'Milk checked on server');
   ok('home: tapping Milk checks it on the server', (await byName('Milk')).checked === true);
 
@@ -250,6 +252,11 @@ try {
   ok('night: without weather data it shows dashes, not a blank screen', (await ev(`!!document.querySelector('.bigclock') && document.body.textContent.includes('–')`)));
   await open('/?view=home');
   ok('home: without weather data the week still shows', (await ev(`document.querySelectorAll('.day').length === 7`)));
+  await unpatch();
+  await patchState((body) => { body.weather.daily = body.weather.daily.slice(2); }); // today and tomorrow lose their weather, the rest keep it
+  await open('/?view=home');
+  const mixed = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom) + (h.querySelector('.icp') ? '' : '-'))`);
+  ok('home: a day without weather ends its header at the same line as a day with it', mixed.filter((x) => x.endsWith('-')).length === 2 && new Set(mixed.map((x) => x.replace('-', ''))).size === 1, JSON.stringify(mixed));
   await unpatch();
 
   // ---------- failure handling
