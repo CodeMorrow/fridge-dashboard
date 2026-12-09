@@ -62,6 +62,23 @@
         "priority": 2
       }
     ],
+    "people": [
+      {
+        "calendar": "Family",
+        "light": "#7A4CC9",
+        "dark": "#B596FF"
+      },
+      {
+        "calendar": "John",
+        "light": "#00838F",
+        "dark": "#4DD0E1"
+      },
+      {
+        "calendar": "Wife",
+        "light": "#D9560B",
+        "dark": "#FF9E57"
+      }
+    ],
     "quickAdd": [
       "Milk",
       "Eggs",

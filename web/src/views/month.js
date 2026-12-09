@@ -3,7 +3,7 @@ import { now, calendar } from '../store.js';
 import { N, go } from '../nav.js';
 import { clock, pill, roundBtn } from './shared.js';
 import { daySheet } from './sheets.js';
-import { games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint } from '../theme.js';
+import { games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
 import { holidayIdFor } from '../season.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
@@ -52,7 +52,7 @@ export function month() {
       (g.length > 0 || hol) && h('span', { class: 'ml' }, hol && h('span', { class: 'ico mhol', html: SEASON_ICONS[hol] }), g.map((id) => gameLogo(id, 'mlg'))), // the holiday's picture, then the team logos
       lines.map((x) => x.game
         ? h('span', { class: 'ev gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, (x.start ? fmtTime(new Date(x.start)).replace(/ [AP]M/, '') + ' ' : '') + gameTag(x.game))
-        : h('span', { class: 'ev' }, short(x.ev))),
+        : h('span', personAttrs(x.ev, 'ev'), short(x.ev))),
       more > 0 && h('span', { class: 'more' }, '+' + more + ' more'))));
   }
   const go2 = (n) => () => go('month', { ym: shiftMonth(ym, n) });

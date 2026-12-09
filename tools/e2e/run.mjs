@@ -72,6 +72,11 @@ try {
   ok('home: today\'s card says "Today" before its date, and only today\'s', (await ev(`[...document.querySelectorAll('.day .dn')].map((d) => d.textContent).join()`)) === 'Today · Wed 21,Thu 22,Fri 23,Sat 24,Sun 25,Mon 26,Tue 27');
   const hdBottoms = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom))`);
   ok('home: every day header ends at the same line (game days have a thicker border)', new Set(hdBottoms).size === 1, JSON.stringify(hdBottoms));
+  const stripe = (sel) => ev(`[...document.querySelectorAll('${sel}')].map((e) => (e.textContent.match(/Dentist|Soccer practice|Lunch with Mom|game/) || [''])[0] + ' ' + (getComputedStyle(e).borderLeftWidth === '4px' ? getComputedStyle(e).borderLeftColor : 'none')).filter((x) => !x.startsWith(' ')).slice(0, 5).join()`);
+  ok('home: each event has its person\'s 4px stripe (John teal, Family purple, Wife orange)', (await stripe('.evb')) === 'Dentist rgb(0, 131, 143),Soccer practice rgb(122, 76, 201),Lunch with Mom rgb(217, 86, 11),game none,game none', await stripe('.evb'));
+  await open('/?view=home&theme=dark');
+  ok('home: dark theme uses the lighter stripe shades', (await stripe('.evb')).startsWith('Dentist rgb(77, 208, 225),Soccer practice rgb(181, 150, 255)'), await stripe('.evb'));
+  await open('/?view=home');
   await ev(`document.querySelector('.lcard .mini button').click()`); await until(async () => (await byName('Milk')).checked, 10000, 'Milk checked on server');
   ok('home: tapping Milk checks it on the server', (await byName('Milk')).checked === true);
 
@@ -150,6 +155,8 @@ try {
   ok('month: no cell clips its content (a cut-off "+N more" or chip)', (await ev(`[...document.querySelectorAll('.cell')].filter((c) => c.scrollHeight > c.clientHeight + 1 || [...c.querySelectorAll('.ev,.more')].some((e) => e.getBoundingClientRect().bottom > c.getBoundingClientRect().bottom)).length`)) === 0);
   ok('month: this month\'s past days are muted, today and after are not', (await ev(`(() => { const c = (a) => [...document.querySelectorAll('.cell')].find((x) => x.getAttribute('aria-label').startsWith(a)); const mu = (a) => { const x = c(a); return x.classList.contains('past') && getComputedStyle(x.querySelector('.num')).color === getComputedStyle(document.querySelector('.wd')).color; };
     return mu('Saturday, October 17') && mu('Monday, October 12') && !c('Wednesday, October 21').classList.contains('past') && !c('Thursday, October 22').classList.contains('past') && !c('Wednesday, September 30').classList.contains('past'); })()`)));
+  const chips = await ev(`[...document.querySelectorAll('.cell .ev')].map((e) => (e.classList.contains('pp') ? 'p ' : 'g ') + getComputedStyle(e).borderLeftWidth).join()`);
+  ok('month: event chips have the person stripe, game chips do not', chips.includes('p 4px') && chips.includes('g 0px') && !/p 0px|g 4px/.test(chips), chips);
   ok('month: cells have readable labels', (await ev(`[...document.querySelectorAll('.cell')].some((c) => c.getAttribute('aria-label') === 'Thursday, October 22, 4 events')`)));
   await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label') === 'Thursday, October 22, 4 events').click()`); await wait(`document.querySelectorAll('.sheet .nrow').length > 0`, 'day sheet');
   ok('month: day sheet lists 4 events', (await ev(`document.querySelectorAll('.sheet .nrow').length`)) === 4);
