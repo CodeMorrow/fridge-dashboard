@@ -138,7 +138,7 @@ svg { flex: none; }
 .gtag.th { background: var(--soft); color: var(--ac); } /* today's game on a holiday: the holiday's tint, the logo sticker carries the team */
 .ev.gtag { padding: 3px 8px; }
 /* person colors (theme.js personAttrs): a 4px stripe down the left of a week event and a month chip; game tags keep their team colors */
-.evb.pp { border-left: 4px solid var(--pc); padding-left: 8px; }
+.evb.pp { border-left: 4px solid var(--pc); padding-left: 8px; box-sizing: border-box; } /* stays inside the card: .evb is width 100% */
 .ev.pp { border-left: 4px solid var(--pc); padding-left: 6px; }
 .nrow .gtag { flex: none; margin-right: 16px; } /* the day sheet's game row */
 .nday { font-size: 16px; color: var(--mu); margin-top: 8px; } /* night "Coming up" date line */

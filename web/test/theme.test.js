@@ -43,8 +43,12 @@ test('a team without colors in gameDay is ignored, and one without a priority ra
 });
 
 test('person colors: a calendar listed in "people" gets its stripe, any case; others and a bad entry get none', () => {
-  S.profile = { people: [{ calendar: 'Family' }, {}, { calendar: 'John' }] };
-  assert.deepEqual(personAttrs({ calendarName: 'JOHN' }, 'ev'), { class: 'ev pp', style: '--pc:var(--p2)' });
+  const c = { light: '#000000', dark: '#FFFFFF' };
+  S.profile = { people: [{ calendar: 'Family', ...c }, null, {}, { calendar: 'Wife' }, { calendar: 'John', ...c }] };
+  assert.deepEqual(personAttrs({ calendarName: 'JOHN' }, 'ev'), { class: 'ev pp', style: '--pc:var(--p1)' }); // index among the usable entries, as applyTheme sets them
+  assert.deepEqual(personAttrs({ calendarName: 'Wife' }, 'ev'), { class: 'ev' }); // no colors: no stripe, no shifted padding
+  S.profile = { people: {} };
+  assert.deepEqual(personAttrs({ calendarName: 'Family' }, 'ev'), { class: 'ev' });
   assert.deepEqual(personAttrs({ calendarName: 'Huskers' }, 'ev'), { class: 'ev' });
   S.profile = {};
   assert.deepEqual(personAttrs({ calendarName: 'Family' }, 'ev'), { class: 'ev' });

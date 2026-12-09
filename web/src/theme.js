@@ -37,8 +37,10 @@ export const teamTint = (g, isToday) => g.length > 0 && !(S.season && isToday);
 export const gameLogo = (id, cls) => h('img', { class: 'glogo ' + cls, src: '/team-logos/' + id + '.png', alt: '', onerror: (e) => e.target.remove() });
 export const gameNames = (ids) => ids.map(gameTag).join(' and ');
 // A person's color stripe: the profile's "people" links a calendar (ICAL_URLS name, any case) to a color pair, set on the stage as --p<i>.
+// A half-written entry is skipped: displays.json is re-read on reload, and one bad edit must not blank the screen.
+const people = () => (Array.isArray(S.profile.people) ? S.profile.people : []).filter((p) => p && typeof p.calendar === 'string' && p.light && p.dark);
 export const personAttrs = (e, cls) => {
-  const i = (S.profile.people || []).findIndex((p) => String(p.calendar).toLowerCase() === (e.calendarName || '').toLowerCase());
+  const i = people().findIndex((p) => p.calendar.toLowerCase() === (e.calendarName || '').toLowerCase());
   return i < 0 ? { class: cls } : { class: cls + ' pp', style: '--pc:var(--p' + i + ')' };
 };
 // Inline style that tints an element in its teams' colors (the stage holds --gc-<id> etc.); a second team makes it a diagonal split.
@@ -68,7 +70,7 @@ export function applyTheme(stage, dark) {
     const v = sn && sn[n];
     if (v) stage.style.setProperty('--' + n, v); else stage.style.removeProperty('--' + n);
   });
-  (S.profile.people || []).forEach((p, i) => stage.style.setProperty('--p' + i, p[dark ? 'dark' : 'light']));
+  people().forEach((p, i) => stage.style.setProperty('--p' + i, p[dark ? 'dark' : 'light']));
   const gd = S.profile.gameDay || {};
   for (const id in gd) {
     const tc = gd[id][dark ? 'dark' : 'light'];
