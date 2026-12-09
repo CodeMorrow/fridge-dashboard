@@ -124,7 +124,7 @@ export function list() {
       h('div', { class: 'wrap' }, todo ? filters : quick),
       h('div', { class: 'grow' }),
       h('div', { class: 'mu', style: 'font-size:16px;line-height:1.35' }, 'Tap an item to check it off. Tap the pencil to rename or delete.'),
-      h('button', { class: 'btn add', type: 'button', onclick: () => addTo(sec) }, ico('plus', 28, 2.6), todo ? 'Add to-do' : 'Add item'));
+      h('button', { class: 'btn addbtn', type: 'button', onclick: () => addTo(sec) }, ico('plus', 28, 2.6), todo ? 'Add to-do' : 'Add item'));
   }
 
   return h('div', { class: 'screen' },
