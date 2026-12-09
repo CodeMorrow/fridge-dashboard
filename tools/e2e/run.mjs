@@ -73,7 +73,7 @@ try {
   const hdBottoms = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom))`);
   ok('home: every day header ends at the same line (game days have a thicker border)', new Set(hdBottoms).size === 1, JSON.stringify(hdBottoms));
   const stripe = () => ev(`[...document.querySelectorAll('.evb')].map((e) => (e.classList.contains('gtags') ? 'game' : (e.querySelector('.n') || {}).textContent) + ' ' + (getComputedStyle(e).borderLeftWidth === '4px' ? getComputedStyle(e).borderLeftColor : 'none')).filter((x) => /^(Dentist|Soccer practice|Lunch with Mom|game) /.test(x)).slice(0, 5).join()`);
-  ok('home: each event has its person\'s 4px stripe (John teal, Family purple, Wife orange)', (await stripe()) === 'Dentist rgb(0, 131, 143),Soccer practice rgb(122, 76, 201),Lunch with Mom rgb(217, 86, 11),game none,game none', await stripe());
+  ok('home: each event has its person\'s 4px stripe (John teal, Family purple, Mary orange)', (await stripe()) === 'Dentist rgb(0, 131, 143),Soccer practice rgb(122, 76, 201),Lunch with Mom rgb(217, 86, 11),game none,game none', await stripe());
   await open('/?view=home&theme=dark');
   ok('home: dark theme uses the lighter stripe shades', (await stripe()).startsWith('Dentist rgb(77, 208, 225),Soccer practice rgb(181, 150, 255)'), await stripe());
   await open('/?view=home');

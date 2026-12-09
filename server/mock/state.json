@@ -160,7 +160,7 @@
         "end": "2026-10-08",
         "allDay": true,
         "location": "School",
-        "calendarName": "Wife"
+        "calendarName": "Mary"
       },
       {
         "id": "e03",
@@ -196,7 +196,7 @@
         "end": "2026-10-18",
         "allDay": true,
         "location": "",
-        "calendarName": "Wife"
+        "calendarName": "Mary"
       },
       {
         "id": "e10",
@@ -233,7 +233,7 @@
         "end": "2026-10-22T13:30:00-05:00",
         "allDay": false,
         "location": "",
-        "calendarName": "Wife"
+        "calendarName": "Mary"
       },
       {
         "id": "e22",
@@ -278,7 +278,7 @@
         "end": "2026-10-24T16:00:00-05:00",
         "allDay": false,
         "location": "Robin's house",
-        "calendarName": "Wife",
+        "calendarName": "Mary",
         "notes": "Bring a gift."
       },
       {
@@ -326,7 +326,7 @@
         "end": "2026-10-27T19:30:00-05:00",
         "allDay": false,
         "location": "School",
-        "calendarName": "Wife"
+        "calendarName": "Mary"
       },
       {
         "id": "e90",
