@@ -39,9 +39,15 @@ export const gameNames = (ids) => ids.map(gameTag).join(' and ');
 // A person's color stripe: the profile's "people" links a calendar (ICAL_URLS name, any case) to a color pair, set on the stage as --p<i>.
 // A half-written entry is skipped: displays.json is re-read on reload, and one bad edit must not blank the screen.
 const people = () => (Array.isArray(S.profile.people) ? S.profile.people : []).filter((p) => p && typeof p.calendar === 'string' && p.light && p.dark);
+// An event on several people's calendars (server foldShared: `calendars`) gets one 4px stripe each, side by side 3px apart,
+// in "people" order (Family first): board SharedEvents, option A.
 export const personAttrs = (e, cls) => {
-  const i = people().findIndex((p) => p.calendar.toLowerCase() === (e.calendarName || '').toLowerCase());
-  return i < 0 ? { class: cls } : { class: cls + ' pp', style: '--pc:var(--p' + i + ')' };
+  const names = (e.calendars || [e.calendarName || '']).map((n) => String(n).toLowerCase());
+  const ix = people().map((p, i) => (names.indexOf(p.calendar.toLowerCase()) >= 0 ? i : -1)).filter((i) => i >= 0);
+  if (ix.length < 2) return ix.length ? { class: cls + ' pp', style: '--pc:var(--p' + ix[0] + ')' } : { class: cls };
+  // hard stops written twice each: Chrome 61 (the frame) has no two-position stops ("red 0 4px" arrived in Chrome 71)
+  const st = ix.map((i, n) => { const c = 'var(--p' + i + ') ', a = n * 7, b = a + 4; return c + a + 'px,' + c + b + 'px,transparent ' + b + 'px,transparent ' + (b + 3) + 'px'; }).join(',');
+  return { class: cls + ' pm', style: '--st:linear-gradient(to right,' + st + ');--sw:' + (ix.length * 7 - 3) + 'px' };
 };
 // Inline style that tints an element in its teams' colors (the stage holds --gc-<id> etc.); a second team makes it a diagonal split.
 export const gameStyle = (ids) => {

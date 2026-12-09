@@ -4,6 +4,24 @@ import { fetchWeather, EMPTY_WEATHER } from './adapters/weather.js';
 import { calendarSource } from './adapters/calendar-ics.js';
 import { logProblem } from './log.js';
 
+// One event on several people's calendars (same title, start and end; each person's copy has its own UID) shows once:
+// the first copy is kept, with every calendar it is on in `calendars`; a missing location comes from a later copy and differing
+// notes are joined (a "#countdown" tag in any copy still counts). Team games and copies in one calendar are left alone.
+export function foldShared(events) {
+  const first = new Map(), out = [];
+  for (const e of events) {
+    const k = !e.team && [String(e.title || '').trim().toLowerCase(), e.allDay, Date.parse(e.start), Date.parse(e.end)].join('|');
+    const f = k && first.get(k);
+    if (!f) { if (k) first.set(k, e); out.push(e); continue; }
+    const cals = f.calendars || [f.calendarName];
+    if (cals.includes(e.calendarName)) { out.push(e); continue; }
+    const notes = [f.notes, e.notes].filter((n, i, a) => n && a.indexOf(n) === i).join('\n\n');
+    const m = { ...f, location: f.location || e.location, notes: notes || f.notes, calendars: [...cals, e.calendarName] };
+    out[out.indexOf(f)] = m; first.set(k, m);
+  }
+  return out;
+}
+
 export function createData(cfg, mock) {
   const status = { weather: cfg.weatherLive ? 'down' : 'mock', calendar: cfg.ical.length ? 'down' : 'mock' };
   const liveWeather = cfg.weatherLive ? cached(30 * 60_000, () => fetchWeather(cfg)) : null;
@@ -28,7 +46,7 @@ export function createData(cfg, mock) {
     async events(fromKey, toKey, quiet) {
       if (!sources.length) {
         // shortcut: sample events are matched by date prefix; only used without a real calendar
-        return { value: mock.calendar.events.filter((e) => e.start.slice(0, 10) <= toKey && e.end.slice(0, 10) >= fromKey), stale: false, at: Date.now() };
+        return { value: foldShared(mock.calendar.events.filter((e) => e.start.slice(0, 10) <= toKey && e.end.slice(0, 10) >= fromKey)), stale: false, at: Date.now() };
       }
       const results = await Promise.allSettled(sources.map((s) => s(fromKey, toKey)));
       const ok = results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
@@ -36,10 +54,10 @@ export function createData(cfg, mock) {
       const stale = ok.length < results.length || ok.some((r) => r.stale);
       if (!quiet) status.calendar = ok.length === 0 ? 'down' : stale ? 'stale' : 'ok';
       // an event from a team's schedule feed (cfg.teams: lower-cased calendar name -> team id) is that team's game
-      const value = ok.flatMap((r) => r.events).map((e) => {
+      const value = foldShared(ok.flatMap((r) => r.events).map((e) => {
         const team = cfg.teams && cfg.teams.get(e.calendarName.toLowerCase());
         return team ? { ...e, team } : e;
-      }).sort((a, b) => (a.allDay === b.allDay ? Date.parse(a.start) - Date.parse(b.start) : a.allDay ? -1 : 1));
+      })).sort((a, b) => (a.allDay === b.allDay ? Date.parse(a.start) - Date.parse(b.start) : a.allDay ? -1 : 1));
       // the data is as old as its oldest source; none loaded at all means unknown (null)
       const ats = ok.map((r) => r.at).filter(Boolean);
       return { value, stale, partial: ok.some((r) => r.partial), at: ats.length ? Math.min(...ats) : null };
