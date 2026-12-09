@@ -95,7 +95,7 @@ try {
   await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')).click()`); await wait(`[...document.querySelectorAll('.lrow .name')].some((x) => x.textContent === 'Eggs' && !x.classList.contains('done'))`, 'Eggs unchecked'); // uncheck again
   await sleep(500); // a "stays unchecked" check needs time to pass: a stale handler would re-check the row after a beat
   ok('list: a second tap right away toggles back (no stale handler)', (await ev(`[...document.querySelectorAll('.lrow .name')].some((x) => x.textContent === 'Eggs' && !x.classList.contains('done'))`)));
-  const listSmall = await ev(`(() => { const bad = []; for (const sel of ['.lrow .main', '.lrow .edit', '.chip2', '.add', '.ghead .edit']) for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.height && r.height < 55.5) bad.push(sel + ' ' + Math.round(r.height)); } return [...bad, ...[...document.querySelectorAll('.cb.big')].filter((e) => e.getBoundingClientRect().width < 43.5).map(() => 'cb')]; })()`);
+  const listSmall = await ev(`(() => { const bad = []; for (const sel of ['.lrow .main', '.lrow .edit', '.chip2', '.addbtn', '.ghead .edit']) for (const e of document.querySelectorAll(sel)) { const r = e.getBoundingClientRect(); if (r.height && r.height < 55.5) bad.push(sel + ' ' + Math.round(r.height)); } return [...bad, ...[...document.querySelectorAll('.cb.big')].filter((e) => e.getBoundingClientRect().width < 43.5).map(() => 'cb')]; })()`);
   ok('list: tap targets 56 px, checkboxes 44 px', listSmall.length === 0, listSmall.slice(0, 4).join(', '));
   await clickText('Costco', '.chip2'); await wait(`[...document.querySelectorAll('.chip2.sel')].some((x) => x.textContent.trim() === 'Costco')`, 'Costco selected');
   await clickText('Bread', '.chip2'); await until(() => byName('Bread'), 10000, 'Bread on server');
@@ -182,6 +182,7 @@ try {
   await open('/?view=home');
   ok('home: the empty part of a day card opens the day sheet', (await ev(`(() => { const c = [...document.querySelectorAll('.day')].find((d) => d.querySelector('.dn').textContent === 'Thu 22'); c.querySelector('.evfill').click(); return !!document.querySelector('.sheet .drow'); })()`)));
   ok('home: today with no dinner shows "+ Add dinner" at the bottom of its card, and no other day does', (await ev(`(() => { const d = [...document.querySelectorAll('.day')]; const a = d[0].querySelector('.dinner.add'); return !!a && a.textContent === '+ Add dinner' && d[0].lastElementChild === a && d.slice(1).every((x) => !x.querySelector('.dinner.add')); })()`)));
+  ok('home: "+ Add dinner" is a plain strip (no fill, readable text), not the list screen\'s filled Add button', (await ev(`(() => { const a = document.querySelector('.day .dinner.add'); const s = getComputedStyle(a); return s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.color !== getComputedStyle(a.parentElement).backgroundColor && a.getBoundingClientRect().height < 72; })()`)));
   await ev(`document.querySelector('.day .dinner.add').click()`); await wait(`!!document.querySelector('.sheet .input')`, 'dinner sheet from the card');
   ok('home: "+ Add dinner" opens the dinner picker for today', (await ev(`document.querySelector('.sheet').textContent`)).includes('Wednesday, October 21'));
   await clickText('Cancel', '.sheet .act'); await sleep(300);
