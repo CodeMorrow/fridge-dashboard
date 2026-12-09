@@ -6,7 +6,7 @@ import { normalize, wmoText } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
 import { parseIcalUrls, parseTeams, teamFeeds, num } from '../src/config.js';
 import { dayStart, keyOf, addKey, wallToUtc, zoneFor, knownZone } from '../src/tz.js';
-import { createData } from '../src/data.js';
+import { createData, foldShared } from '../src/data.js';
 import { resetProblemLog } from '../src/log.js';
 
 const fixture = (n) => readFileSync(new URL(`./fixtures/${n}.ics`, import.meta.url), 'utf8');
@@ -655,4 +655,12 @@ test('nws: the fetch path looks the grid up once, only follows NWS URLs, and loo
   assert.equal(nwsIcon('Patchy Frost', 0, true), 'sun');
   assert.equal(nwsIcon('Ice Pellets', 50, true), 'freezing');
   assert.equal(nwsIcon('Nice and Sunny', 30, true), 'sun'); // "ice" only counts as a word (a precipitation chance, or the rule is skipped)
+});
+
+test('foldShared: one event on two or three people\'s calendars shows once and lists them all; games and same-calendar copies stay', () => {
+  const ev = (id, cal, o = {}) => ({ id, title: 'Dentist', start: '2026-12-10T18:00:00.000Z', end: '2026-12-10T19:00:00.000Z', allDay: false, calendarName: cal, ...o });
+  const out = foldShared([ev('a', 'Family'), ev('b', 'John', { title: ' dentist ', start: '2026-12-10T12:00:00-06:00', location: 'Other' }), ev('c', 'Mary'),
+    ev('d', 'Family', { end: '2026-12-10T19:30:00.000Z' }), ev('e', 'Family'), ev('g1', 'Huskers', { team: 'husker' }), ev('g2', 'Packers', { team: 'husker' })]);
+  assert.deepEqual(out.map((e) => [e.id, e.calendars]), [['a', ['Family', 'John', 'Mary']], ['d', undefined], ['e', undefined], ['g1', undefined], ['g2', undefined]]);
+  assert.equal(out[0].calendarName, 'Family');
 });

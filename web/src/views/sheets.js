@@ -11,7 +11,7 @@ export function eventSheet(e) {
   const s = evStartKey(e), en = evEndKey(e);
   const when = longDate(s) + (en !== s ? ' to ' + monthDay(en) : '') + (e.allDay ? ' · All day' : ' · ' + fmtTime(new Date(e.start)) + ' to ' + fmtTime(new Date(e.end)));
   openSheet(h('div', { class: 'sheet' }, h('h2', null, e.title),
-    h('div', { class: 'sbody vs', style: '--g:14px' }, kv('When', when), kv('Where', e.location), kv('Calendar', e.calendarName), kv('Notes', e.notes)), // scrolls if the notes are long; Close stays put
+    h('div', { class: 'sbody vs', style: '--g:14px' }, kv('When', when), kv('Where', e.location), kv(e.calendars ? 'Calendars' : 'Calendar', (e.calendars || [e.calendarName]).join(', ')), kv('Notes', e.notes)), // scrolls if the notes are long; Close stays put
     closeBtn()));
 }
 
