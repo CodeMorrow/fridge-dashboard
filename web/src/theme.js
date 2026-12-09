@@ -45,8 +45,9 @@ export const personAttrs = (e, cls) => {
   const names = (e.calendars || [e.calendarName || '']).map((n) => String(n).toLowerCase());
   const ix = people().map((p, i) => (names.indexOf(p.calendar.toLowerCase()) >= 0 ? i : -1)).filter((i) => i >= 0);
   if (ix.length < 2) return ix.length ? { class: cls + ' pp', style: '--pc:var(--p' + ix[0] + ')' } : { class: cls };
-  const st = ix.map((i, n) => 'var(--p' + i + ') ' + n * 7 + 'px ' + (n * 7 + 4) + 'px,transparent ' + (n * 7 + 4) + 'px ' + (n * 7 + 7) + 'px').join(',');
-  return { class: cls + ' pm', style: '--st:linear-gradient(to right,' + st + ',transparent 0);--sw:' + (ix.length * 7 - 3) + 'px' };
+  // hard stops written twice each: Chrome 61 (the frame) has no two-position stops ("red 0 4px" arrived in Chrome 71)
+  const st = ix.map((i, n) => { const c = 'var(--p' + i + ') ', a = n * 7, b = a + 4; return c + a + 'px,' + c + b + 'px,transparent ' + b + 'px,transparent ' + (b + 3) + 'px'; }).join(',');
+  return { class: cls + ' pm', style: '--st:linear-gradient(to right,' + st + ');--sw:' + (ix.length * 7 - 3) + 'px' };
 };
 // Inline style that tints an element in its teams' colors (the stage holds --gc-<id> etc.); a second team makes it a diagonal split.
 export const gameStyle = (ids) => {

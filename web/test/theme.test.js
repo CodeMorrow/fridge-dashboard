@@ -58,7 +58,7 @@ test('person colors: a shared event gets one stripe per person, in "people" orde
   const c = { light: '#000000', dark: '#FFFFFF' };
   S.profile = { people: [{ calendar: 'Family', ...c }, { calendar: 'John', ...c }, { calendar: 'Mary', ...c }] };
   assert.deepEqual(personAttrs({ calendarName: 'John', calendars: ['John', 'Family'] }, 'ev'),
-    { class: 'ev pm', style: '--st:linear-gradient(to right,var(--p0) 0px 4px,transparent 4px 7px,var(--p1) 7px 11px,transparent 11px 14px,transparent 0);--sw:11px' });
+    { class: 'ev pm', style: '--st:linear-gradient(to right,var(--p0) 0px,var(--p0) 4px,transparent 4px,transparent 7px,var(--p1) 7px,var(--p1) 11px,transparent 11px,transparent 14px);--sw:11px' });
   assert.match(personAttrs({ calendarName: 'Mary', calendars: ['Mary', 'John', 'Family'] }, 'ev').style, /--sw:18px$/);
   assert.deepEqual(personAttrs({ calendarName: 'John', calendars: ['John', 'Huskers'] }, 'ev'), { class: 'ev pp', style: '--pc:var(--p1)' }); // only one is a person
 });

@@ -5,16 +5,18 @@ import { calendarSource } from './adapters/calendar-ics.js';
 import { logProblem } from './log.js';
 
 // One event on several people's calendars (same title, start and end; each person's copy has its own UID) shows once:
-// the first copy is kept, with every calendar it is on in `calendars`. Team games and copies in one calendar are left alone.
+// the first copy is kept, with every calendar it is on in `calendars`; a missing location comes from a later copy and differing
+// notes are joined (a "#countdown" tag in any copy still counts). Team games and copies in one calendar are left alone.
 export function foldShared(events) {
   const first = new Map(), out = [];
   for (const e of events) {
-    const k = !e.team && [e.title.trim().toLowerCase(), e.allDay, Date.parse(e.start), Date.parse(e.end)].join('|');
+    const k = !e.team && [String(e.title || '').trim().toLowerCase(), e.allDay, Date.parse(e.start), Date.parse(e.end)].join('|');
     const f = k && first.get(k);
     if (!f) { if (k) first.set(k, e); out.push(e); continue; }
     const cals = f.calendars || [f.calendarName];
     if (cals.includes(e.calendarName)) { out.push(e); continue; }
-    const m = { ...f, calendars: [...cals, e.calendarName] };
+    const notes = [f.notes, e.notes].filter((n, i, a) => n && a.indexOf(n) === i).join('\n\n');
+    const m = { ...f, location: f.location || e.location, notes: notes || f.notes, calendars: [...cals, e.calendarName] };
     out[out.indexOf(f)] = m; first.set(k, m);
   }
   return out;
