@@ -3,7 +3,7 @@ import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
 import { wico, clock, pill, roundBtn, box, openItems, sortedOpen, staleNote } from './shared.js';
-import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint } from '../theme.js';
+import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
 import { eventSheet, daySheet, dinnerSheet } from './sheets.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
@@ -39,7 +39,7 @@ function dayCard(k, i, w, events, g, evs, kick) {
         ? h('button', { class: 'btn evb gtags', type: 'button', 'aria-label': longDate(k) + ', ' + gameNames([x.game]) + (x.start ? ' at ' + fmtTime(new Date(x.start)) : ''), onclick: () => daySheet(k, events) },
           x.start && h('div', { class: 't' }, fmtTime(new Date(x.start))),
           h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, gameTag(x.game)))
-        : h('button', { class: 'btn evb', type: 'button', onclick: () => eventSheet(x.ev) }, h('div', { class: 't' }, evTime(x.ev)), h('div', { class: 'n' }, x.ev.title))),
+        : h('button', { ...personAttrs(x.ev, 'btn evb'), type: 'button', onclick: () => eventSheet(x.ev) }, h('div', { class: 't' }, evTime(x.ev)), h('div', { class: 'n' }, x.ev.title))),
       hidden > 0 && h('button', { class: 'btn moreln', type: 'button', onclick: () => daySheet(k, events) }, '+' + hidden + ' more'),
       h('button', { class: 'btn evfill', type: 'button', 'aria-label': longDate(k) + ' details', onclick: () => daySheet(k, events) })), // the empty part of the card opens the day too
     dinner ? h('div', { class: 'dinner' }, h('div', { class: 'lab' }, 'Dinner'), h('div', null, dinner))

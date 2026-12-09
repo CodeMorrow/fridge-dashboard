@@ -2,7 +2,7 @@ import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S } from '../src/store.js';
-import { wantDark, games, isGame } from '../src/theme.js';
+import { wantDark, games, isGame, personAttrs } from '../src/theme.js';
 
 const at = (iso) => new Date(iso);
 const withSun = () => { S.profile = { theme: { source: 'sun', fallback: { darkStart: '21:00', darkEnd: '06:00' } } }; S.st = { weather: { daily: [{ date: '2026-10-21', sunrise: '2026-10-21T07:30', sunset: '2026-10-21T18:15' }] } }; };
@@ -40,4 +40,16 @@ test('a team without colors in gameDay is ignored, and one without a priority ra
   assert.deepEqual(games([ev('bulls'), ev('packer'), ev('husker')]), { '2026-10-31': ['husker', 'packer'] });
   assert.equal(isGame(ev('bulls')), false);
   assert.equal(isGame(ev('packer')), true);
+});
+
+test('person colors: a calendar listed in "people" gets its stripe, any case; others and a bad entry get none', () => {
+  const c = { light: '#000000', dark: '#FFFFFF' };
+  S.profile = { people: [{ calendar: 'Family', ...c }, null, {}, { calendar: 'Mary' }, { calendar: 'John', ...c }] };
+  assert.deepEqual(personAttrs({ calendarName: 'JOHN' }, 'ev'), { class: 'ev pp', style: '--pc:var(--p1)' }); // index among the usable entries, as applyTheme sets them
+  assert.deepEqual(personAttrs({ calendarName: 'Mary' }, 'ev'), { class: 'ev' }); // no colors: no stripe, no shifted padding
+  S.profile = { people: {} };
+  assert.deepEqual(personAttrs({ calendarName: 'Family' }, 'ev'), { class: 'ev' });
+  assert.deepEqual(personAttrs({ calendarName: 'Huskers' }, 'ev'), { class: 'ev' });
+  S.profile = {};
+  assert.deepEqual(personAttrs({ calendarName: 'Family' }, 'ev'), { class: 'ev' });
 });
