@@ -70,6 +70,8 @@ try {
   await open('/?view=home');
   ok('home: 7 day columns', (await ev(`document.querySelectorAll('.day').length`)) === 7);
   ok('home: today\'s card says "Today" before its date, and only today\'s', (await ev(`[...document.querySelectorAll('.day .dn')].map((d) => d.textContent).join()`)) === 'Today · Wed 21,Thu 22,Fri 23,Sat 24,Sun 25,Mon 26,Tue 27');
+  ok('home: a day header shows day icon, high, low, night icon on one line', (await ev(`[...document.querySelectorAll('.day .hd .icp')].every((r) => { const k = [...r.children]; const t = k.map((x) => Math.round(x.getBoundingClientRect().top + x.getBoundingClientRect().height / 2)); return k.length === 3 && k[0].classList.contains('ico') && k[1].classList.contains('tp') && k[2].classList.contains('ico') && Math.max(...t) - Math.min(...t) <= 2 && r.scrollWidth <= r.clientWidth; })`)));
+  ok('home: the header row still fits one line at -12° -20°', (await ev(`(() => { const r = document.querySelectorAll('.day .hd .icp')[1], tp = r.querySelector('.tp'), was = tp.innerHTML; tp.innerHTML = '-12° <span>-20°</span>'; const t = [...r.children].map((x) => x.getBoundingClientRect().top + x.getBoundingClientRect().height / 2), fits = Math.max(...t) - Math.min(...t) <= 2 && r.scrollWidth <= r.clientWidth; tp.innerHTML = was; return fits; })()`)));
   ok('home: the dot after "Today" is hidden from screen readers', (await ev(`document.querySelector('.day .dn [aria-hidden="true"]').textContent`)) === '· ');
   const hdBottoms = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom))`);
   ok('home: every day header ends at the same line (game days have a thicker border)', new Set(hdBottoms).size === 1, JSON.stringify(hdBottoms));
@@ -213,13 +215,13 @@ try {
   await until(async () => (await dinnerOn('2026-10-21')) === 'Chili', 10000, 'card dinner on the server');
   await fetch(base + '/api/dinner/2026-10-21', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ name: '' }) });
   const putDinner = (name) => fetch(base + '/api/dinner/2026-10-22', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ name }) });
-  await putDinner('Chicken noodle soup with grilled cheese sandwiches'); // one line, cut short: the strip still leaves room for only one event
+  await putDinner('Chicken noodle soup with grilled cheese sandwiches'); // one line, cut short: with the one-line header there is room for two events
   let thu;
   try {
     await open('/?view=home');
     thu = await ev(`document.fonts.ready.then(() => { const c = [...document.querySelectorAll('.day')][1], evs = c.querySelector('.evs'), m = c.querySelector('.moreln'); return { fits: evs.scrollHeight <= evs.clientHeight + 1, more: m.style.display === 'none' ? '' : m.textContent, evs: c.querySelectorAll('.evb').length, one: (() => { const n = c.querySelector('.dinner div + div'); return n.getBoundingClientRect().height < 25 && n.scrollWidth > n.clientWidth; })() }; })`);
   } finally { await putDinner(''); } // later checks expect Thu 22 without a dinner
-  ok('home: a long dinner name stays on one line, cut short, and the events that no longer fit go into "+N more" (Thu 22)', thu.one && thu.fits && thu.evs === 1 && thu.more === '+3 more', JSON.stringify(thu));
+  ok('home: a long dinner name stays on one line, cut short, and the events that no longer fit go into "+N more" (Thu 22)', thu.one && thu.fits && thu.evs === 2 && thu.more === '+2 more', JSON.stringify(thu));
   await open('/?view=home');
   const before = await ev(`document.getElementById('stage').className`);
   ok('home: the moon button is named for what it opens, the night layout', (await ev(`document.querySelector('.hdr .round').getAttribute('aria-label')`)) === 'Night mode');
@@ -315,7 +317,7 @@ try {
   await unpatch();
   await patchState((body) => { body.weather.daily = body.weather.daily.slice(2); }); // today and tomorrow lose their weather, the rest keep it
   await open('/?view=home');
-  const mixed = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom) + (h.querySelector('.icp') ? '' : '-'))`);
+  const mixed = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom) + (h.querySelector('.icp .ico') ? '' : '-'))`);
   ok('home: a day without weather ends its header at the same line as a day with it', mixed.filter((x) => x.endsWith('-')).length === 2 && new Set(mixed.map((x) => x.replace('-', ''))).size === 1, JSON.stringify(mixed));
   await unpatch();
 
