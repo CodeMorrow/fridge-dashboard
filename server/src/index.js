@@ -123,7 +123,7 @@ async function dinnerRoute(req, res, date) {
 // POST /api/events adds, PATCH edits, DELETE deletes. Body: calendar (a "people" name), title, allDay, start, end (all-day: dates, end
 // exclusive; timed: ISO instants). PATCH and DELETE also name the event: uid, rid (one of a repeating series), scope ("one" | "all");
 // PATCH may give "to", another person's calendar to move the event to. Deletes are not undone here: the page waits out its Undo toast first.
-const instantOk = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) && !Number.isNaN(Date.parse(v));
+const instantOk = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d\d:?\d\d)$/i.test(v) && !Number.isNaN(Date.parse(v)); // with a zone: a bare time would be read in the server's own
 async function eventsRoute(req, res) {
   if (!['POST', 'PATCH', 'DELETE'].includes(req.method)) return sendJson(res, 405, { error: 'method not allowed' });
   if (!events) return sendJson(res, 503, { error: 'calendar edits are not set up' });

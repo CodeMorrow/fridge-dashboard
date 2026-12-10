@@ -79,7 +79,7 @@ export function parseGoogle(env) {
 // The Google calendar ID is in its secret iCal address: /calendar/ical/<id>/private-<key>/basic.ics. Other feeds have none (not editable).
 export function googleCalendarId(url) {
   const m = new URL(url).pathname.match(/^\/calendar\/ical\/([^/]+)\/private-[^/]+\/basic\.ics$/);
-  return m && new URL(url).hostname === 'calendar.google.com' ? decodeURIComponent(m[1]) : null;
+  try { return m && new URL(url).hostname === 'calendar.google.com' ? decodeURIComponent(m[1]) : null; } catch { return null; } // a stray % must not stop the server
 }
 
 export const num = (key, dflt, lo, hi) => {

@@ -144,5 +144,6 @@ test('config: Google sign-in is all or nothing; the calendar ID comes from a sec
   assert.equal(googleCalendarId('https://calendar.google.com/calendar/ical/family123%40group.calendar.google.com/private-abc/basic.ics'), CAL);
   assert.equal(googleCalendarId('https://calendar.google.com/calendar/ical/john%40gmail.com/private-abc/basic.ics'), 'john@gmail.com');
   assert.equal(googleCalendarId('https://example.com/calendar/ical/x/private-a/basic.ics'), null);
+  assert.equal(googleCalendarId('https://calendar.google.com/calendar/ical/bad%E0%A4%A/private-a/basic.ics'), null);
   assert.equal(googleCalendarId('https://www.huskers.com/calendar.ashx/calendar.ics?sport_id=1'), null);
 });

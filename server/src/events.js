@@ -71,7 +71,7 @@ export function createGoogleEvents(g, ids, names, refresh = () => {}) {
       }
       if (one && v.calendar !== ref.calendar) throw refuse('one instance of a repeating event cannot move to another person');
       await g.patch(idOf(ref.calendar), ev.id, body);
-      if (v.calendar !== ref.calendar) await g.move(idOf(ref.calendar), ev.id, idOf(v.calendar));
+      if (v.calendar !== ref.calendar) await g.move(idOf(ref.calendar), ev.id, idOf(v.calendar)).catch((e) => { throw apiError(e.status, 'the change was saved but the event could not move to ' + v.calendar + ': ' + e.message); });
     }),
     remove: (ref, scope) => wrap(async () => { const { ev } = await target(ref, scope); await g.remove(idOf(ref.calendar), ev.id); }),
   };
