@@ -96,14 +96,14 @@ test('dayEntries: games and events in time order; all-day and untimed games firs
 test('cardLines: games always show, the earliest events fill the rest, "+N more" counts only events', () => {
   const g = (id) => ({ game: id }), e = (t) => ({ ev: { title: t } });
   const names = (r) => r.shown.map((x) => x.game || x.ev.title);
-  assert.deepEqual(names(cardLines([e('a'), e('b')])), ['a', 'b']); // 2 events fit
-  assert.equal(cardLines([e('a'), e('b'), e('c')]).hidden, 1); // 3 events: 2 show, +1
-  assert.deepEqual(names(cardLines([e('a'), g('h'), e('b')])), ['a', 'h', 'b']); // game + 2 events fit (3 lines)
-  const late = cardLines([e('a'), e('b'), g('h')].concat(e('c'))); // a late game among 3 events
-  assert.deepEqual(names(late), ['a', 'h']); assert.equal(late.hidden, 2); // 2 lines: the game keeps its place, the earliest event fills the other
-  const two = cardLines([e('a'), g('p'), e('b'), g('h')]); // two games and 2 events
-  assert.deepEqual(names(two), ['p', 'h']); assert.equal(two.hidden, 2);
-  assert.deepEqual(names(cardLines([g('p'), g('h'), g('x')])), ['p', 'h', 'x']); // three games: all show, no "more"
+  assert.deepEqual(names(cardLines([e('a'), e('b'), e('c')])), ['a', 'b', 'c']); // 3 events fit
+  assert.equal(cardLines([e('a'), e('b'), e('c'), e('d')]).hidden, 1); // 4 events: 3 show, +1
+  assert.deepEqual(names(cardLines([e('a'), g('h'), e('b'), e('c')])), ['a', 'h', 'b', 'c']); // game + 3 events fit (4 lines)
+  const late = cardLines([e('a'), e('b'), e('c'), g('h')].concat(e('d'))); // a late game among 4 events
+  assert.deepEqual(names(late), ['a', 'b', 'h']); assert.equal(late.hidden, 2); // 3 lines: the game keeps its place, the earliest events fill the rest
+  const two = cardLines([e('a'), g('p'), e('b'), g('h'), e('c')]); // two games and 3 events
+  assert.deepEqual(names(two), ['a', 'p', 'h']); assert.equal(two.hidden, 2);
+  assert.deepEqual(names(cardLines([g('p'), g('h'), g('x'), g('y')])), ['p', 'h', 'x', 'y']); // four games: all show, no "more"
   assert.deepEqual(cardLines([]), { shown: [], hidden: 0 });
 });
 
