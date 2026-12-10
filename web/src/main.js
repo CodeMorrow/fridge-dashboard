@@ -58,6 +58,7 @@ function render() {
   app.innerHTML = '';
   app.appendChild(el);
   fitCards(app); // only the week has cards; it must be on screen to measure
+  if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => fitCards(app)); // text grows a few px once a font face is in: fit again
   if (shown.view === N.view && shown.params === N.params) [].forEach.call(app.querySelectorAll('.js-scroll'), (x, i) => { x.scrollTop = tops[i] || 0; }); // a data refresh keeps your place; navigating resets it
   shown = { view: N.view, params: N.params };
   stage.classList.toggle('dim', N.view === 'night'); // any touch leaves night, so the dim lifts with it
@@ -165,7 +166,6 @@ async function boot() {
     dayKey = keyOf(now());
     fit();
     render();
-    if (document.fonts) document.fonts.ready.then(() => fitCards(app)); // text can grow a few px once the font is in: fit again
     const sh = Q.get('sheet'); // demo: ?sheet=event|day|edit|dinner
     if (sh === 'event') eventSheet(S.st.calendar.events.filter((e) => e.id === 'e41')[0]);
     if (sh === 'day') daySheet('2026-10-22', S.st.calendar.events);

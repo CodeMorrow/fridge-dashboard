@@ -211,7 +211,7 @@ try {
   let thu;
   try {
     await open('/?view=home');
-    thu = await ev(`(() => { const c = [...document.querySelectorAll('.day')][1], evs = c.querySelector('.evs'), m = c.querySelector('.moreln'); return { fits: evs.scrollHeight <= evs.clientHeight + 1, more: m.style.display === 'none' ? '' : m.textContent, evs: c.querySelectorAll('.evb').length, one: (() => { const n = c.querySelector('.dinner div + div'); return n.getBoundingClientRect().height < 25 && n.scrollWidth > n.clientWidth; })() }; })()`);
+    thu = await ev(`document.fonts.ready.then(() => { const c = [...document.querySelectorAll('.day')][1], evs = c.querySelector('.evs'), m = c.querySelector('.moreln'); return { fits: evs.scrollHeight <= evs.clientHeight + 1, more: m.style.display === 'none' ? '' : m.textContent, evs: c.querySelectorAll('.evb').length, one: (() => { const n = c.querySelector('.dinner div + div'); return n.getBoundingClientRect().height < 25 && n.scrollWidth > n.clientWidth; })() }; })`);
   } finally { await putDinner(''); } // later checks expect Thu 22 without a dinner
   ok('home: a long dinner name stays on one line, cut short, and the events that no longer fit go into "+N more" (Thu 22)', thu.one && thu.fits && thu.evs === 1 && thu.more === '+3 more', JSON.stringify(thu));
   await open('/?view=home');
