@@ -1,7 +1,7 @@
 import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow, gamesByDay, deg, monthLines, gameStarts, dayEntries, cardLines, monthCell } from '../src/util.js';
+import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow, gamesByDay, deg, monthLines, gameStarts, dayEntries, cardLines, monthCell, cardTimes } from '../src/util.js';
 
 test('Chicago dates: the date changes at Chicago midnight, not UTC midnight', () => {
   assert.equal(keyOf(Date.parse('2026-10-22T04:30:00Z')), '2026-10-21'); // 11:30 PM CDT
@@ -147,4 +147,10 @@ test('wallTime: a Chicago day and minutes become the right instant, across dayli
   assert.equal(wallTime('2026-11-01', 12 * 60).toISOString(), '2026-11-01T18:00:00.000Z'); // the fall-back day, after the change
   assert.equal(wallTime('2026-03-08', 9 * 60 + 15).toISOString(), '2026-03-08T14:15:00.000Z'); // the spring-forward day
   assert.equal(wallTime('2026-10-22', 24 * 60 + 30).toISOString(), '2026-10-23T05:30:00.000Z'); // 12:30 AM the next day
+});
+
+test('cardTimes: AM/PM only on the first time and where it switches', () => {
+  assert.deepEqual(cardTimes(['All day', '9:00 AM', '11:30 AM', null, '5:00 PM', '5:30 PM', '7:00 PM']), ['All day', '9:00 AM', '11:30', null, '5:00 PM', '5:30', '7:00']);
+  assert.deepEqual(cardTimes(['7:00 PM']), ['7:00 PM']);
+  assert.deepEqual(cardTimes([]), []);
 });

@@ -218,7 +218,8 @@ try {
   const accent = () => ev(`document.getElementById('stage').style.getPropertyValue('--ac').trim()`);
   await open('/?view=home');
   let c = await colInfo('Sat 24');
-  ok('game day: a week column days ahead is tinted, tagged and labelled, with the kickoff in time order among the events, without the long game title', c.game && c.bg.includes(HUSKER) && c.tags.join() === 'Husker game' && c.aria === 'Saturday, October 24, Husker game at 7:00 PM' && !c.text.includes('Nebraska') && c.text.includes('Birthday party') && c.fits && c.text.indexOf('9:00 AM') < c.text.indexOf('2:00 PM') && c.text.indexOf('2:00 PM') < c.text.indexOf('7:00 PM'), JSON.stringify(c).slice(0, 300));
+  ok('game day: a week column days ahead is tinted, tagged and labelled, with the kickoff in time order among the events, without the long game title', c.game && c.bg.includes(HUSKER) && c.tags.join() === 'Husker game' && c.aria === 'Saturday, October 24, Husker game at 7:00 PM' && !c.text.includes('Nebraska') && c.text.includes('Birthday party') && c.fits && c.text.indexOf('9:00 AM') < c.text.indexOf('2:00 PM') && c.text.indexOf('2:00 PM') < c.text.indexOf('7:00Husker game'), JSON.stringify(c).slice(0, 300));
+  ok('week: AM/PM only on a card\'s first time and where it switches (Sat 24: 9:00 AM, 2:00 PM, then a bare 7:00)', c.text.includes('9:00 AM') && c.text.includes('2:00 PM') && !c.text.includes('7:00 PM') && c.aria.endsWith('at 7:00 PM'), c.text.slice(0, 120));
   ok('game day: before the day itself the screen keeps its blue accent', (await accent()) === '#1D5FD6');
   // the logo files are git-ignored, so a clean checkout has none (a missing logo removes itself): then 0 stickers is fine
   ok('game day: team stickers (at most one per game) never cover the day name', (await ev(`(() => ['Sat 24'].every((l) => { // one game; the two-game day is not in this 7-day window
