@@ -76,8 +76,8 @@ export function list() {
   const doneBlock = done.length ? [doneLab, doneRows(done)] : null;
 
   // "Checked today" sits under the open items: while it is out of view, a pill at the bottom of the list says so and scrolls there (grouped and agenda; columns show theirs in each column)
-  const cue = done.length ? h('button', { class: 'btn pillb donecue', type: 'button', style: 'display:none', onclick: (e) => { const sc = e.currentTarget.parentNode.querySelector('.js-scroll'); sc.scrollTop = doneLab.offsetTop - sc.offsetTop; } },
-    done.length + (todo ? ' done today' : ' checked today') + ' ↓') : null;
+  const cue = done.length ? h('button', { class: 'btn pillb donecue', type: 'button', style: 'display:none', 'aria-label': 'Show ' + done.length + ' checked today', onclick: (e) => { const sc = e.currentTarget.parentNode.querySelector('.js-scroll'); sc.scrollTop = doneLab.offsetTop - sc.offsetTop; } },
+    done.length + ' checked today ↓') : null; // the heading it scrolls to says "Checked today" on both lists
   const cueFor = (sc) => { const r = doneLab && doneLab.nextSibling; if (cue && r) cue.style.display = r.offsetTop - sc.offsetTop + r.offsetHeight > sc.scrollTop + sc.clientHeight ? '' : 'none'; }; // until the first checked row is in view
   if (cue) requestAnimationFrame(() => { const sc = cue.parentNode && cue.parentNode.querySelector('.js-scroll'); if (sc) cueFor(sc); }); // once it is on screen and its scroll restored
   let main;
