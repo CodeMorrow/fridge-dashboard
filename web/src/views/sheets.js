@@ -15,10 +15,14 @@ const ridDay = (rid) => (rid.length === 10 ? rid : keyOf(new Date(rid)));
 // A repeating event: what the server accepts. One instance can't move to another person, and the whole series keeps its weekday,
 // so "all" needs the day this one was first given (an instance already moved to another day can only change by itself).
 export const repeatChoices = (ev, toOther, day) => ({ one: !toOther, all: day === ridDay(ev.rid) });
+// A form's time of day and length (or all-day length). Sending a new one for a whole series makes Google undo its single-day changes
+// and bring back its deleted days, so the "all" choice warns when this differs from the event's own (d.t0).
+export const timeKey = (d) => (d.allDay ? 'day' + d.len : d.s + '-' + d.e);
 
 // A question with Cancel and the given [label, class, action] buttons.
-function askSheet(title, text, btns, cancel) {
+function askSheet(title, text, btns, cancel, warn) {
   openSheet(h('div', { class: 'sheet', style: 'width:640px' }, h('h2', null, title), h('div', { class: 'kv', style: 'color:var(--mu)' }, text),
+    warn && h('div', { class: 'kv warn', style: 'margin-top:8px;font-weight:600' }, warn),
     h('div', { class: 'hs', style: 'margin-top:18px;--g:14px' }, h('div', { class: 'grow' }),
       h('button', { class: 'btn act sec', type: 'button', onclick: cancel }, 'Cancel'),
       btns.filter(Boolean).map((b) => h('button', { class: 'btn act ' + b[1], type: 'button', onclick: b[2] }, b[0])))));
@@ -41,6 +45,7 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
       // the end as wall-clock minutes from the start day (not start + real minutes: across a DST change those differ by an hour)
       const e = ev.allDay ? s + 60 : Math.round((Date.parse(keyOf(end)) - Date.parse(k0)) / 864e5) * 1440 + minutesOf(end);
       d = { title: ev.title, who: personOf(ev.calendarName).calendar, day: k0, allDay: ev.allDay, s, e, len: ev.allDay ? Math.max(1, Math.round(ms / 864e5)) : 1 };
+      d.t0 = timeKey(d);
     } else {
       const t = now(), s = k === keyOf(t) ? Math.min(1380, (parts(t).h + 1) * 60) : 540; // today: the next whole hour; another day: 9 AM
       d = { title: '', who: people()[0].calendar, day: k, allDay: false, s, e: s + 60, len: 1 };
@@ -64,7 +69,8 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
     const c = repeatChoices(ev, d.who !== personOf(ev.calendarName).calendar, d.day);
     if (!c.one && !c.all) return toast("A repeating event can't change its day and person at once");
     askSheet('Change ' + title, c.one && c.all ? 'It repeats. Change just this one, or every one?' : c.one ? 'It repeats. A new day changes just this one.' : 'It repeats. Another person takes every one.',
-      [c.one && ['Just ' + monthDay(evStartKey(ev)), c.all ? 'sec' : 'pri', () => send('one')], c.all && ['All of them', 'pri', () => send('all')]], () => again(d));
+      [c.one && ['Just ' + monthDay(evStartKey(ev)), c.all ? 'sec' : 'pri', () => send('one')], c.all && ['All of them', 'pri', () => send('all')]], () => again(d),
+      c.all && timeKey(d) !== d.t0 && 'A new time for all of them undoes changes made to single days, and deleted days come back.');
   };
 
   const row = (lab, kids) => h('div', { class: 'hs', style: 'align-items:center' }, h('span', { class: 'lab2', style: 'width:76px;flex:none' }, lab), kids);
