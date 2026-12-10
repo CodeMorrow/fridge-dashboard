@@ -70,6 +70,8 @@ try {
   await open('/?view=home');
   ok('home: 7 day columns', (await ev(`document.querySelectorAll('.day').length`)) === 7);
   ok('home: today\'s card says "Today" before its date, and only today\'s', (await ev(`[...document.querySelectorAll('.day .dn')].map((d) => d.textContent).join()`)) === 'Today · Wed 21,Thu 22,Fri 23,Sat 24,Sun 25,Mon 26,Tue 27');
+  ok('home: a day header shows day icon, high, low, night icon on one line', (await ev(`[...document.querySelectorAll('.day .hd .icp')].every((r) => { const k = [...r.children]; const t = k.map((x) => Math.round(x.getBoundingClientRect().top + x.getBoundingClientRect().height / 2)); return k.length === 3 && k[0].classList.contains('ico') && k[1].classList.contains('tp') && k[2].classList.contains('ico') && Math.max(...t) - Math.min(...t) <= 2 && r.scrollWidth <= r.clientWidth; })`)));
+  ok('home: the header row still fits one line at -12° -20°', (await ev(`(() => { const r = document.querySelectorAll('.day .hd .icp')[1], tp = r.querySelector('.tp'), was = tp.innerHTML; tp.innerHTML = '-12° <span>-20°</span>'; const t = [...r.children].map((x) => x.getBoundingClientRect().top + x.getBoundingClientRect().height / 2), fits = Math.max(...t) - Math.min(...t) <= 2 && r.scrollWidth <= r.clientWidth; tp.innerHTML = was; return fits; })()`)));
   const hdBottoms = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom))`);
   ok('home: every day header ends at the same line (game days have a thicker border)', new Set(hdBottoms).size === 1, JSON.stringify(hdBottoms));
   const stripe = () => ev(`[...document.querySelectorAll('.evb')].map((e) => (e.classList.contains('gtags') ? 'game' : (e.querySelector('.n') || {}).textContent) + ' ' + (getComputedStyle(e).borderLeftWidth === '4px' ? getComputedStyle(e).borderLeftColor : 'none')).filter((x) => /^(Dentist|Soccer practice|Lunch with Mom|game) /.test(x)).slice(0, 5).join()`);
@@ -306,7 +308,7 @@ try {
   await unpatch();
   await patchState((body) => { body.weather.daily = body.weather.daily.slice(2); }); // today and tomorrow lose their weather, the rest keep it
   await open('/?view=home');
-  const mixed = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom) + (h.querySelector('.icp') ? '' : '-'))`);
+  const mixed = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom) + (h.querySelector('.icp .ico') ? '' : '-'))`);
   ok('home: a day without weather ends its header at the same line as a day with it', mixed.filter((x) => x.endsWith('-')).length === 2 && new Set(mixed.map((x) => x.replace('-', ''))).size === 1, JSON.stringify(mixed));
   await unpatch();
 

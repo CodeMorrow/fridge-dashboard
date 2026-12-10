@@ -48,9 +48,9 @@ svg { flex: none; }
 .hd.today .wi, .hd.game .wi, .round .wi { --sunc: currentColor; --rainc: currentColor; --boltc: currentColor; }
 .hd .ico { justify-content: center; margin: 6px 0 2px; }
 .icp { display: flex; justify-content: center; } .icp > * + * { margin-left: 4px; } /* no flex gap: Chrome 61 ignores it */
-.hd .icp { margin: 6px 0 2px; } .hd .icp .ico { margin: 0; }
+.hd .icp { margin-top: 4px; align-items: center; height: 28px; } .hd .icp .ico { margin: 0; } .hd .icp > * + * { margin-left: 2px; } /* 28px icons and 2px gaps keep -12° -20° on one line */
 .vs > .wrap { margin-top: 14px; }
-.hd .tp { font-size: 20px; font-weight: 700; }
+.hd .tp { font-size: 20px; font-weight: 700; white-space: nowrap; }
 .hd .tp span { font-weight: 400; opacity: .85; }
 .evs { flex: 1 1 0; padding: 12px; overflow: hidden; min-height: 0; display: flex; flex-direction: column; }
 .evs > * { flex: none; }
