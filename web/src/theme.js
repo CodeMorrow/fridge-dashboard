@@ -38,7 +38,7 @@ export const gameLogo = (id, cls) => h('img', { class: 'glogo ' + cls, src: '/te
 export const gameNames = (ids) => ids.map(gameTag).join(' and ');
 // A person's color stripe: the profile's "people" links a calendar (ICAL_URLS name, any case) to a color pair, set on the stage as --p<i>.
 // A half-written entry is skipped: displays.json is re-read on reload, and one bad edit must not blank the screen.
-const people = () => (Array.isArray(S.profile.people) ? S.profile.people : []).filter((p) => p && typeof p.calendar === 'string' && p.light && p.dark);
+export const people = () => (Array.isArray(S.profile.people) ? S.profile.people : []).filter((p) => p && typeof p.calendar === 'string' && p.light && p.dark);
 // An event on several people's calendars (server foldShared: `calendars`) gets one 4px stripe each, side by side 3px apart,
 // in "people" order (Family first): board SharedEvents, option A.
 export const personAttrs = (e, cls) => {

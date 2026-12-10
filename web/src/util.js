@@ -56,6 +56,14 @@ export function clockParts(d) {
 }
 export const fmtTime = (d) => { const c = clockParts(d); return c.t + ' ' + c.ap; };
 export const minutesOf = (d) => { const p = parts(d); return p.h * 60 + p.mi; };
+// The instant the Chicago wall clock reads `min` minutes after midnight on day k (min may run past 24 h into the next day).
+// The second pass settles a guess that landed across a daylight-saving change.
+export function wallTime(k, min) {
+  const a = addKey(k, Math.floor(min / 1440)).split('-').map(Number), want = Date.UTC(a[0], a[1] - 1, a[2], 0, min % 1440);
+  let t = want;
+  for (let i = 0; i < 2; i++) { const p = parts(new Date(t)); t += want - Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi); }
+  return new Date(t);
+}
 
 // Calendar events: timed ones carry an offset ISO string; all-day ones are 'YYYY-MM-DD' with an exclusive end.
 export const evStartKey = (e) => (e.allDay ? e.start : keyOf(new Date(e.start)));

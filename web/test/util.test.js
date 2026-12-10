@@ -139,3 +139,12 @@ test('monthCell: games always show, events fill the room in time order with them
   assert.equal(d.more, 0);
   assert.deepEqual(monthCell(5, k, evs, ['husker', 'packer'], {}).lines.map(name), ['husker', 'packer']); // tags fill the cell: no events, no "more"
 });
+
+test('wallTime: a Chicago day and minutes become the right instant, across daylight saving and past midnight', async () => {
+  const { wallTime } = await import('../src/util.js');
+  assert.equal(wallTime('2026-10-22', 16 * 60).toISOString(), '2026-10-22T21:00:00.000Z'); // CDT
+  assert.equal(wallTime('2026-12-01', 9 * 60).toISOString(), '2026-12-01T15:00:00.000Z'); // CST
+  assert.equal(wallTime('2026-11-01', 12 * 60).toISOString(), '2026-11-01T18:00:00.000Z'); // the fall-back day, after the change
+  assert.equal(wallTime('2026-03-08', 9 * 60 + 15).toISOString(), '2026-03-08T14:15:00.000Z'); // the spring-forward day
+  assert.equal(wallTime('2026-10-22', 24 * 60 + 30).toISOString(), '2026-10-23T05:30:00.000Z'); // 12:30 AM the next day
+});
