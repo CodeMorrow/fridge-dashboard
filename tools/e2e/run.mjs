@@ -72,6 +72,7 @@ try {
   ok('home: today\'s card says "Today" before its date, and only today\'s', (await ev(`[...document.querySelectorAll('.day .dn')].map((d) => d.textContent).join()`)) === 'Today · Wed 21,Thu 22,Fri 23,Sat 24,Sun 25,Mon 26,Tue 27');
   ok('home: a day header shows day icon, high, low, night icon on one line', (await ev(`[...document.querySelectorAll('.day .hd .icp')].every((r) => { const k = [...r.children]; const t = k.map((x) => Math.round(x.getBoundingClientRect().top + x.getBoundingClientRect().height / 2)); return k.length === 3 && k[0].classList.contains('ico') && k[1].classList.contains('tp') && k[2].classList.contains('ico') && Math.max(...t) - Math.min(...t) <= 2 && r.scrollWidth <= r.clientWidth; })`)));
   ok('home: the header row still fits one line at -12° -20°', (await ev(`(() => { const r = document.querySelectorAll('.day .hd .icp')[1], tp = r.querySelector('.tp'), was = tp.innerHTML; tp.innerHTML = '-12° <span>-20°</span>'; const t = [...r.children].map((x) => x.getBoundingClientRect().top + x.getBoundingClientRect().height / 2), fits = Math.max(...t) - Math.min(...t) <= 2 && r.scrollWidth <= r.clientWidth; tp.innerHTML = was; return fits; })()`)));
+  ok('home: the dot after "Today" is hidden from screen readers', (await ev(`document.querySelector('.day .dn [aria-hidden="true"]').textContent`)) === '· ');
   const hdBottoms = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom))`);
   ok('home: every day header ends at the same line (game days have a thicker border)', new Set(hdBottoms).size === 1, JSON.stringify(hdBottoms));
   const stripe = () => ev(`[...document.querySelectorAll('.evb')].map((e) => (e.classList.contains('gtags') ? 'game' : (e.querySelector('.n') || {}).textContent) + ' ' + (getComputedStyle(e).borderLeftWidth === '4px' ? getComputedStyle(e).borderLeftColor : 'none')).filter((x) => /^(Dentist|Soccer practice|Lunch with Mom|game) /.test(x)).slice(0, 5).join()`);
@@ -100,6 +101,11 @@ try {
   // ---------- groceries list: grouped by store, instant response, keyboard, edit sheet
   await open('/?view=list&list=groceries');
   ok('list: one header per store', (await ev(`[...document.querySelectorAll('.ghead .lab')].map((x) => x.textContent).join('|')`)) === "Hy-Vee|Costco|Trader Joe's");
+  ok('list: no "checked today" pill while the first checked item is in view', (await ev(`document.querySelector('.donecue').style.display`)) === 'none');
+  await ev(`(() => { const sc = document.querySelector('.js-scroll'); sc.style.flex = 'none'; sc.style.height = '300px'; sc.dispatchEvent(new Event('scroll')); })()`); // a longer list: the checked items drop out of view
+  ok('list: with the checked items out of view, a pill at the bottom says so', (await ev(`(() => { const c = document.querySelector('.donecue'); return c.offsetParent !== null && c.textContent === '3 checked today ↓'; })()`)));
+  await ev(`document.querySelector('.donecue').click()`); await wait(`document.querySelector('.donecue').style.display === 'none'`, 'cue gone after the scroll');
+  ok('list: the pill scrolls to the checked items and then hides', (await ev(`(() => { const sc = document.querySelector('.js-scroll'), r = sc.getBoundingClientRect(), d = [...sc.querySelectorAll('.lrow')].find((x) => x.querySelector('.name.done')).getBoundingClientRect(); return sc.scrollTop > 0 && d.top >= r.top && d.bottom <= r.bottom + 1; })()`)));
   ok('list: store names keep their capitalisation', (await ev(`getComputedStyle(document.querySelector('.ghead .lab')).textTransform`)) === 'none');
   const t = await ev(`(async () => { const row = [...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')); const t0 = performance.now(); row.click(); while (performance.now() - t0 < 1000) { if ([...document.querySelectorAll('.done')].some((x) => x.textContent === 'Eggs')) return performance.now() - t0; await new Promise((r) => setTimeout(r, 10)); } return -1; })()`);
   ok('list: a tap shows on screen within 300 ms', t >= 0 && t < 300, Math.round(t) + ' ms');
@@ -209,13 +215,13 @@ try {
   await until(async () => (await dinnerOn('2026-10-21')) === 'Chili', 10000, 'card dinner on the server');
   await fetch(base + '/api/dinner/2026-10-21', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ name: '' }) });
   const putDinner = (name) => fetch(base + '/api/dinner/2026-10-22', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ name }) });
-  await putDinner('Chicken noodle soup with grilled cheese sandwiches'); // three lines: Thu 22's two events and "+2 more" no longer fit
+  await putDinner('Chicken noodle soup with grilled cheese sandwiches'); // one line, cut short: with the one-line header there is room for two events
   let thu;
   try {
     await open('/?view=home');
-    thu = await ev(`(() => { const c = [...document.querySelectorAll('.day')][1], evs = c.querySelector('.evs'), m = c.querySelector('.moreln'); return { fits: evs.scrollHeight <= evs.clientHeight + 1, more: m.style.display === 'none' ? '' : m.textContent, evs: c.querySelectorAll('.evb').length }; })()`);
+    thu = await ev(`document.fonts.ready.then(() => { const c = [...document.querySelectorAll('.day')][1], evs = c.querySelector('.evs'), m = c.querySelector('.moreln'); return { fits: evs.scrollHeight <= evs.clientHeight + 1, more: m.style.display === 'none' ? '' : m.textContent, evs: c.querySelectorAll('.evb').length, one: (() => { const n = c.querySelector('.dinner div + div'); return n.getBoundingClientRect().height < 25 && n.scrollWidth > n.clientWidth; })() }; })`);
   } finally { await putDinner(''); } // later checks expect Thu 22 without a dinner
-  ok('home: a long dinner name moves the events that no longer fit into "+N more" (Thu 22)', thu.fits && thu.evs === 1 && thu.more === '+3 more', JSON.stringify(thu));
+  ok('home: a long dinner name stays on one line, cut short, and the events that no longer fit go into "+N more" (Thu 22)', thu.one && thu.fits && thu.evs === 2 && thu.more === '+2 more', JSON.stringify(thu));
   await open('/?view=home');
   const before = await ev(`document.getElementById('stage').className`);
   ok('home: the moon button is named for what it opens, the night layout', (await ev(`document.querySelector('.hdr .round').getAttribute('aria-label')`)) === 'Night mode');
@@ -246,7 +252,7 @@ try {
   const cell = (aria) => ev(`(() => { const c = [...document.querySelectorAll('.cell')].find((x) => x.getAttribute('aria-label').startsWith(${JSON.stringify(aria)})); return c && { bg: getComputedStyle(c).backgroundImage, tags: [...c.querySelectorAll('.gtag')].map((t) => t.textContent), text: c.textContent }; })()`);
   const m24 = await cell('Saturday, October 24, Husker game');
   ok('game day: the month cell is tinted and tagged, with the kickoff time, instead of showing the game title', !!m24 && m24.bg.includes(HUSKER) && m24.tags.join() === '7:00 Husker game' && !m24.text.includes('Nebraska'), JSON.stringify(m24));
-  const m31 = await cell('Saturday, October 31, Husker game and Packer game');
+  const m31 = await cell('Saturday, October 31, Halloween, Husker game and Packer game'); // the holiday is named first
   ok('game day: two games on one day split the month cell, Husker side first', !!m31 && m31.bg.indexOf(HUSKER) >= 0 && m31.bg.indexOf(HUSKER) < m31.bg.indexOf(PACKER) && m31.tags.join() === '2:30 Husker game,7:15 Packer game', JSON.stringify(m31));
   ok('month: Halloween shows its picture left of the team logos, inside the cell; other days have none', (await ev(`(() => { const c = [...document.querySelectorAll('.cell')].find((x) => x.getAttribute('aria-label').startsWith('Saturday, October 31')); const ml = c && c.querySelector('.ml');
     const kids = ml ? [...ml.children].map((x) => x.className) : []; const r = ml && ml.getBoundingClientRect(), cr = c && c.getBoundingClientRect(), n = c && c.querySelector('.num').getBoundingClientRect();
@@ -296,6 +302,9 @@ try {
   const coming = await ev(`(() => { const c = document.querySelector('.night .card.grow'); return { lab: c.querySelector('.lab').textContent, days: [...c.querySelectorAll('.nday')].map((x) => x.textContent), rows: [...c.querySelectorAll('.nrow:not(.btn) .n')].map((x) => x.textContent), more: (c.querySelector('.btn.nrow') || {}).textContent, fits: c.getBoundingClientRect().bottom <= document.querySelector('.bottom').getBoundingClientRect().top }; })()`);
   ok('night: with tomorrow empty, "Coming up" folds it into its date line, shows the next days and counts what does not fit', coming.lab === 'Coming up' && coming.days.join() === 'Tomorrow, Tue Oct 20 · nothing planned,Wed Oct 21' && coming.rows.join() === 'Dentist,Soccer practice' && coming.more === '+4 more ›', JSON.stringify(coming));
   ok('night: "Coming up" ends above the bottom bar', coming.fits);
+
+  await open('/?view=forecast&season=christmas');
+  ok('forecast: in a holiday theme the weather icons and bars keep plain colors, not the accent', (await ev(`(() => { const st = getComputedStyle(document.getElementById('stage')), ac = document.createElement('i'); ac.style.color = st.getPropertyValue('--ac'); document.body.appendChild(ac); const a = getComputedStyle(ac).color, mu = document.querySelector('.mu'); ac.remove(); const ic = getComputedStyle(document.querySelector('.frow .icp')).color, hr = getComputedStyle(document.querySelector('.hrow > span')).color, fill = getComputedStyle(document.querySelector('.fill')).backgroundColor; return ic === st.color && hr === st.color && fill === getComputedStyle(mu).color && ic !== a && fill !== a; })()`)));
 
   // ---------- data the page doesn't expect: the state without any weather section must not blank a screen
   await patchState((body) => { delete body.weather; });

@@ -32,7 +32,7 @@ export function forecast() {
       h('div', { class: 'card grow', style: 'padding:12px 14px' },
         w.daily.map((x) => h('div', { class: 'frow' + (x.date === today ? ' today' : '') },
           h('div', { style: 'width:92px;font-size:20px;font-weight:700' }, x.date === today ? 'Today' : dayLabel(x.date)),
-          h('span', { class: 'icp', style: 'color:var(--ac)' }, wico(dayIcon(x), 34), wico(nightIcon(x), 34)),
+          h('span', { class: 'icp' }, wico(dayIcon(x), 34), wico(nightIcon(x), 34)),
           h('div', { class: 'mu', style: 'width:150px;font-size:18px' }, wxText(x)),
           h('div', { class: 'mu hs', style: 'width:64px;font-size:16px;--g:4px' }, ico('drop', 16, 2), (x.precipChance == null ? '–' : x.precipChance + '%')),
           h('div', { class: 'mu', style: 'width:36px;text-align:right;font-size:20px' }, deg(x.lo)),
@@ -44,7 +44,7 @@ export function forecast() {
         !later.length && h('div', { class: 'empty', style: 'font-size:18px;padding:24px 0' }, 'No more hourly data today'),
         later.map((x) => h('div', { class: 'hrow' },
           h('div', { class: 'mu', style: 'width:76px;font-size:18px' }, hourLabel(x.time)),
-          h('span', { style: 'color:var(--ac)' }, wico(x.icon || (isNight(x, w.daily) ? wxNight : (c) => wx(c)[0])(x.code), 34)),
+          h('span', null, wico(x.icon || (isNight(x, w.daily) ? wxNight : (c) => wx(c)[0])(x.code), 34)),
           h('div', { class: 'grow' }),
           h('div', { style: 'font-size:22px;font-weight:700' }, x.temp == null ? '–' : Math.round(x.temp) + '°'))))));
 }

@@ -52,6 +52,9 @@ export function seasonIdFor(k) {
   return null;
 }
 export const seasonFor = (k) => SEASONS[seasonIdFor(k)] || null;
+// Spoken names for the month view's mark; the test keeps them equal to the server's holiday labels
+export const HOLIDAY_NAMES = { newyear: "New Year's Day", valentines: "Valentine's Day", easter: 'Easter', mothers: "Mother's Day", memorial: 'Memorial Day', fathers: "Father's Day",
+  july4: 'Fourth of July', labor: 'Labor Day', halloween: 'Halloween', thanksgiving: 'Thanksgiving', christmas: 'Christmas' };
 // The id of the holiday that falls on this very day (the month view's mark), or null: a long season counts only its holiday itself.
 export function holidayIdFor(k) {
   const id = seasonIdFor(k), y = +k.slice(0, 4);
