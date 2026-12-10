@@ -72,7 +72,7 @@ export function applyTheme(stage, dark) {
   stage.style.setProperty('--soft', soft(c, dark));
   stage.style.setProperty('--on', onOf(ac));
   const sn = S.season && S.season[dark ? 'darkNeutrals' : 'neutrals'];
-  ['bg', 'sf', 'alt', 'ln', 'mu', 'cb'].forEach((n) => {
+  ['bg', 'sf', 'alt', 'ln', 'mu'].forEach((n) => {
     const v = sn && sn[n];
     if (v) stage.style.setProperty('--' + n, v); else stage.style.removeProperty('--' + n);
   });
