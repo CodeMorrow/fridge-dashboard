@@ -41,7 +41,7 @@ Only John's Google account signs in. Mary shares her calendar with John's accoun
 
 1. In Google Cloud, create a project, turn on the Google Calendar API, and create an OAuth client of type **Desktop app**.
 2. On the OAuth consent screen, publish the app to **In production** (no verification needed for one user). In Testing mode Google expires the sign-in after 7 days. Signing in shows an "unverified app" warning once: continue past it.
-3. Sign in once from the laptop (loopback flow, scope `calendar.events`) to get a refresh token. *(The sign-in helper is the next change.)*
+3. On the laptop, put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `server/.env` (or the environment) and run `node tools/google-signin.js`. Open the address it prints, sign in with John's account, continue past the warning and allow calendar access. The terminal then prints `GOOGLE_REFRESH_TOKEN=...` (scope `calendar.events` only; the address is only reachable from the laptop and stops waiting after 5 minutes).
 4. Put `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN` in the mini's `server/.env` and restart the service. All three are credentials.
 
 If edits start failing with "sign in again", the refresh token was revoked (password change, or access removed in the Google account's security settings): repeat step 3. After a write the server re-reads the iCal feeds, but Google's iCal feed can lag the API, so a change may take a few minutes to show.
