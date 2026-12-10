@@ -165,6 +165,7 @@ async function boot() {
     dayKey = keyOf(now());
     fit();
     render();
+    if (document.fonts) document.fonts.ready.then(() => fitCards(app)); // text can grow a few px once the font is in: fit again
     const sh = Q.get('sheet'); // demo: ?sheet=event|day|edit|dinner
     if (sh === 'event') eventSheet(S.st.calendar.events.filter((e) => e.id === 'e41')[0]);
     if (sh === 'day') daySheet('2026-10-22', S.st.calendar.events);
