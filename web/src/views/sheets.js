@@ -1,21 +1,120 @@
-import { h, fmtTime, evStartKey, evEndKey, evTime, longDate, monthDay, keyOf, addKey, eventsOn } from '../util.js';
-import { S, now, rename, setDue, setSection, remove, findOrGone, setDinner } from '../store.js';
+import { h, toast, fmtTime, evStartKey, evEndKey, evTime, longDate, monthDay, keyOf, addKey, eventsOn, minutesOf, wallTime, parts, DAYS, dow } from '../util.js';
+import { S, now, rename, setDue, setSection, remove, findOrGone, setDinner, saveEvent, removeEvent } from '../store.js';
 import { N, go, openSheet, closeSheet } from '../nav.js';
 import { ico, dueLabel } from './shared.js';
-import { games, isGame, gameTag, gameStyle, gameLogo, teamTint } from '../theme.js';
+import { games, isGame, gameTag, gameStyle, gameLogo, teamTint, people } from '../theme.js';
 
 const closeBtn = () => h('button', { class: 'btn act pri', type: 'button', style: 'width:100%', onclick: closeSheet }, 'Close');
 const kv = (k, v) => v && h('div', { class: 'kv' }, h('b', null, k), v);
 
-export function eventSheet(e) {
+const personOf = (name) => people().filter((p) => p.calendar.toLowerCase() === String(name || '').toLowerCase())[0];
+// Only people's own calendars change on the frame, never a team schedule. A shared (folded) event edits its first copy.
+const editable = (e) => !isGame(e) && !!e.uid && !!personOf(e.calendarName);
+const shortDate = (k) => DAYS[dow(k)] + ', ' + monthDay(k);
+const ridDay = (rid) => (rid.length === 10 ? rid : keyOf(new Date(rid)));
+// A repeating event: what the server accepts. One instance can't move to another person, and the whole series keeps its weekday,
+// so "all" needs the day this one was first given (an instance already moved to another day can only change by itself).
+export const repeatChoices = (ev, toOther, day) => ({ one: !toOther, all: day === ridDay(ev.rid) });
+
+// A question with Cancel and the given [label, class, action] buttons.
+function askSheet(title, text, btns, cancel) {
+  openSheet(h('div', { class: 'sheet', style: 'width:640px' }, h('h2', null, title), h('div', { class: 'kv', style: 'color:var(--mu)' }, text),
+    h('div', { class: 'hs', style: 'margin-top:18px;--g:14px' }, h('div', { class: 'grow' }),
+      h('button', { class: 'btn act sec', type: 'button', onclick: cancel }, 'Cancel'),
+      btns.filter(Boolean).map((b) => h('button', { class: 'btn act ' + b[1], type: 'button', onclick: b[2] }, b[0])))));
+}
+
+// Confirm, then delete with an Undo toast. `arrays`: the event lists on screen, so the event leaves them at once.
+function confirmDelete(ev, done, cancel, arrays) {
+  const del = (scope) => { removeEvent(ev, scope, arrays); done(); };
+  if (!ev.rid) return askSheet('Delete ' + ev.title + '?', shortDate(evStartKey(ev)) + (ev.allDay ? '' : ' · ' + fmtTime(new Date(ev.start))) + ' · ' + personOf(ev.calendarName).calendar + "'s calendar", [['Delete', 'dng', () => del(null)]], cancel);
+  const day = 'Just ' + monthDay(evStartKey(ev));
+  askSheet('Delete ' + ev.title + '?', 'It repeats. Delete just this one, or every one?', [[day, 'dng', () => del('one')], ['All of them', 'dng', () => del('all')]], cancel);
+}
+
+// Add (ev null, on day k) or edit an event. Save and Delete go to `done` (where it all started), Cancel to `cancel`.
+// `d` carries the choices across a trip to the keyboard. Events made here never repeat.
+export function eventForm(k, ev, d, done, cancel, arrays) {
+  if (!d) {
+    if (ev) {
+      const s = ev.allDay ? 540 : minutesOf(new Date(ev.start)), ms = Date.parse(ev.end) - Date.parse(ev.start);
+      d = { title: ev.title, who: personOf(ev.calendarName).calendar, day: evStartKey(ev), allDay: ev.allDay, s, e: ev.allDay ? s + 60 : s + Math.round(ms / 60000), len: ev.allDay ? Math.max(1, Math.round(ms / 864e5)) : 1 };
+    } else {
+      const t = now(), s = k === keyOf(t) ? Math.min(1380, (parts(t).h + 1) * 60) : 540; // today: the next whole hour; another day: 9 AM
+      d = { title: '', who: people()[0].calendar, day: k, allDay: false, s, e: s + 60, len: 1 };
+    }
+  }
+  let scrim;
+  const redraw = () => scrim.replaceChild(build(), scrim.firstChild);
+  const set = (f) => () => { f(); redraw(); };
+  const here = { view: N.view, params: N.params };
+  const again = (x) => { go(here.view, here.params); eventForm(k, ev, x, done, cancel, arrays); };
+  const openKeyboard = () => go('keyboard', { title: 'Event name', text: d.title, goLabel: 'Done', onDone: (t) => again(Object.assign({}, d, { title: t })), onCancel: () => again(d) });
+
+  const save = () => {
+    const title = d.title.trim();
+    if (!title) return toast('Type a name first');
+    const body = Object.assign({ calendar: d.who, title }, d.allDay ? { allDay: true, start: d.day, end: addKey(d.day, d.len) }
+      : { allDay: false, start: wallTime(d.day, d.s).toISOString(), end: wallTime(d.day, d.e).toISOString() });
+    if (!ev) { saveEvent('POST', body); return done(); }
+    const send = (scope) => { saveEvent('PATCH', Object.assign(body, { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, to: d.who, scope })); done(); };
+    if (!ev.rid) return send(null);
+    const c = repeatChoices(ev, d.who !== personOf(ev.calendarName).calendar, d.day);
+    if (!c.one && !c.all) return toast("A repeating event can't change its day and person at once");
+    askSheet('Change ' + title, c.one && c.all ? 'It repeats. Change just this one, or every one?' : c.one ? 'It repeats. A new day changes just this one.' : 'It repeats. Another person takes every one.',
+      [c.one && ['Just ' + monthDay(evStartKey(ev)), c.all ? 'sec' : 'pri', () => send('one')], c.all && ['All of them', 'pri', () => send('all')]], () => again(d));
+  };
+
+  const row = (lab, kids) => h('div', { class: 'hs', style: 'align-items:center' }, h('span', { class: 'lab2', style: 'width:76px;flex:none' }, lab), kids);
+  const step = (v, w, a, b, la, lb, fa, fb) => [h('button', { class: 'btn round', type: 'button', 'aria-label': la, style: 'font-size:30px', onclick: set(fa) }, a),
+    h('span', { style: 'width:' + w + 'px;text-align:center;font-size:24px;font-weight:600' }, v),
+    h('button', { class: 'btn round', type: 'button', 'aria-label': lb, style: 'font-size:30px', onclick: set(fb) }, b)];
+  const moveStart = (n) => { const s = Math.max(0, Math.min(1425, d.s + n)); d.e += s - d.s; d.s = s; }; // the length stays
+  const clock = (m) => fmtTime(wallTime(d.day, m)) + (m >= 1440 ? ' next day' : '');
+  const ps = people();
+
+  function build() {
+    return h('div', { class: 'sheet' },
+      h('div', { class: 'hs' }, h('h2', { class: 'grow' }, ev ? 'Edit event' : 'New event'),
+        h('button', { class: 'btn round', type: 'button', 'aria-label': 'Close', style: 'border:0;background:none', onclick: cancel }, ico('x', 28, 2.4))),
+      h('div', { class: 'sbody vs', style: '--g:14px' },
+        h('button', { class: 'btn input', type: 'button', style: 'width:100%;' + (d.title ? '' : 'color:var(--mu)'), onclick: openKeyboard }, d.title || 'Type a name…'),
+        row('Who', ps.map((p, i) => h('button', { class: 'btn chip2' + (p.calendar === d.who ? ' sel' : ''), type: 'button', style: 'border-left:6px solid var(--p' + i + ');padding-left:16px', onclick: set(() => { d.who = p.calendar; }) }, p.calendar))),
+        row('Day', step(shortDate(d.day) + (d.allDay && d.len > 1 ? ' to ' + monthDay(addKey(d.day, d.len - 1)) : ''), d.allDay && d.len > 1 ? 280 : 180, '‹', '›', 'Day before', 'Day after',
+          () => { d.day = addKey(d.day, -1); }, () => { d.day = addKey(d.day, 1); })),
+        row('Starts', [d.allDay ? h('span', { style: 'width:262px;text-align:center;font-size:24px;font-weight:600' }, '–')
+          : step(clock(d.s), 150, '−', '+', 'Start earlier', 'Start later', () => moveStart(-15), () => moveStart(15)),
+        h('div', { class: 'grow' }),
+        h('button', { class: 'btn chip2' + (d.allDay ? ' sel' : ''), type: 'button', onclick: set(() => { d.allDay = !d.allDay; }) }, 'All day')]),
+        !d.allDay && row('Ends', step(clock(d.e), 150, '−', '+', 'End earlier', 'End later', () => { d.e = Math.max(d.s + 15, d.e - 15); }, () => { d.e += 15; }))),
+      h('div', { class: 'hs', style: 'margin-top:18px' },
+        ev && h('button', { class: 'btn act dng', type: 'button', onclick: () => confirmDelete(ev, done, () => again(d), arrays) }, ico('trash', 26, 2), 'Delete'),
+        h('div', { class: 'grow' }),
+        h('button', { class: 'btn act sec', type: 'button', onclick: cancel }, 'Cancel'),
+        h('button', { class: 'btn act pri', type: 'button', onclick: save }, 'Save')));
+  }
+  scrim = openSheet(build());
+}
+
+// `back` is where a Save or Delete goes (the day sheet it came from, or the week); `arrays` are the event lists on screen.
+export function eventSheet(e, back, arrays) {
+  back = back || closeSheet;
+  arrays = [S.st.calendar.events].concat(arrays || []);
+  const reopen = () => eventSheet(e, back, arrays);
   const s = evStartKey(e), en = evEndKey(e);
   const when = longDate(s) + (en !== s ? ' to ' + monthDay(en) : '') + (e.allDay ? ' · All day' : ' · ' + fmtTime(new Date(e.start)) + ' to ' + fmtTime(new Date(e.end)));
   openSheet(h('div', { class: 'sheet' }, h('h2', null, e.title),
     h('div', { class: 'sbody vs', style: '--g:14px' }, kv('When', when), kv('Where', e.location), kv(e.calendars ? 'Calendars' : 'Calendar', (e.calendars || [e.calendarName]).join(', ')), kv('Notes', e.notes)), // scrolls if the notes are long; Close stays put
-    closeBtn()));
+    editable(e) ? h('div', { class: 'hs', style: 'margin-top:18px' },
+      h('button', { class: 'btn act dng', type: 'button', onclick: () => confirmDelete(e, back, reopen, arrays) }, ico('trash', 26, 2), 'Delete'),
+      h('div', { class: 'grow' }),
+      h('button', { class: 'btn act sec', type: 'button', onclick: () => eventForm(s, e, null, back, reopen, arrays) }, ico('pencil', 26, 2), 'Edit'),
+      h('button', { class: 'btn act pri', type: 'button', onclick: closeSheet }, 'Close'))
+      : closeBtn()));
 }
 
 export function daySheet(k, events) {
+  const back = () => daySheet(k, events);
   const evs = eventsOn(events, k), dn = (S.st.dinner.week || {})[k];
   // a game day shows its logos after the date and a tag on the game's row, colored as on the week card (holiday tint for today on a holiday)
   const g = games(events)[k] || [], tint = teamTint(g, k === keyOf(now()));
@@ -26,9 +125,13 @@ export function daySheet(k, events) {
       dn ? h('span', { class: 'v' }, dn) : h('span', { class: 'mu' }, 'Nothing planned'),
       h('button', { class: 'btn pillb', type: 'button', onclick: () => dinnerSheet(k, events) }, dn ? 'Change' : '+ Add dinner')),
     h('div', { class: 'agenda sbody' }, evs.length
-      ? evs.map((e) => h('button', { class: 'btn nrow', type: 'button', style: 'width:100%', onclick: () => eventSheet(e) }, h('span', { class: 't' }, evTime(e)), tag(e), h('span', { class: 'n' }, e.title)))
+      ? evs.map((e) => h('button', { class: 'btn nrow', type: 'button', style: 'width:100%', onclick: () => eventSheet(e, back, [events]) }, h('span', { class: 't' }, evTime(e)), tag(e), h('span', { class: 'n' }, e.title)))
       : h('div', { class: 'empty' }, 'Nothing scheduled')),
-    closeBtn()));
+    people().length ? h('div', { class: 'hs', style: 'margin-top:18px' },
+      h('button', { class: 'btn act sec', type: 'button', onclick: () => eventForm(k, null, null, back, back, [events]) }, ico('plus', 26, 2.4), 'Add event'),
+      h('div', { class: 'grow' }),
+      h('button', { class: 'btn act pri', type: 'button', onclick: closeSheet }, 'Close'))
+      : closeBtn()));
 }
 
 // Pick or type a dinner for a day. Save, Cancel and Remove all return to where it was opened from: `back` (the day sheet unless given).

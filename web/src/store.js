@@ -229,3 +229,47 @@ export function remove(list, id, ms = UNDO_MS) {
     }, ms);
   });
 }
+
+// Calendar edits (/api/events). The screen catches up on the next refresh: sample data at once, Google's iCal feed can lag minutes.
+// shortcut: no optimistic overlay, so a save on live Google may take minutes to show; add one if the measured lag confuses people.
+const evFail = (e, what) => toast(/503/.test(e.message) ? "Calendar edits aren't set up yet" : "Couldn't " + what);
+let calV = 0;
+export const calVersion = () => calV; // bumped after a calendar edit: the month view reads its events again
+const forgetMonths = () => { calV++; for (const k in mc) delete mc[k]; };
+export async function saveEvent(method, body) {
+  try { await write(() => req(method, '/api/events', body)); } catch (e) { evFail(e, 'save ' + body.title); return; }
+  forgetMonths();
+  toast('Saved ' + body.title);
+}
+
+// Like a list delete: gone from the screen at once, sent after the Undo toast runs out. `arrays` are the event lists on screen
+// (the state's, and the month view's own); every copy of the event in them hides: one instance, or the whole series with "all".
+export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
+  if (held) held();
+  const hit = (e) => e.calendarName === ev.calendarName && e.uid === ev.uid && (scope === 'all' || e.rid === ev.rid);
+  const taken = [];
+  arrays.filter((a, i) => a && arrays.indexOf(a) === i).forEach((a) => { for (let i = a.length - 1; i >= 0; i--) if (hit(a[i])) taken.push([a, a.splice(i, 1)[0]]); });
+  const restore = () => taken.forEach((t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); }); // the views sort by time
+  emit('local');
+  busy++; wseq++; // a refresh during the wait would bring it back
+  const release = () => { busy--; wseq++; };
+  const body = { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, scope: ev.rid ? scope : null };
+  return new Promise((resolve) => {
+    let timer, bar;
+    const commit = async () => {
+      if (held === commit) held = null;
+      clearTimeout(timer);
+      if (bar) bar.close();
+      release();
+      try { await write(() => req('DELETE', '/api/events', body)); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title); emit('local'); }
+      resolve();
+    };
+    if (!ms) return commit();
+    held = commit;
+    timer = setTimeout(commit, ms);
+    bar = undoToast('Deleted “' + ev.title + '”', () => {
+      if (held === commit) held = null;
+      clearTimeout(timer); bar.close(); release(); restore(); emit('local'); resolve();
+    }, ms);
+  });
+}

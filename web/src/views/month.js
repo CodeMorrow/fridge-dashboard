@@ -1,5 +1,5 @@
 import { h, keyOf, gameStarts, monthCell, addKey, dow, dayNum, bucketByDay, fmtTime, longDate, MONTHS_LONG, DAYS, pad } from '../util.js';
-import { now, calendar } from '../store.js';
+import { now, calendar, calVersion } from '../store.js';
 import { N, go } from '../nav.js';
 import { clock, pill, roundBtn } from './shared.js';
 import { daySheet } from './sheets.js';
@@ -20,7 +20,8 @@ export function month() {
   const rows = Math.ceil((dow(first) + daysIn) / 7);
   const gridEnd = addKey(gridStart, rows * 7 - 1);
   const params = N.params;
-  if ((!params.events || Date.now() - params.at > 300000) && !params.loading) {
+  if ((!params.events || Date.now() - params.at > 300000 || params.v !== calVersion()) && !params.loading) {
+    params.v = calVersion();
     // fetch, then re-render this same view; if it fails, say so instead of showing an empty month
     params.loading = true;
     const done = (ev, failed) => { params.loading = false; params.at = failed ? Date.now() - 270000 : Date.now(); // a failure is retried at the next refresh, not in 5 minutes
@@ -29,8 +30,8 @@ export function month() {
     calendar(gridStart, gridEnd).then((ev) => done(ev, false), () => done(params.events || [], true));
   }
   const events = params.events || [];
-  if (params.byDayOf !== events) { // once per fetch, not once per redraw
-    params.byDayOf = events;
+  if (params.byDayOf !== events || params.n !== events.length) { // once per fetch, not once per redraw (or after a delete or its Undo)
+    params.byDayOf = events; params.n = events.length;
     params.byDay = bucketByDay(events.filter((e) => !isGame(e)), gridStart, gridEnd); // a game shows as its team tag instead
     params.games = games(events);
     params.kick = gameStarts(events);

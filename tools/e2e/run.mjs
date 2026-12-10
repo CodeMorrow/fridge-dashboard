@@ -150,7 +150,7 @@ try {
   ok('month: Next shows November 2026', (await ev(`document.querySelector('h1').textContent`)) === 'November 2026');
   await clickText('Today', '.hdr .btn'); await wait(`document.querySelector('h1').textContent === 'October 2026' && !!document.querySelector('.sheet h2')`, 'Today from November');
   ok('month: Today from another month returns to this month and opens today\'s sheet', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'Wednesday, October 21');
-  await ev(`document.querySelector('.sheet .act').click()`); await wait(`!document.querySelector('.sheet')`, 'sheet closed');
+  await clickText('Close', '.sheet .act'); await wait(`!document.querySelector('.sheet')`, 'sheet closed');
   await clickText('Today', '.hdr .btn'); await wait(`!!document.querySelector('.sheet h2')`, 'Today in this month');
   ok('month: Today in this month opens today\'s sheet', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'Wednesday, October 21');
   await open('/?view=month');
@@ -298,6 +298,57 @@ try {
   const mixed = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom) + (h.querySelector('.icp') ? '' : '-'))`);
   ok('home: a day without weather ends its header at the same line as a day with it', mixed.filter((x) => x.endsWith('-')).length === 2 && new Set(mixed.map((x) => x.replace('-', ''))).size === 1, JSON.stringify(mixed));
   await unpatch();
+
+  // ---------- calendar edits (sample week; the server's sample store changes at once): add, edit, delete with Undo
+  const onDay = async (d) => (await (await fetch(`${base}/api/calendar?from=${d}&to=${d}`)).json()).events;
+  const find22 = async (t) => (await onDay('2026-10-22')).find((e) => e.title === t);
+  const openThu = async () => { await open('/?view=month'); await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Thursday, October 22')).click()`); await wait(`!!document.querySelector('.sheet .nrow')`, 'day sheet'); };
+  await openThu();
+  await clickText('Add event', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'New event'`, 'add sheet');
+  ok('calendar: the add sheet starts on Family at 9:00 AM to 10:00 AM', (await ev(`document.querySelector('.sheet .chip2.sel').textContent + '|' + [...document.querySelectorAll('.sheet span')].map((s) => s.textContent).filter((t) => /M$/.test(t)).join()`)) === 'Family|9:00 AM,10:00 AM');
+  await clickText('Save', '.sheet .act'); await sleep(200);
+  ok('calendar: Save without a name stays on the sheet', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'New event');
+  await clickText('Type a name…', '.sheet .input'); await wait(`!!document.querySelector('.kbd')`, 'keyboard');
+  for (const k of ['Y', 'o', 'g', 'a']) await clickText(k, '.key');
+  await clickText('Done', '.key'); await wait(`(document.querySelector('.sheet .input') || {}).textContent === 'Yoga'`, 'add sheet again');
+  await clickText('John', '.sheet .chip2');
+  await ev(`document.querySelector('[aria-label="Start later"]').click()`); await ev(`document.querySelector('[aria-label="End later"]').click()`);
+  await clickText('Save', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Thursday, October 22'`, 'back on the day sheet');
+  const yoga = await until(() => find22('Yoga'), 10000, 'Yoga on the server');
+  ok('calendar: Save adds the event on John\'s calendar, 9:15 to 10:30 CDT', yoga.calendarName === 'John' && !yoga.allDay && Date.parse(yoga.start) === Date.parse('2026-10-22T09:15:00-05:00') && Date.parse(yoga.end) === Date.parse('2026-10-22T10:30:00-05:00'), JSON.stringify(yoga));
+  await openThu();
+  ok('calendar: the month view shows the new event after the save', (await ev(`[...document.querySelectorAll('.sheet .nrow')].some((r) => r.textContent.includes('Yoga'))`)));
+  await clickText('Close', '.sheet .act');
+  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Saturday, October 24')).click()`); await wait(`!!document.querySelector('.sheet .nrow .gtag')`, 'game day sheet');
+  await ev(`[...document.querySelectorAll('.sheet .nrow')].find((r) => r.querySelector('.gtag')).click()`); await sleep(300);
+  ok('calendar: a game has no Edit or Delete', (await ev(`[...document.querySelectorAll('.sheet .act')].map((b) => b.textContent).join()`)) === 'Close');
+  await openThu();
+  await ev(`[...document.querySelectorAll('.sheet .nrow')].find((r) => r.textContent.includes('Lunch with Mom')).click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Lunch with Mom'`, 'event sheet');
+  await clickText('Edit', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit event'`, 'edit sheet');
+  ok('calendar: the edit sheet starts from the event (Mary, 12:30 PM)', (await ev(`document.querySelector('.sheet .chip2.sel').textContent + '|' + document.querySelector('.sheet .input').textContent`)) === 'Mary|Lunch with Mom' && (await ev(`document.querySelector('.sheet').textContent.includes('12:30 PM')`)));
+  await clickText('Cancel', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Lunch with Mom'`, 'details again');
+  ok('calendar: Cancel in the edit sheet goes back to the event details', true);
+  await clickText('Edit', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit event'`, 'edit sheet');
+  await ev(`document.querySelector('[aria-label="Start later"]').click()`); await ev(`document.querySelector('[aria-label="Start later"]').click()`);
+  await clickText('Family', '.sheet .chip2');
+  await clickText('Save', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Thursday, October 22'`, 'day sheet after edit');
+  ok('calendar: Save from an edit opened on the day sheet returns to the day sheet', true);
+  const lunch = await until(async () => { const e = await find22('Lunch with Mom'); return e && e.calendarName === 'Family' && e; }, 10000, 'edited lunch');
+  ok('calendar: the edit moves it to Family at 1:00 to 2:00 PM (the length stays)', Date.parse(lunch.start) === Date.parse('2026-10-22T13:00:00-05:00') && Date.parse(lunch.end) === Date.parse('2026-10-22T14:00:00-05:00'), JSON.stringify(lunch));
+  await openThu();
+  await ev(`[...document.querySelectorAll('.sheet .nrow')].find((r) => r.textContent.includes('Piano lesson')).click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Piano lesson'`, 'piano sheet');
+  await clickText('Delete', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Delete Piano lesson?'`, 'confirm');
+  await clickText('Delete', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Thursday, October 22'`, 'day sheet after delete');
+  ok('calendar: a confirmed delete leaves the day sheet and month at once, with an Undo toast', (await ev(`![...document.querySelectorAll('.sheet .nrow')].some((r) => r.textContent.includes('Piano')) && !!document.querySelector('.toast.undo') && document.querySelector('.cell[aria-label^="Thursday, October 22"]').getAttribute('aria-label').endsWith('4 events')`)));
+  await clickText('Undo', '.toast.undo .btn'); await sleep(300);
+  ok('calendar: Undo brings it back and nothing is sent', (await ev(`document.querySelector('.cell[aria-label^="Thursday, October 22"]').getAttribute('aria-label').endsWith('5 events')`)) && !!(await find22('Piano lesson')));
+  await clickText('Close', '.sheet .act');
+  await ev(`document.querySelector('.cell[aria-label^="Thursday, October 22"]').click()`); await wait(`!!document.querySelector('.sheet .nrow')`, 'day sheet');
+  await ev(`[...document.querySelectorAll('.sheet .nrow')].find((r) => r.textContent.includes('Yoga')).click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Yoga'`, 'yoga sheet');
+  await clickText('Delete', '.sheet .act'); await wait(`!!document.querySelector('.sheet h2') && document.querySelector('.sheet h2').textContent === 'Delete Yoga?'`, 'confirm');
+  await clickText('Delete', '.sheet .act');
+  await until(async () => !(await find22('Yoga')), 12000, 'Yoga deleted after the Undo time');
+  ok('calendar: without Undo the delete reaches the server', true);
 
   // ---------- failure handling
   await open('/?view=list&list=nope');
