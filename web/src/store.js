@@ -231,7 +231,8 @@ export function remove(list, id, ms = UNDO_MS) {
 }
 
 // Calendar edits (/api/events). The screen catches up on the next refresh: sample data at once, Google's iCal feed can lag minutes.
-// shortcut: no optimistic overlay, so a save on live Google may take minutes to show; add one if the measured lag confuses people.
+// shortcut: no optimistic overlay, so on live Google a save may take minutes to show and a deleted event may come back until the feed
+// catches up; add an overlay (hide/show until the feed agrees) if the measured lag confuses people.
 const evFail = (e, what) => toast(/503/.test(e.message) ? "Calendar edits aren't set up yet" : "Couldn't " + what);
 let calV = 0;
 export const calVersion = () => calV; // bumped after a calendar edit: the month view reads its events again

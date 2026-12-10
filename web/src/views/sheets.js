@@ -37,8 +37,10 @@ function confirmDelete(ev, done, cancel, arrays) {
 export function eventForm(k, ev, d, done, cancel, arrays) {
   if (!d) {
     if (ev) {
-      const s = ev.allDay ? 540 : minutesOf(new Date(ev.start)), ms = Date.parse(ev.end) - Date.parse(ev.start);
-      d = { title: ev.title, who: personOf(ev.calendarName).calendar, day: evStartKey(ev), allDay: ev.allDay, s, e: ev.allDay ? s + 60 : s + Math.round(ms / 60000), len: ev.allDay ? Math.max(1, Math.round(ms / 864e5)) : 1 };
+      const s = ev.allDay ? 540 : minutesOf(new Date(ev.start)), ms = Date.parse(ev.end) - Date.parse(ev.start), k0 = evStartKey(ev), end = new Date(ev.end);
+      // the end as wall-clock minutes from the start day (not start + real minutes: across a DST change those differ by an hour)
+      const e = ev.allDay ? s + 60 : Math.round((Date.parse(keyOf(end)) - Date.parse(k0)) / 864e5) * 1440 + minutesOf(end);
+      d = { title: ev.title, who: personOf(ev.calendarName).calendar, day: k0, allDay: ev.allDay, s, e, len: ev.allDay ? Math.max(1, Math.round(ms / 864e5)) : 1 };
     } else {
       const t = now(), s = k === keyOf(t) ? Math.min(1380, (parts(t).h + 1) * 60) : 540; // today: the next whole hour; another day: 9 AM
       d = { title: '', who: people()[0].calendar, day: k, allDay: false, s, e: s + 60, len: 1 };
