@@ -10,7 +10,7 @@ import { N, go, closeSheet } from './nav.js';
 import { wantDark, applyTheme, games } from './theme.js';
 import { seasonFor, SEASONS } from './season.js';
 import { SPRITE } from './weather-icons.js';
-import { home } from './views/home.js';
+import { home, fitCards } from './views/home.js';
 import { night } from './views/night.js';
 import { month } from './views/month.js';
 import { forecast } from './views/forecast.js';
@@ -57,6 +57,7 @@ function render() {
   const tops = [].map.call(app.querySelectorAll('.js-scroll'), (x) => x.scrollTop);
   app.innerHTML = '';
   app.appendChild(el);
+  fitCards(app); // only the week has cards; it must be on screen to measure
   if (shown.view === N.view && shown.params === N.params) [].forEach.call(app.querySelectorAll('.js-scroll'), (x, i) => { x.scrollTop = tops[i] || 0; }); // a data refresh keeps your place; navigating resets it
   shown = { view: N.view, params: N.params };
   stage.classList.toggle('dim', N.view === 'night'); // any touch leaves night, so the dim lifts with it
