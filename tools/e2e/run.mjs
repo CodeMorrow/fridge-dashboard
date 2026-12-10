@@ -204,6 +204,12 @@ try {
   ok('home: Save from the card (after a trip to the keyboard) goes back to the week, and the dinner strip takes the place of "+ Add dinner"', (await ev(`(() => { const c = document.querySelector('.day'); return !document.querySelector('.sheet') && !c.querySelector('.dinner.add') && c.querySelector('.dinner').textContent === 'DinnerChili'; })()`)));
   await until(async () => (await dinnerOn('2026-10-21')) === 'Chili', 10000, 'card dinner on the server');
   await fetch(base + '/api/dinner/2026-10-21', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ name: '' }) });
+  const putDinner = (name) => fetch(base + '/api/dinner/2026-10-22', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ name }) });
+  await putDinner('Chicken noodle soup with grilled cheese sandwiches'); // three lines: Thu 22's two events and "+2 more" no longer fit
+  await open('/?view=home');
+  const thu = await ev(`(() => { const c = [...document.querySelectorAll('.day')][1], evs = c.querySelector('.evs'), m = c.querySelector('.moreln'); return { fits: evs.scrollHeight <= evs.clientHeight + 1, more: m.style.display === 'none' ? '' : m.textContent, evs: c.querySelectorAll('.evb').length }; })()`);
+  ok('home: a long dinner name moves the events that no longer fit into "+N more" (Thu 22)', thu.fits && thu.evs === 1 && thu.more === '+3 more', JSON.stringify(thu));
+  await putDinner('');
   await open('/?view=home');
   const before = await ev(`document.getElementById('stage').className`);
   ok('home: the moon button is named for what it opens, the night layout', (await ev(`document.querySelector('.hdr .round').getAttribute('aria-label')`)) === 'Night mode');

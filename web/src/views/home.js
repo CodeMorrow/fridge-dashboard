@@ -40,10 +40,26 @@ function dayCard(k, i, w, events, g, evs, kick) {
           x.start && h('div', { class: 't' }, fmtTime(new Date(x.start))),
           h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, gameTag(x.game)))
         : h('button', { ...personAttrs(x.ev, 'btn evb'), type: 'button', onclick: () => eventSheet(x.ev) }, h('div', { class: 't' }, evTime(x.ev)), h('div', { class: 'n' }, x.ev.title))),
-      hidden > 0 && h('button', { class: 'btn moreln', type: 'button', onclick: () => daySheet(k, events) }, '+' + hidden + ' more'),
+      h('button', { class: 'btn moreln', type: 'button', 'data-n': hidden, style: hidden ? null : 'display:none', onclick: () => daySheet(k, events) }, '+' + hidden + ' more'), // fitCards may show it
       h('button', { class: 'btn evfill', type: 'button', 'aria-label': longDate(k) + ' details', onclick: () => daySheet(k, events) })), // the empty part of the card opens the day too
     dinner ? h('div', { class: 'dinner' }, h('div', { class: 'lab' }, 'Dinner'), h('div', null, dinner))
       : i === 0 && h('button', { class: 'btn dinner add', type: 'button', onclick: () => dinnerSheet(k, events, null, closeSheet) }, '+ Add dinner')); // Save/Cancel close it, back to the week // today only: same spot and height as the dinner strip it becomes
+}
+
+// cardLines counts lines, but a two-line title or a long dinner name leaves less room than that: once the week is on screen, drop the
+// latest events of a card that overflows into its "+N more" (games stay, as in cardLines).
+export function fitCards(root) {
+  [].forEach.call(root.querySelectorAll('.day .evs'), (evs) => {
+    const more = evs.querySelector('.moreln');
+    while (evs.scrollHeight > evs.clientHeight + 1) {
+      const evb = [].slice.call(evs.querySelectorAll('.evb:not(.gtags)')).pop();
+      if (!evb) break;
+      evb.remove();
+      more.dataset.n = +more.dataset.n + 1;
+      more.textContent = '+' + more.dataset.n + ' more';
+      more.style.display = '';
+    }
+  });
 }
 
 function listCard(list, title) {
