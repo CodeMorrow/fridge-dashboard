@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { server, resetLists, resetWriteBudget, logoType, lastGood, headsUpFor } from '../src/index.js';
+import { server, resetLists, resetEvents, resetWriteBudget, logoType, lastGood, headsUpFor } from '../src/index.js';
 
 let base;
 before(() => new Promise((r) => server.listen(0, '127.0.0.1', () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
 after(() => server.close());
-beforeEach(() => { resetLists(); resetWriteBudget(); });
+beforeEach(() => { resetLists(); resetEvents(); resetWriteBudget(); });
 
 test('health', async () => assert.equal((await (await fetch(`${base}/api/health`)).json()).ok, true));
 
@@ -201,4 +201,26 @@ test('dinner: set, shown in state with recent names, cleared; bad input refused'
   assert.equal((await fetch(`${base}/api/dinner/2026-10-21`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{"name":"x"}' })).status, 403); // no x-dashboard header
   for (const k of ['2026-10-21', '2026-10-22', '2026-10-23']) await call('PUT', `/api/dinner/${k}`, { name: '' }); // empty clears
   assert.deepEqual(await state(), { tonight: null, week: {}, recent: [] });
+});
+
+test('calendar edits on the sample week: add, edit and move, delete; team games and bad input refused', async () => {
+  const day = async () => (await (await fetch(`${base}/api/calendar?from=2026-10-22&to=2026-10-22`)).json()).events;
+  const add = { calendar: 'family', title: ' Haircut ', allDay: false, start: '2026-10-22T19:00:00.000Z', end: '2026-10-22T19:30:00.000Z' };
+  assert.equal((await call('POST', '/api/events', add)).status, 201);
+  const ev = (await day()).find((e) => e.title === 'Haircut');
+  assert.equal(ev.calendarName, 'Family');
+  const ref = { calendar: 'Family', uid: ev.uid };
+  assert.equal((await call('PATCH', '/api/events', { ...ref, ...add, to: 'Mary', title: 'Haircut (Mary)' })).status, 200);
+  assert.deepEqual((await day()).filter((e) => e.uid === ev.uid).map((e) => [e.title, e.calendarName]), [['Haircut (Mary)', 'Mary']]);
+  assert.equal((await call('DELETE', '/api/events', { ...ref, calendar: 'Mary' })).status, 200);
+  assert.equal((await day()).some((e) => e.uid === ev.uid), false);
+  assert.equal((await call('DELETE', '/api/events', { ...ref, calendar: 'Mary' })).status, 404);
+  for (const [bad, why] of [[{ calendar: 'Huskers' }, 'team schedule'], [{ title: '' }, 'no title'], [{ allDay: 'yes' }, 'allDay'], [{ end: add.start }, 'zero length'],
+    [{ allDay: true, start: '2026-10-22', end: '2026-10-22' }, 'all-day end is exclusive'], [{ start: 'soon' }, 'not a time'], [{ start: '2026-10-22T14:00', end: '2026-10-22T15:00' }, 'a time without a zone'], [{ scope: 'some' }, 'scope']]) {
+    assert.equal((await call('POST', '/api/events', { ...add, ...bad })).status, 400, why);
+  }
+  assert.equal((await call('PATCH', '/api/events', { ...add, uid: '' })).status, 400, 'edit names the event');
+  assert.equal((await call('PATCH', '/api/events', { ...add, uid: 'e01', rid: 'x' })).status, 400, 'bad rid');
+  assert.equal((await call('GET', '/api/events')).status, 405);
+  assert.equal((await fetch(`${base}/api/events`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(add) })).status, 403, 'x-dashboard header required');
 });

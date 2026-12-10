@@ -5,6 +5,7 @@ const parts = (ms, zone) => { const o = {}; fmt(zone || 'America/Chicago').forma
 const pad = (n) => String(n).padStart(2, '0');
 
 export const keyOf = (ms) => { const o = parts(ms); return `${o.year}-${pad(o.month)}-${pad(o.day)}`; };
+export const hourMinOf = (ms) => { const o = parts(ms); return [+o.hour % 24, +o.minute]; }; // Chicago wall clock
 export const addKey = (key, n) => { const [y, m, d] = key.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 
 // Instant of local midnight for a 'YYYY-MM-DD' Chicago date. 06:00 UTC is 00:00 in winter and 01:00 in summer.

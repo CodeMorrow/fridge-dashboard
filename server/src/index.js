@@ -6,10 +6,12 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, normalize, extname, sep } from 'node:path';
 import { tmpdir } from 'node:os';
-import { config, parseTeams, teamFeeds } from './config.js';
+import { config, parseTeams, teamFeeds, googleCalendarId } from './config.js';
 import { createData } from './data.js';
 import { createMockLists, createTodoistLists } from './lists.js';
 import { createTodoist } from './adapters/todoist.js';
+import { createGcal } from './adapters/gcal.js';
+import { createMockEvents, createGoogleEvents } from './events.js';
 import { keyOf, addKey } from './tz.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -41,6 +43,13 @@ const MOCK_NOW = process.env.MOCK_NOW ?? (data.live || config.todoist ? 'real' :
 // Lists: Todoist when configured, otherwise in-memory sample lists (shared by every display, reset on restart).
 const lists = config.todoist ? createTodoistLists(createTodoist(config.todoist), config.todoist.lists) : createMockLists(mock.lists);
 export const resetLists = () => lists.reset && lists.reset();
+// Calendar edits reach only the calendars named in a profile's "people" (never team schedules). Sample events without a live calendar;
+// Google with a live one, if signed in (each person's Google calendar ID comes from their secret iCal address); otherwise none.
+const peopleNames = [...new Set(Object.values(await profiles()).flatMap((p) => (Array.isArray(p.people) ? p.people : []).map((x) => (x && typeof x.calendar === 'string' ? x.calendar.trim().toLowerCase() : null)).filter(Boolean)))];
+const gcalIds = new Map(config.ical.filter((c) => peopleNames.includes(c.name.toLowerCase())).map((c) => [c.name, googleCalendarId(c.url)]).filter(([, id]) => id));
+const events = !config.ical.length ? createMockEvents(mock.calendar, [...new Set(mock.calendar.events.map((e) => e.calendarName))].filter((n) => peopleNames.includes(n.toLowerCase())))
+  : config.google ? createGoogleEvents(createGcal(config.google), gcalIds, [...gcalIds.keys()], data.refresh) : null;
+export const resetEvents = () => events && events.reset && events.reset();
 
 const sendJson = (res, status, body) => {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -109,6 +118,37 @@ async function dinnerRoute(req, res, date) {
   if (body.name != null && typeof body.name !== 'string') return sendJson(res, 400, { error: 'bad name' });
   if (raw.length > 80) return sendJson(res, 400, { error: 'name too long (80 chars)' });
   return sendJson(res, 200, { date, name: await dinners.set(date, raw || null) });
+}
+
+// POST /api/events adds, PATCH edits, DELETE deletes. Body: calendar (a "people" name), title, allDay, start, end (all-day: dates, end
+// exclusive; timed: ISO instants). PATCH and DELETE also name the event: uid, rid (one of a repeating series), scope ("one" | "all");
+// PATCH may give "to", another person's calendar to move the event to. Deletes are not undone here: the page waits out its Undo toast first.
+const instantOk = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d\d:?\d\d)$/i.test(v) && !Number.isNaN(Date.parse(v)); // with a zone: a bare time would be read in the server's own
+async function eventsRoute(req, res) {
+  if (!['POST', 'PATCH', 'DELETE'].includes(req.method)) return sendJson(res, 405, { error: 'method not allowed' });
+  if (!events) return sendJson(res, 503, { error: 'calendar edits are not set up' });
+  const b = await readBody(req);
+  const cal = (v) => (typeof v === 'string' && events.names.find((n) => n.toLowerCase() === v.trim().toLowerCase())) || null;
+  const scope = b.scope ?? null;
+  if (scope !== null && scope !== 'one' && scope !== 'all') return sendJson(res, 400, { error: 'bad scope' });
+  let ref = null;
+  if (req.method !== 'POST') {
+    ref = { calendar: cal(b.calendar), uid: b.uid, rid: b.rid ?? null };
+    if (!ref.calendar) return sendJson(res, 400, { error: 'unknown calendar' });
+    if (typeof ref.uid !== 'string' || !ref.uid || ref.uid.length > 1000) return sendJson(res, 400, { error: 'bad uid' });
+    if (ref.rid !== null && !validKey(ref.rid) && !instantOk(ref.rid)) return sendJson(res, 400, { error: 'bad rid' });
+  }
+  if (req.method === 'DELETE') { await events.remove(ref, scope); return sendJson(res, 200, { ok: true }); }
+  const v = { calendar: cal(b.to ?? b.calendar), title: cleanText(b.title), allDay: b.allDay, start: b.start, end: b.end };
+  if (!v.calendar) return sendJson(res, 400, { error: 'unknown calendar' });
+  if (!v.title) return sendJson(res, 400, { error: 'title required (1-200 chars)' });
+  if (typeof v.allDay !== 'boolean') return sendJson(res, 400, { error: 'allDay must be true or false' });
+  const ok = v.allDay ? validKey(v.start) && validKey(v.end) : instantOk(v.start) && instantOk(v.end);
+  const days = ok && (Date.parse(v.end) - Date.parse(v.start)) / 864e5;
+  if (!ok || days <= 0 || days > 366) return sendJson(res, 400, { error: 'bad start or end' }); // a timed event may not end where it starts: the page steps in 15 minutes
+  if (req.method === 'POST') { await events.add(v); return sendJson(res, 201, { ok: true }); }
+  await events.update(ref, v, scope);
+  return sendJson(res, 200, { ok: true });
 }
 
 const sectionValid = async (name, sid) => sid === null || (typeof sid === 'string' && (await lists.sectionOk(name, sid)));
@@ -220,6 +260,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
       const profile = Object.hasOwn(all, d[1]) ? all[d[1]] : undefined; // own keys only: "constructor" must 404
       return profile ? sendJson(res, 200, { ...profile, teams: parseTeams(profile, d[1]).map(({ id, priority }) => ({ id, priority })) }) : sendJson(res, 404, { error: 'unknown display' });
     }
+    if (pathname === '/api/events') return await eventsRoute(req, res);
     const dn = pathname.match(/^\/api\/dinner\/(\d{4}-\d{2}-\d{2})$/);
     if (dn) return await dinnerRoute(req, res, dn[1]);
     const l = pathname.match(/^\/api\/lists\/([a-z0-9_-]+)\/items(?:\/([\w-]+)(?:\/(check|uncheck))?)?$/);

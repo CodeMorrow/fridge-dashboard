@@ -68,6 +68,20 @@ export function parseTodoist(env) {
   return { token, lists: { groceries: g, todos: t } };
 }
 
+// Calendar edits (Google Calendar API): all three, or none (no edits on live calendars). A credential: never log it.
+export function parseGoogle(env) {
+  const clientId = env.GOOGLE_CLIENT_ID, clientSecret = env.GOOGLE_CLIENT_SECRET, refreshToken = env.GOOGLE_REFRESH_TOKEN;
+  if (!clientId && !clientSecret && !refreshToken) return null;
+  if (!clientId || !clientSecret || !refreshToken) throw new Error('Calendar edits need GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REFRESH_TOKEN together');
+  return { clientId, clientSecret, refreshToken };
+}
+
+// The Google calendar ID is in its secret iCal address: /calendar/ical/<id>/private-<key>/basic.ics. Other feeds have none (not editable).
+export function googleCalendarId(url) {
+  const m = new URL(url).pathname.match(/^\/calendar\/ical\/([^/]+)\/private-[^/]+\/basic\.ics$/);
+  try { return m && new URL(url).hostname === 'calendar.google.com' ? decodeURIComponent(m[1]) : null; } catch { return null; } // a stray % must not stop the server
+}
+
 export const num = (key, dflt, lo, hi) => {
   const raw = process.env[key]?.trim(); // LAT= (empty) means unset, not 0
   const v = Number(raw ? raw : dflt);
@@ -83,6 +97,7 @@ export const config = {
   lon: num('LON', -95.93, -180, 180),
   ical: parseIcalUrls(process.env.ICAL_URLS),
   todoist: parseTodoist(process.env),
+  google: parseGoogle(process.env),
   writeLimit: num('WRITE_LIMIT', 30, 1, 100000), // list changes per minute per client (the frame is one client); a change costs Todoist about 5 requests with the reads around it
   // Host names the server answers to (IP addresses and localhost are always fine). Blocks DNS-rebinding from a web page.
   allowedHosts: (process.env.ALLOWED_HOSTS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),

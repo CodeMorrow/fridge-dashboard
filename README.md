@@ -33,6 +33,19 @@ Set in `server/.env` (see `.env.example`): `WEATHER=live` for Open-Meteo (in the
 
 The page shows open tasks plus today's completed ones (struck through, tappable to undo), so a check-off on a phone shows up on the fridge within about 30 seconds. Writes from the fridge appear in the Todoist apps right away.
 
+## Calendar edits
+
+The frame can add, edit and delete events on the calendars named in `server/displays.json` "people" (never on team schedules) through the Google Calendar API. Reads still come from the secret iCal addresses in `ICAL_URLS`; each person's Google calendar ID is read from that address, so there is nothing extra to list. Without a live calendar, edits change the sample week (reset on restart). With live calendars but no Google sign-in, edits are refused (`503`).
+
+Only John's Google account signs in. Mary shares her calendar with John's account with "Make changes to events", so edits made on the frame are saved as John. One-time setup:
+
+1. In Google Cloud, create a project, turn on the Google Calendar API, and create an OAuth client of type **Desktop app**.
+2. On the OAuth consent screen, publish the app to **In production** (no verification needed for one user). In Testing mode Google expires the sign-in after 7 days. Signing in shows an "unverified app" warning once: continue past it.
+3. Sign in once from the laptop (loopback flow, scope `calendar.events`) to get a refresh token. *(The sign-in helper is the next change.)*
+4. Put `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REFRESH_TOKEN` in the mini's `server/.env` and restart the service. All three are credentials.
+
+If edits start failing with "sign in again", the refresh token was revoked (password change, or access removed in the Google account's security settings): repeat step 3. After a write the server re-reads the iCal feeds, but Google's iCal feed can lag the API, so a change may take a few minutes to show.
+
 ## Countdowns
 
 The header shows a chip like "Christmas in 24 days" starting 30 days out. Major US holidays are built in (edit `HOLIDAYS` in `server/src/holidays.js` to add or drop one). To count down to a calendar entry, put `#countdown` anywhere in its description (notes) in Google Calendar; the title stays as is. A repeating entry counts down to its next date. Only the first 500 characters of the description are read, so put the tag near the start. The header has room for two chips, shared with the game-day and trash chips, so the soonest ones win.
@@ -53,7 +66,7 @@ The screen wears a holiday's colors and picture: Christmas Dec 1-25, New Year De
 
 ## Request safety (no login, LAN only)
 
-Writes must send the `x-dashboard: 1` header and a JSON body, so a web page on another site can't change your lists. Requests addressed to an unknown host *name* are refused (`ALLOWED_HOSTS` adds names). Calendar and Todoist secrets never appear in responses, logs or error messages.
+Writes must send the `x-dashboard: 1` header and a JSON body, so a web page on another site can't change your lists. Requests addressed to an unknown host *name* are refused (`ALLOWED_HOSTS` adds names). Calendar, Google sign-in and Todoist secrets never appear in responses, logs or error messages.
 
 ## Display profile knobs (`server/displays.json`)
 
@@ -74,9 +87,9 @@ The server caches each list for 55 s, so every display polling within the same m
 
 Work happens in pull requests: one task per branch, small commits that each build and pass `npm test`, the PR template filled in, CI green, and a review before merge (never straight to `main`, and never merged by the author without independent review or the owner's approval). New or changed screens are mocked on the design canvas first; see `design/README.md`.
 
-## Who can change the lists (read this before the frame goes on the network)
+## Who can change the lists and calendars (read this before the frame goes on the network)
 
-The dashboard has no login, by design: it is meant for an isolated segment of the home network (the frame's own guest network). **Any device that can reach the server can add, rename, check off and delete items in the shared Todoist lists, and a delete cannot be undone from the dashboard.** What is in place: writes must come from the dashboard page itself (a custom header, JSON bodies; other web pages cannot forge them), requests addressed to unknown host names are refused, and each client may make at most `WRITE_LIMIT` changes a minute (default 30; the frame counts as one client, so that is the household's budget there). The limit is per IP address: behind a reverse proxy every device shares one budget, and an IPv6 client can rotate through the addresses of its /64 to get a fresh one, so run the server without a proxy. What is not: authentication. Keep the frame and the server off any network that guests use.
+The dashboard has no login, by design: it is meant for an isolated segment of the home network (the frame's own guest network). **Any device that can reach the server can add, rename, check off and delete items in the shared Todoist lists, and add, change and delete events on the people's Google calendars once calendar edits are signed in; a delete cannot be undone from the dashboard.** What is in place: writes must come from the dashboard page itself (a custom header, JSON bodies; other web pages cannot forge them), requests addressed to unknown host names are refused, and each client may make at most `WRITE_LIMIT` changes a minute (default 30; the frame counts as one client, so that is the household's budget there). The limit is per IP address: behind a reverse proxy every device shares one budget, and an IPv6 client can rotate through the addresses of its /64 to get a fresh one, so run the server without a proxy. What is not: authentication. Keep the frame and the server off any network that guests use.
 
 ## Install on the Mac mini (Ubuntu Server 26.04)
 

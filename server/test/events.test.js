@@ -1,0 +1,149 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createGcal } from '../src/adapters/gcal.js';
+import { createGoogleEvents, createMockEvents } from '../src/events.js';
+import { parseGoogle, googleCalendarId } from '../src/config.js';
+
+const SECRET = 'refresh_secret_9', CAL = 'family123@group.calendar.google.com';
+const json = (status, body) => new Response(body === null ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+// A tiny stand-in for Google's token endpoint and Calendar API v3 (shapes from the official reference: items, recurringEventId,
+// originalStartTime, 204 on delete, 410 for an event already deleted).
+function fakeGoogle() {
+  const f = { events: [], calls: [], tokens: 0, fail: null, grant: true, expire: false };
+  f.fetch = async (url, init) => {
+    const u = new URL(url), method = init.method || 'GET';
+    if (u.hostname === 'oauth2.googleapis.com') {
+      f.calls.push('TOKEN');
+      if (!f.grant || init.body.get('refresh_token') !== SECRET) return json(400, { error: 'invalid_grant' });
+      return json(200, { access_token: 'at' + ++f.tokens, expires_in: 3599 });
+    }
+    const path = decodeURIComponent(u.pathname.replace('/calendar/v3', ''));
+    f.calls.push(`${method} ${path}${u.search ? decodeURIComponent(u.search) : ''}`);
+    if (f.fail) return json(f.fail, { error: { message: 'Backend Error' } });
+    if (f.expire) { f.expire = false; return json(401, { error: { message: 'Invalid Credentials' } }); }
+    if (init.headers.authorization !== 'Bearer at' + f.tokens) return json(401, { error: { message: 'Invalid Credentials' } });
+    const body = init.body ? JSON.parse(init.body) : null;
+    const m = path.match(/^\/calendars\/([^/]+)\/events(?:\/([^/]+)(\/instances|\/move)?)?$/);
+    const cal = m[1], id = m[2], live = (e) => e.cal === cal && e.status !== 'cancelled';
+    if (!id && method === 'GET') return json(200, { items: f.events.filter((e) => live(e) && e.iCalUID === u.searchParams.get('iCalUID')) });
+    if (!id && method === 'POST') { const e = { id: 'n' + f.events.length, cal, iCalUID: 'n@google.com', ...body }; f.events.push(e); return json(200, e); }
+    const e = f.events.find((x) => x.cal === cal && x.id === id);
+    if (!e) return json(404, { error: { message: 'Not Found' } });
+    if (e.status === 'cancelled') return json(410, { error: { message: 'Resource has been deleted' } });
+    if (m[3] === '/instances') {
+      const os = u.searchParams.get('originalStart');
+      const at = os.length === 10 ? os.replace(/-/g, '') : new Date(os).toISOString().replace(/[-:]|\.000/g, '');
+      let i = f.events.find((x) => x.id === `${id}_${at}`);
+      if (!i) f.events.push(i = { id: `${id}_${at}`, cal, iCalUID: e.iCalUID, recurringEventId: id, summary: e.summary });
+      return json(200, { items: i.status === 'cancelled' ? [] : [i] });
+    }
+    if (m[3] === '/move') { e.cal = u.searchParams.get('destination'); return json(200, e); }
+    if (method === 'PATCH') { for (const k of ['start', 'end']) if (body[k]) e[k] = { ...e[k], ...body[k] }; if (body.summary) e.summary = body.summary; return json(200, e); }
+    if (method === 'DELETE') { e.status = 'cancelled'; return new Response(null, { status: 204 }); }
+    return json(400, { error: { message: 'unexpected' } });
+  };
+  return f;
+}
+function setup() {
+  const f = fakeGoogle();
+  let refreshed = 0;
+  const g = createGcal({ clientId: 'cid', clientSecret: 'cs', refreshToken: SECRET, fetchFn: f.fetch });
+  const store = createGoogleEvents(g, new Map([['Family', CAL], ['John', 'john@example.com']]), ['Family', 'John'], () => refreshed++);
+  f.events.push(
+    { id: 'one', cal: CAL, iCalUID: 'one@google.com', summary: 'Dentist', start: { dateTime: '2026-10-22T15:00:00Z' }, end: { dateTime: '2026-10-22T16:00:00Z' } },
+    { id: 'wk', cal: CAL, iCalUID: 'wk@google.com', summary: 'Soccer', recurrence: ['RRULE:FREQ=WEEKLY'], start: { dateTime: '2026-09-01T22:30:00Z', timeZone: 'America/Chicago' }, end: { dateTime: '2026-09-01T23:30:00Z', timeZone: 'America/Chicago' } },
+    { id: 'wk_20260922T223000Z', cal: CAL, iCalUID: 'wk@google.com', recurringEventId: 'wk', summary: 'Soccer (moved)' },
+  );
+  return { f, store, refreshed: () => refreshed };
+}
+const timed = (s, e, extra) => ({ calendar: 'Family', title: 'Haircut', allDay: false, start: s, end: e, ...extra });
+
+test('add: timed and all-day bodies, Chicago zone; the feeds are re-read after the write', async () => {
+  const { f, store, refreshed } = setup();
+  await store.add(timed('2026-10-22T14:00:00.000Z', '2026-10-22T14:30:00.000Z'));
+  await store.add({ calendar: 'John', title: 'Trip', allDay: true, start: '2026-10-23', end: '2026-10-25' });
+  const [a, b] = f.events.slice(-2);
+  assert.deepEqual([a.cal, a.summary, a.start], [CAL, 'Haircut', { date: null, dateTime: '2026-10-22T14:00:00.000Z', timeZone: 'America/Chicago' }]);
+  assert.deepEqual([b.cal, b.start.date, b.end.date, b.start.dateTime], ['john@example.com', '2026-10-23', '2026-10-25', null]);
+  assert.equal(refreshed(), 2);
+  assert.equal(f.calls.filter((c) => c === 'TOKEN').length, 1, 'access token reused');
+});
+
+test('one-off: edit patches it (switching to all day clears the time), moves it to another person, deletes it; scope is ignored', async () => {
+  const { f, store } = setup();
+  const ref = { calendar: 'Family', uid: 'one@google.com', rid: null };
+  await store.update(ref, { calendar: 'Family', title: 'Dentist (kids)', allDay: true, start: '2026-10-22', end: '2026-10-23' }, 'all');
+  const e = f.events.find((x) => x.id === 'one');
+  assert.deepEqual([e.summary, e.start.date, e.start.dateTime], ['Dentist (kids)', '2026-10-22', null]);
+  await store.update(ref, timed('2026-10-22T15:00:00Z', '2026-10-22T16:00:00Z', { calendar: 'John' }), null);
+  assert.equal(e.cal, 'john@example.com');
+  assert.ok(f.calls.includes(`POST /calendars/${CAL}/events/one/move?destination=john@example.com`));
+  await store.remove({ ...ref, calendar: 'John' }, null);
+  assert.equal(e.status, 'cancelled');
+  await assert.rejects(store.remove({ ...ref, calendar: 'John' }, null), { status: 404 });
+});
+
+test('repeating: "one" changes or deletes that instance by its first start; a moved instance is found by rid, not its new time', async () => {
+  const { f, store } = setup();
+  const ref = { calendar: 'Family', uid: 'wk@google.com', rid: '2026-09-22T22:30:00.000Z' };
+  await store.update(ref, timed('2026-09-22T23:30:00.000Z', '2026-09-23T00:30:00.000Z', { title: 'Soccer late' }), 'one');
+  assert.equal(f.events.find((x) => x.id === 'wk_20260922T223000Z').summary, 'Soccer late');
+  assert.equal(f.events.find((x) => x.id === 'wk').summary, 'Soccer', 'the series is untouched');
+  await store.remove({ ...ref, rid: '2026-09-29T22:30:00.000Z' }, 'one');
+  assert.ok(f.calls.includes(`GET /calendars/${CAL}/events/wk/instances?originalStart=2026-09-29T22:30:00.000Z`));
+  assert.equal(f.calls.at(-1), `DELETE /calendars/${CAL}/events/wk_20260929T223000Z`);
+  await assert.rejects(store.update(ref, timed('2026-09-22T23:30:00Z', '2026-09-23T00:30:00Z'), null), { status: 400 }, 'scope is required');
+  await assert.rejects(store.update(ref, timed('2026-09-22T23:30:00Z', '2026-09-23T00:30:00Z', { calendar: 'John' }), 'one'), { status: 400 }, 'one instance cannot change person');
+});
+
+test('repeating "all": the series keeps its first day and takes the new time of day and length; a new day is refused', async () => {
+  const { f, store } = setup();
+  const ref = { calendar: 'Family', uid: 'wk@google.com', rid: '2026-10-20T22:30:00.000Z' }; // Tue Oct 20 17:30 CDT
+  // Nov 3 is after the DST change, but the instance edited is Oct 20 (CDT): 18:00 wall time, 90 minutes
+  await store.update(ref, timed('2026-10-20T23:00:00.000Z', '2026-10-21T00:30:00.000Z', { title: 'Soccer' }), 'all');
+  const e = f.events.find((x) => x.id === 'wk');
+  assert.deepEqual([e.start.dateTime, e.end.dateTime], ['2026-09-01T23:00:00.000Z', '2026-09-02T00:30:00.000Z']); // Sep 1 18:00 CDT
+  await assert.rejects(store.update(ref, timed('2026-10-21T23:00:00.000Z', '2026-10-22T00:00:00.000Z'), 'all'), { status: 400 });
+  await store.remove(ref, 'all');
+  assert.equal(e.status, 'cancelled');
+});
+
+test('Google failures: 5xx is a 502, an expired access token is renewed once, a revoked sign-in says so', async () => {
+  const { f, store } = setup();
+  const ref = { calendar: 'Family', uid: 'one@google.com', rid: null };
+  f.expire = true;
+  await store.remove(ref, null);
+  assert.equal(f.calls.filter((c) => c === 'TOKEN').length, 2);
+  f.fail = 503;
+  const err = await store.add(timed('2026-10-22T14:00:00Z', '2026-10-22T15:00:00Z')).catch((e) => e);
+  assert.equal(err.status, 502);
+  f.fail = null;
+  const s2 = setup();
+  s2.f.grant = false;
+  const e2 = await s2.store.add(timed('2026-10-22T14:00:00Z', '2026-10-22T15:00:00Z')).catch((e) => e);
+  assert.deepEqual([e2.status, /sign in again/.test(e2.message)], [502, true]);
+  assert.ok(!e2.message.includes(SECRET) && !err.message.includes(SECRET));
+});
+
+test('sample store: add, edit, move, delete on the sample week', async () => {
+  const cal = { events: [{ id: 'e1', title: 'A', start: '2026-10-22', end: '2026-10-23', allDay: true, calendarName: 'Family' }] };
+  const s = createMockEvents(cal, ['Family', 'John']);
+  await s.update({ calendar: 'Family', uid: 'e1' }, { calendar: 'John', title: 'B', allDay: true, start: '2026-10-22', end: '2026-10-23' });
+  assert.deepEqual([cal.events[0].title, cal.events[0].calendarName], ['B', 'John']);
+  await s.add({ calendar: 'Family', title: 'C', allDay: true, start: '2026-10-24', end: '2026-10-25' });
+  await s.remove({ calendar: 'John', uid: 'e1' });
+  assert.deepEqual(cal.events.map((e) => e.title), ['C']);
+  s.reset();
+  assert.deepEqual(cal.events.map((e) => e.title), ['A']);
+});
+
+test('config: Google sign-in is all or nothing; the calendar ID comes from a secret iCal address', () => {
+  assert.equal(parseGoogle({}), null);
+  assert.throws(() => parseGoogle({ GOOGLE_CLIENT_ID: 'x' }), /together/);
+  assert.equal(googleCalendarId('https://calendar.google.com/calendar/ical/family123%40group.calendar.google.com/private-abc/basic.ics'), CAL);
+  assert.equal(googleCalendarId('https://calendar.google.com/calendar/ical/john%40gmail.com/private-abc/basic.ics'), 'john@gmail.com');
+  assert.equal(googleCalendarId('https://example.com/calendar/ical/x/private-a/basic.ics'), null);
+  assert.equal(googleCalendarId('https://calendar.google.com/calendar/ical/bad%E0%A4%A/private-a/basic.ics'), null);
+  assert.equal(googleCalendarId('https://www.huskers.com/calendar.ashx/calendar.ics?sport_id=1'), null);
+});

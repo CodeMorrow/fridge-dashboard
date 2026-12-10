@@ -30,6 +30,7 @@ export function createData(cfg, mock) {
   return {
     status,
     live: cfg.weatherLive || sources.length > 0,
+    refresh: () => sources.forEach((s) => s.refresh()),
     async weather() {
       if (!liveWeather) return { value: mock.weather, stale: false, at: Date.now() };
       try {
