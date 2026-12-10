@@ -17,7 +17,8 @@ export function signIn({ clientId, clientSecret, onUrl, fetchFn = fetch, timeout
   return new Promise((resolve, reject) => {
     const server = createServer(async (req, res) => {
       const q = new URL(req.url, 'http://127.0.0.1').searchParams;
-      if (q.get('state') !== state) { res.writeHead(404).end(); return; } // favicon, stray or forged requests
+      if (q.get('state') !== state || busy) { res.writeHead(404).end(); return; } // favicon, stray, forged or repeated requests
+      busy = true; // a code is good once: a browser retry must not start a second exchange
       const finish = (err, token) => {
         res.writeHead(err ? 400 : 200, { 'content-type': 'text/plain; charset=utf-8' })
           .end(err ? 'Sign-in failed: ' + err.message + '\nSee the terminal.' : 'Signed in. You can close this tab and go back to the terminal.');
@@ -37,7 +38,7 @@ export function signIn({ clientId, clientSecret, onUrl, fetchFn = fetch, timeout
         finish(null, j.refresh_token);
       } catch (e) { finish(new Error('token exchange failed: ' + e.message)); }
     });
-    let redirect;
+    let redirect, busy = false;
     const timer = setTimeout(() => { server.close(); reject(new Error('timed out waiting for the browser')); }, timeoutMs);
     server.listen(0, '127.0.0.1', () => {
       redirect = 'http://127.0.0.1:' + server.address().port;
@@ -53,7 +54,8 @@ export function signIn({ clientId, clientSecret, onUrl, fetchFn = fetch, timeout
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let env = '';
   try { env = readFileSync(fileURLToPath(new URL('../server/.env', import.meta.url)), 'utf8'); } catch { /* no .env */ }
-  const get = (k) => process.env[k] || (env.match(new RegExp('^\\s*' + k + '\\s*=\\s*(.*?)\\s*$', 'm')) || [])[1];
+  // same rule as server/src/config.js: real env wins, KEY="value" -> value
+  const get = (k) => process.env[k] || ((env.match(new RegExp('^\\s*' + k + '\\s*=\\s*(.*?)\\s*$', 'm')) || [])[1] || '').replace(/^(["'])(.*)\1$/, '$2');
   const clientId = get('GOOGLE_CLIENT_ID'), clientSecret = get('GOOGLE_CLIENT_SECRET');
   if (!clientId || !clientSecret) {
     console.error('Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (Desktop app OAuth client) in server/.env or the environment first. See README, "Calendar edits".');
