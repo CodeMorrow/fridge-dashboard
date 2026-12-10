@@ -72,8 +72,14 @@ export function list() {
   secs.forEach((s) => { known[s.id] = 1; });
 
   const doneRows = (items) => items.map((it) => row(it, true, 0, false));
-  const doneBlock = done.length ? [h('div', { class: 'lab2', style: 'height:40px;display:flex;align-items:flex-end;padding-bottom:6px' }, 'Checked today'), doneRows(done)] : null;
+  const doneLab = done.length ? h('div', { class: 'lab2', style: 'height:40px;display:flex;align-items:flex-end;padding-bottom:6px' }, 'Checked today') : null;
+  const doneBlock = done.length ? [doneLab, doneRows(done)] : null;
 
+  // "Checked today" sits under the open items: while it is out of view, a pill at the bottom of the list says so and scrolls there (grouped and agenda; columns show theirs in each column)
+  const cue = done.length ? h('button', { class: 'btn pillb donecue', type: 'button', style: 'display:none', onclick: (e) => { const sc = e.currentTarget.parentNode.querySelector('.js-scroll'); sc.scrollTop = doneLab.offsetTop - sc.offsetTop; } },
+    done.length + (todo ? ' done today' : ' checked today') + ' ↓') : null;
+  const cueFor = (sc) => { const r = doneLab && doneLab.nextSibling; if (cue && r) cue.style.display = r.offsetTop - sc.offsetTop + r.offsetHeight > sc.scrollTop + sc.clientHeight ? '' : 'none'; }; // until the first checked row is in view
+  if (cue) requestAnimationFrame(() => { const sc = cue.parentNode && cue.parentNode.querySelector('.js-scroll'); if (sc) cueFor(sc); }); // once it is on screen and its scroll restored
   let main;
   if (layout === 'columns') {
     main = h('div', { class: 'cols' }, groups.map((g) => {
@@ -97,15 +103,16 @@ export function list() {
     } else blocks = groups.filter((g) => g.items.length || g.title === null || secs.some((s) => s.id === g.id));
     const empty = total ? 'Nothing here' : 'All done';
     main = h('div', { class: 'hs', style: '--g:14px;align-items:stretch;flex:1 1 0;min-height:0' },
-      h('div', { class: 'card grow', style: 'padding:4px 8px 12px 20px;display:flex;flex-direction:column;overflow:hidden' },
-        h('div', { class: 'scroll js-scroll' },
+      h('div', { class: 'card grow', style: 'padding:4px 8px 12px 20px;display:flex;flex-direction:column;overflow:hidden;position:relative' },
+        h('div', { class: 'scroll js-scroll', onscroll: (e) => cueFor(e.target) },
           blocks.map((g) => [
             g.title !== null && h('div', { class: 'ghead' }, h('span', { class: 'lab store' }, g.title), h('span', { class: 'mu', style: 'margin-left:10px;font-size:16px' }, g.items.length || ''), h('div', { class: 'grow' }),
               g.add && h('button', { class: 'btn edit', type: 'button', 'aria-label': 'Add to ' + g.title, onclick: () => addTo(g.id) }, ico('plus', 26, 2.4))),
             g.items.length ? rows(g.items, false) : h('div', { class: 'sub-note' }, 'Nothing needed'),
           ]),
           !open.length && !secs.length && h('div', { class: 'empty' }, empty),
-          doneBlock)),
+          doneBlock),
+        cue),
       panel());
   }
 
