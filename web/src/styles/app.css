@@ -65,7 +65,7 @@ svg { flex: none; }
 .dinner.add { display: block; width: 100%; font-size: 16px; font-weight: 700; color: var(--ac); }
 .day.game .dinner.add { color: var(--tx); } /* a team red on its pink tint is under 4.5:1 */
 .dinner .lab { font-size: 16px; }
-.dinner div + div { font-size: 16px; font-weight: 600; line-height: 1.2; }
+.dinner div + div { font-size: 16px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line; the day sheet shows it all */
 .lists { display: flex; flex: none; height: 196px; }
 .lists > * + * { margin-left: 14px; }
 .lcard { flex: 1 1 0; min-width: 0; padding: 4px 20px 8px; box-sizing: border-box; overflow: hidden; }
