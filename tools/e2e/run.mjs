@@ -207,13 +207,13 @@ try {
   await until(async () => (await dinnerOn('2026-10-21')) === 'Chili', 10000, 'card dinner on the server');
   await fetch(base + '/api/dinner/2026-10-21', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ name: '' }) });
   const putDinner = (name) => fetch(base + '/api/dinner/2026-10-22', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ name }) });
-  await putDinner('Chicken noodle soup with grilled cheese sandwiches'); // three lines: Thu 22's two events and "+2 more" no longer fit
+  await putDinner('Chicken noodle soup with grilled cheese sandwiches'); // one line, cut short: the strip still leaves room for only one event
   let thu;
   try {
     await open('/?view=home');
-    thu = await ev(`(() => { const c = [...document.querySelectorAll('.day')][1], evs = c.querySelector('.evs'), m = c.querySelector('.moreln'); return { fits: evs.scrollHeight <= evs.clientHeight + 1, more: m.style.display === 'none' ? '' : m.textContent, evs: c.querySelectorAll('.evb').length }; })()`);
+    thu = await ev(`(() => { const c = [...document.querySelectorAll('.day')][1], evs = c.querySelector('.evs'), m = c.querySelector('.moreln'); return { fits: evs.scrollHeight <= evs.clientHeight + 1, more: m.style.display === 'none' ? '' : m.textContent, evs: c.querySelectorAll('.evb').length, one: (() => { const n = c.querySelector('.dinner div + div'); return n.getBoundingClientRect().height < 25 && n.scrollWidth > n.clientWidth; })() }; })()`);
   } finally { await putDinner(''); } // later checks expect Thu 22 without a dinner
-  ok('home: a long dinner name moves the events that no longer fit into "+N more" (Thu 22)', thu.fits && thu.evs === 1 && thu.more === '+3 more', JSON.stringify(thu));
+  ok('home: a long dinner name stays on one line, cut short, and the events that no longer fit go into "+N more" (Thu 22)', thu.one && thu.fits && thu.evs === 1 && thu.more === '+3 more', JSON.stringify(thu));
   await open('/?view=home');
   const before = await ev(`document.getElementById('stage').className`);
   ok('home: the moon button is named for what it opens, the night layout', (await ev(`document.querySelector('.hdr .round').getAttribute('aria-label')`)) === 'Night mode');
