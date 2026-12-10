@@ -269,3 +269,14 @@ test('calendarSource: a dropped series makes the window partial; a window that f
     await assert.rejects(src('2026-11-22', '2026-11-23'), /kept timing out/); // the last good events are too old now
   } finally { globalThis.fetch = realFetch; Date.now = realNow; console.warn = warn; }
 });
+
+test('events carry their UID, and one of a repeating series the start it was first given (a moved one too)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const evs = expand(parseIcs(readFileSync(new URL('./fixtures/recurring.ics', import.meta.url), 'utf8')), '2026-09-08', '2026-09-22', 'Family');
+  assert.deepEqual(evs.map((e) => [e.uid, e.start, e.rid]), [
+    ['weekly-soccer@test', '2026-09-08T22:30:00.000Z', '2026-09-08T22:30:00.000Z'],
+    ['weekly-soccer@test', '2026-09-22T23:30:00.000Z', '2026-09-22T22:30:00.000Z'], // moved an hour later; Sep 15 is excluded
+  ]);
+  const one = expand(parseIcs(feed(['BEGIN:VEVENT', 'UID:lone@test', 'DTSTAMP:20260101T000000Z', 'DTSTART;VALUE=DATE:20260910', 'SUMMARY:x', 'END:VEVENT'].join('\n'))), '2026-09-10', '2026-09-10', 'Family');
+  assert.deepEqual([one[0].uid, 'rid' in one[0]], ['lone@test', false]);
+});

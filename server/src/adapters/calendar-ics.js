@@ -79,7 +79,9 @@ function shape(h, calName) {
     allDay,
     location: short(h.item.location || '', 200),
     calendarName: calName,
+    uid: h.item.uid, // with rid, what a calendar edit names (the id above is the instance's current start, which a moved instance changed)
   };
+  if (h.r) out.rid = h.r.isDate ? dateStr(h.r) : new Date(instant(h.r, h.item.component, h.item.isRecurrenceException() ? 'recurrence-id' : 'dtstart')).toISOString(); // one of a repeating series: the start it was first given
   const notes = (h.item.description || '').trim();
   if (notes) out.notes = notes.slice(0, 500);
   return out;
@@ -161,11 +163,11 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
           // listed below, once; ical.js also matches an override by wall-clock time alone (next.toString()), so skip that slot too
           if (moved.has(ridKey(next)) || next.toString() in ev.exceptions) continue;
           const d = ev.getOccurrenceDetails(next);
-          hits.push({ s: d.startDate, e: d.endDate, item: d.item });
+          hits.push({ s: d.startDate, e: d.endDate, item: d.item, r: next });
         }
       }
       // Edited/moved instances are checked on their own dates: one can land in the window from a slot far outside it.
-      moved.forEach((x) => hits.push({ s: x.startDate, e: x.endDate, item: x }));
+      moved.forEach((x) => hits.push({ s: x.startDate, e: x.endDate, item: x, r: x.recurrenceId }));
     } else hits.push({ s: ev.startDate, e: ev.endDate, item: ev });
     for (const h of hits) {
       if (cancelled(h.item)) continue; // a single cancelled instance of a series
@@ -227,7 +229,7 @@ export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs, fai
   });
   let parsed = null, dropped = new Set();
   const memo = new Map(), good = new Map(); // good: window -> last events that expanded, kept across refetches (at most 20 windows)
-  return async (fromKey, toKey) => {
+  const source = async (fromKey, toKey) => {
     const r = await feed();
     if (r.value !== parsed) { parsed = r.value; memo.clear(); dropped = new Set(); }
     const k = fromKey + '|' + toKey;
@@ -250,4 +252,6 @@ export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs, fai
       return { events: g.events, stale: true, partial: g.partial, at: g.at };
     }
   };
+  source.refresh = feed.reset; // after a calendar edit: the next read fetches the feed again
+  return source;
 }
