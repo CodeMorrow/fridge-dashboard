@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S } from '../src/store.js';
 import { applyTheme, teamTint } from '../src/theme.js';
-import { SEASONS, seasonIdFor, seasonFor, holidayIdFor } from '../src/season.js';
+import { SEASONS, seasonIdFor, seasonFor, holidayIdFor, HOLIDAY_NAMES } from '../src/season.js';
 import { SEASON_ICONS } from '../src/season-icons.js';
 import { HOLIDAYS } from '../../server/src/holidays.js';
 
@@ -42,8 +42,7 @@ test('exactly the right days are themed in a year: 52 (Dec 1-31, Jan 1-7, Thanks
 });
 
 test('the page rules agree with the server holiday list (the chip countdowns) for ten years', () => {
-  const id = { "New Year's Day": 'newyear', "Valentine's Day": 'valentines', Easter: 'easter', "Mother's Day": 'mothers', 'Memorial Day': 'memorial', "Father's Day": 'fathers',
-    'Fourth of July': 'july4', 'Labor Day': 'labor', Halloween: 'halloween', Thanksgiving: 'thanksgiving', Christmas: 'christmas' };
+  const id = Object.fromEntries(Object.entries(HOLIDAY_NAMES).map(([k, v]) => [v, k])); // the month cell speaks these names
   assert.equal(HOLIDAYS.length, Object.keys(id).length); // a holiday added to the server needs a theme, or a decision to skip it
   for (let y = 2026; y <= 2035; y++) HOLIDAYS.forEach(([label, f]) => assert.equal(seasonIdFor(f(y)), id[label], label + ' ' + y));
   for (let y = 2026; y <= 2035; y++) { // the month view marks exactly the holidays themselves, not every day of a long season

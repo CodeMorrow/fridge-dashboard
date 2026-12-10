@@ -4,7 +4,7 @@ import { N, go } from '../nav.js';
 import { clock, pill, roundBtn } from './shared.js';
 import { daySheet } from './sheets.js';
 import { games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
-import { holidayIdFor } from '../season.js';
+import { holidayIdFor, HOLIDAY_NAMES } from '../season.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
 const short = (e) => (e.allDay ? e.title : fmtTime(new Date(e.start)).replace(/ [AP]M/, '') + ' ' + e.title);
@@ -47,7 +47,7 @@ export function month() {
     const tint = teamTint(g, k === today); // a holiday's colors beat the team's on that day; the logos stay
     const past = !out && !tint && k < today; // this month's past days are muted; a past game day keeps its team colors
     cells.push(h('button', { class: 'btn cell' + (out ? ' out' : '') + (k === today ? ' today' : '') + (tint ? ' game' : '') + (past ? ' past' : ''), style: tint ? gameStyle(g) : null,
-      type: 'button', 'aria-label': longDate(k) + (g.length ? ', ' + gameNames(g) : '') + (evs.length ? ', ' + evs.length + (evs.length === 1 ? ' event' : ' events') : ''), onclick: () => daySheet(k, events) },
+      type: 'button', 'aria-label': longDate(k) + (hol ? ', ' + HOLIDAY_NAMES[hol] : '') + (g.length ? ', ' + gameNames(g) : '') + (evs.length ? ', ' + evs.length + (evs.length === 1 ? ' event' : ' events') : ''), onclick: () => daySheet(k, events) },
       h('span', { class: 'ci' },
       h('span', { class: 'num' + (k === today ? ' today' : '') }, dayNum(k)),
       (g.length > 0 || hol) && h('span', { class: 'ml' }, hol && h('span', { class: 'ico mhol', html: SEASON_ICONS[hol] }), g.map((id) => gameLogo(id, 'mlg'))), // the holiday's picture, then the team logos
