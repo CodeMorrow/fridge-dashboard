@@ -1,4 +1,4 @@
-import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, gameStarts, dayEntries, cardLines } from '../util.js';
+import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, cardTimes, gameStarts, dayEntries, cardLines } from '../util.js';
 import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
@@ -24,6 +24,7 @@ function dayCard(k, i, w, events, g, evs, kick) {
   // a game shows as its team tag with its kickoff time, in time order with the day's events (the feed's titles are long and carry scores);
   // the day sheet behind the tag lists it in full
   const { shown, hidden } = cardLines(dayEntries(k, evs, g, kick));
+  const times = cardTimes(shown.map((x) => (x.game ? x.start && fmtTime(new Date(x.start)) : evTime(x.ev))));
   const d = S.st.dinner;
   const dinner = (d.week && d.week[k]) || (i === 0 ? d.tonight : null);
   const tint = teamTint(g, i === 0);
@@ -35,11 +36,11 @@ function dayCard(k, i, w, events, g, evs, kick) {
       w ? h('div', { class: 'icp' }, wico(dayIcon(w), 34), wico(nightIcon(w), 34)) : h('div', { style: 'height:42px' }) /* the icon row's height, so every header ends at one line */,
       h('div', { class: 'tp' }, w ? [deg(w.hi) + ' ', h('span', null, deg(w.lo))] : '–')),
     h('div', { class: 'evs' },
-      shown.map((x) => x.game
+      shown.map((x, j) => x.game
         ? h('button', { class: 'btn evb gtags', type: 'button', 'aria-label': longDate(k) + ', ' + gameNames([x.game]) + (x.start ? ' at ' + fmtTime(new Date(x.start)) : ''), onclick: () => daySheet(k, events) },
-          x.start && h('div', { class: 't' }, fmtTime(new Date(x.start))),
+          x.start && h('div', { class: 't' }, times[j]),
           h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, gameTag(x.game)))
-        : h('button', { ...personAttrs(x.ev, 'btn evb'), type: 'button', onclick: () => eventSheet(x.ev) }, h('div', { class: 't' }, evTime(x.ev)), h('div', { class: 'n' }, x.ev.title))),
+        : h('button', { ...personAttrs(x.ev, 'btn evb'), type: 'button', onclick: () => eventSheet(x.ev) }, h('div', { class: 't' }, times[j]), h('div', { class: 'n' }, x.ev.title))),
       h('button', { class: 'btn moreln', type: 'button', 'data-n': hidden, style: hidden ? null : 'display:none', onclick: () => daySheet(k, events) }, '+' + hidden + ' more'), // fitCards may show it
       h('button', { class: 'btn evfill', type: 'button', 'aria-label': longDate(k) + ' details', onclick: () => daySheet(k, events) })), // the empty part of the card opens the day too
     dinner ? h('div', { class: 'dinner' }, h('div', { class: 'lab' }, 'Dinner'), h('div', null, dinner))

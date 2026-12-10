@@ -10,7 +10,7 @@ const json = (status, body) => new Response(body === null ? null : JSON.stringif
 // A tiny stand-in for Google's token endpoint and Calendar API v3 (shapes from the official reference: items, recurringEventId,
 // originalStartTime, 204 on delete, 410 for an event already deleted).
 function fakeGoogle() {
-  const f = { events: [], calls: [], tokens: 0, fail: null, grant: true, expire: false };
+  const f = { events: [], calls: [], patches: [], tokens: 0, fail: null, grant: true, expire: false };
   f.fetch = async (url, init) => {
     const u = new URL(url), method = init.method || 'GET';
     if (u.hostname === 'oauth2.googleapis.com') {
@@ -39,7 +39,7 @@ function fakeGoogle() {
       return json(200, { items: i.status === 'cancelled' ? [] : [i] });
     }
     if (m[3] === '/move') { e.cal = u.searchParams.get('destination'); return json(200, e); }
-    if (method === 'PATCH') { for (const k of ['start', 'end']) if (body[k]) e[k] = { ...e[k], ...body[k] }; if (body.summary) e.summary = body.summary; return json(200, e); }
+    if (method === 'PATCH') { f.patches.push(body); for (const k of ['start', 'end']) if (body[k]) e[k] = { ...e[k], ...body[k] }; if (body.summary) e.summary = body.summary; return json(200, e); }
     if (method === 'DELETE') { e.status = 'cancelled'; return new Response(null, { status: 204 }); }
     return json(400, { error: { message: 'unexpected' } });
   };
@@ -107,6 +107,17 @@ test('repeating "all": the series keeps its first day and takes the new time of 
   await assert.rejects(store.update(ref, timed('2026-10-21T23:00:00.000Z', '2026-10-22T00:00:00.000Z'), 'all'), { status: 400 });
   await store.remove(ref, 'all');
   assert.equal(e.status, 'cancelled');
+});
+
+test('repeating "all" with the same time of day and length sends only the title (Google would reset single-day edits)', async () => {
+  const { f, store } = setup();
+  const ref = { calendar: 'Family', uid: 'wk@google.com', rid: '2026-10-20T22:30:00.000Z' };
+  await store.update(ref, timed('2026-10-20T22:30:00.000Z', '2026-10-20T23:30:00.000Z', { title: 'Soccer!' }), 'all');
+  assert.deepEqual(f.patches.at(-1), { summary: 'Soccer!' });
+  await store.update(ref, timed('2026-10-20T22:30:00.000Z', '2026-10-20T23:45:00.000Z', { title: 'Soccer!' }), 'all'); // 15 min longer: times go
+  assert.equal(f.patches.at(-1).end.dateTime, '2026-09-01T23:45:00.000Z');
+  await store.update(ref, { calendar: 'Family', title: 'Soccer!', allDay: true, start: '2026-10-20', end: '2026-10-21' }, 'all'); // timed -> all day: times go
+  assert.equal(f.patches.at(-1).start.date, '2026-09-01');
 });
 
 test('Google failures: 5xx is a 502, an expired access token is renewed once, a revoked sign-in says so', async () => {

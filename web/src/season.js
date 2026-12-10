@@ -18,15 +18,15 @@ const easter = (y) => {
 
 // light/dark accent, a pale tint (mixed by theme.js when not given), and for the three long seasons their own neutrals: light ones, and
 // dark ones (with the card color, so their tint is given too). Text on the accent is picked by theme.js (white or near-black, whichever reads better).
-const N = (bg, alt, ln, mu, cb) => ({ bg, alt, ln, mu, cb });
-const D = (bg, sf, alt, ln, mu, cb) => ({ bg, sf, alt, ln, mu, cb });
+const N = (bg, alt, ln, mu) => ({ bg, alt, ln, mu });
+const D = (bg, sf, alt, ln, mu) => ({ bg, sf, alt, ln, mu });
 export const SEASONS = {
-  christmas: { light: '#B3202A', dark: '#5FCB8A', soft: { light: '#FBE3E2', dark: '#293629' }, neutrals: N('#F3F0E8', '#E7E1D2', '#D8D2C2', '#5A5547', '#7A7466'),
-    darkNeutrals: D('#15110F', '#1F1A17', '#29221E', '#3B322C', '#B9ADA2', '#9A8E83') }, // red by day, evergreen by night
-  newyear: { light: '#1C2B5E', dark: '#F2C14E', soft: { light: '#E3E6F4', dark: '#3A3633' }, neutrals: N('#F3F1EA', '#E4E4EC', '#D3D4DE', '#515668', '#767B8C'),
-    darkNeutrals: D('#0E1220', '#171C2E', '#1F2539', '#2D3449', '#AEB5C8', '#8A92A8') }, // champagne on midnight navy
-  thanksgiving: { light: '#9A430F', dark: '#F29A62', soft: { light: '#F7E3D0', dark: '#422E21' }, neutrals: N('#F5EEE3', '#EADFCF', '#DCD0BD', '#5C5143', '#7D7262'),
-    darkNeutrals: D('#16120E', '#201A15', '#2A231C', '#3C3329', '#BBAE9F', '#9C8F80') },
+  christmas: { light: '#B3202A', dark: '#5FCB8A', soft: { light: '#FBE3E2', dark: '#293629' }, neutrals: N('#F3F0E8', '#E7E1D2', '#D8D2C2', '#5A5547'),
+    darkNeutrals: D('#15110F', '#1F1A17', '#29221E', '#3B322C', '#B9ADA2') }, // red by day, evergreen by night
+  newyear: { light: '#1C2B5E', dark: '#F2C14E', soft: { light: '#E3E6F4', dark: '#3A3633' }, neutrals: N('#F3F1EA', '#E4E4EC', '#D3D4DE', '#515668'),
+    darkNeutrals: D('#0E1220', '#171C2E', '#1F2539', '#2D3449', '#AEB5C8') }, // champagne on midnight navy
+  thanksgiving: { light: '#9A430F', dark: '#F29A62', soft: { light: '#F7E3D0', dark: '#422E21' }, neutrals: N('#F5EEE3', '#EADFCF', '#DCD0BD', '#5C5143'),
+    darkNeutrals: D('#16120E', '#201A15', '#2A231C', '#3C3329', '#BBAE9F') },
   valentines: { light: '#C2185B', dark: '#FF7DAE', soft: { light: '#FCE4EC' } },
   easter: { light: '#6A45B8', dark: '#B79CFF', soft: { light: '#EDE7F6' } },
   mothers: { light: '#B8325F', dark: '#FF86AA', soft: { light: '#FDE7EF' } },
