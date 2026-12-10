@@ -39,6 +39,8 @@ export function createGoogleEvents(g, ids, names, refresh = () => {}) {
     ? { start: { date: s, dateTime: null, timeZone: null }, end: { date: e, dateTime: null, timeZone: null } }
     : { start: { date: null, dateTime: new Date(s).toISOString(), timeZone: ZONE }, end: { date: null, dateTime: new Date(e).toISOString(), timeZone: ZONE } });
 
+  const sameTime = (a, b) => (a.date || null) === (b.date || null) && (a.dateTime ? Date.parse(a.dateTime) : null) === (b.dateTime ? Date.parse(b.dateTime) : null);
+
   async function target(ref, scope) {
     const items = await g.byUid(idOf(ref.calendar), ref.uid);
     const master = items.find((x) => !x.recurringEventId);
@@ -68,6 +70,9 @@ export function createGoogleEvents(g, ids, names, refresh = () => {}) {
           const s = wallToUtc(y, m, d, hh, mm, 0, ZONE);
           body = { summary: v.title, ...when(false, s, s + Date.parse(v.end) - Date.parse(v.start)) };
         }
+        // Google resets every single-day edit and brings back deleted days when a series' times are sent (even unchanged ones):
+        // so they go only when they changed. The page warns before saving a change of time to a whole series.
+        if (sameTime(body.start, ev.start) && sameTime(body.end, ev.end)) body = { summary: v.title };
       }
       if (one && v.calendar !== ref.calendar) throw refuse('one instance of a repeating event cannot move to another person');
       await g.patch(idOf(ref.calendar), ev.id, body);
