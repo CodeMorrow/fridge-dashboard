@@ -88,7 +88,7 @@ export function bucketByDay(events, from, to) {
   return map;
 }
 export const evTime = (e) => (e.allDay ? 'All day' : fmtTime(new Date(e.start)));
-// A card's times, top to bottom: AM/PM only on the first one and where it switches ("5:00 PM", "5:30", "9:00 PM" -> "9:00"). null and "All day" pass through.
+// A card's times, top to bottom: AM/PM only on the first one and where it switches ("11:30 AM", "12:00 PM", "12:30", "12:00 AM"). null and "All day" pass through.
 export const cardTimes = (times) => { let ap = null; return times.map((t) => { const m = t && / ([AP]M)$/.exec(t); if (!m) return t; const same = m[1] === ap; ap = m[1]; return same ? t.slice(0, -3) : t; }); };
 
 // Game days: date key -> team ids, lower priority number first. A game belongs to the local day it starts on (an evening kickoff

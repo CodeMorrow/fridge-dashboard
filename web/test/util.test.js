@@ -152,5 +152,6 @@ test('wallTime: a Chicago day and minutes become the right instant, across dayli
 test('cardTimes: AM/PM only on the first time and where it switches', () => {
   assert.deepEqual(cardTimes(['All day', '9:00 AM', '11:30 AM', null, '5:00 PM', '5:30 PM', '7:00 PM']), ['All day', '9:00 AM', '11:30', null, '5:00 PM', '5:30', '7:00']);
   assert.deepEqual(cardTimes(['7:00 PM']), ['7:00 PM']);
+  assert.deepEqual(cardTimes(['11:30 AM', '12:00 PM', '12:30 PM', '12:00 AM', undefined]), ['11:30 AM', '12:00 PM', '12:30', '12:00 AM', undefined]); // noon, and back to AM
   assert.deepEqual(cardTimes([]), []);
 });
