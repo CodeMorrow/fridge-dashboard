@@ -295,6 +295,9 @@ try {
   ok('night: with tomorrow empty, "Coming up" folds it into its date line, shows the next days and counts what does not fit', coming.lab === 'Coming up' && coming.days.join() === 'Tomorrow, Tue Oct 20 · nothing planned,Wed Oct 21' && coming.rows.join() === 'Dentist,Soccer practice' && coming.more === '+4 more ›', JSON.stringify(coming));
   ok('night: "Coming up" ends above the bottom bar', coming.fits);
 
+  await open('/?view=forecast&season=christmas');
+  ok('forecast: in a holiday theme the weather icons and bars keep plain colors, not the accent', (await ev(`(() => { const st = getComputedStyle(document.getElementById('stage')), ac = document.createElement('i'); ac.style.color = st.getPropertyValue('--ac'); document.body.appendChild(ac); const a = getComputedStyle(ac).color, mu = document.querySelector('.mu'); ac.remove(); const ic = getComputedStyle(document.querySelector('.frow .icp')).color, hr = getComputedStyle(document.querySelector('.hrow > span')).color, fill = getComputedStyle(document.querySelector('.fill')).backgroundColor; return ic === st.color && hr === st.color && fill === getComputedStyle(mu).color && ic !== a && fill !== a; })()`)));
+
   // ---------- data the page doesn't expect: the state without any weather section must not blank a screen
   await patchState((body) => { delete body.weather; });
   await open('/?view=forecast');

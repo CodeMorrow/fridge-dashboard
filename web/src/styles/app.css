@@ -154,7 +154,7 @@ svg { flex: none; }
 .frow > * + * { margin-left: 14px; }
 .frow.today { background: var(--soft); }
 .track { position: relative; flex: 1 1 0; height: 10px; border-radius: 5px; background: var(--alt); }
-.fill { position: absolute; top: 0; height: 10px; border-radius: 5px; background: var(--ac); }
+.fill { position: absolute; top: 0; height: 10px; border-radius: 5px; background: var(--mu); } /* weather keeps plain colors: a holiday or team accent reads as a warning or as heat */
 .hrow { display: flex; align-items: center; height: 56px; border-bottom: 1px solid var(--ln); }
 .hrow > * + * { margin-left: 14px; }
 .credit { font-size: 14px; color: var(--mu); padding: 6px 14px 0; }
