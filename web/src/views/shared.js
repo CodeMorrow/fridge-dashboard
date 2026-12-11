@@ -31,6 +31,9 @@ export function staleNote() {
   return h('span', { class: 'stale' }, (S.offline ? 'Offline' : 'Out of date') + ' · ' + (oldest ? 'updated ' + ageText(oldest, now()) : 'no data yet'));
 }
 
+// Something on the mini a person has to fix (server attention(), e.g. an expired Google sign-in): there is no other alert.
+export const attentionNote = () => (S.st.attention && S.st.attention.length ? h('span', { class: 'stale' }, S.st.attention[0]) : null);
+
 // due date chip for a to-do: [label, highlight?]
 export function dueLabel(due) {
   const today = keyOf(now());

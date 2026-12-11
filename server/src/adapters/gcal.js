@@ -3,7 +3,7 @@
 import { apiError } from './todoist.js';
 
 export function createGcal({ clientId, clientSecret, refreshToken, base = 'https://www.googleapis.com/calendar/v3', tokenUrl = 'https://oauth2.googleapis.com/token', fetchFn = fetch }) {
-  let token = null, until = 0;
+  let token = null, until = 0, signedIn = 'unknown'; // 'ok' | 'expired' (Google refused the refresh token) | 'unknown'
   async function accessToken() {
     if (token && Date.now() < until) return token;
     let res;
@@ -12,8 +12,10 @@ export function createGcal({ clientId, clientSecret, refreshToken, base = 'https
     } catch { throw apiError(0, 'google sign-in unreachable'); }
     const j = await res.json().catch(() => ({}));
     // invalid_grant: the refresh token was revoked or expired (password change, app still in Testing mode): sign in again
+    if (j.error === 'invalid_grant') signedIn = 'expired';
     if (!res.ok || !j.access_token) throw apiError(502, 'google sign-in failed: ' + (j.error === 'invalid_grant' ? 'sign in again (README, "Calendar edits")' : 'HTTP ' + res.status));
     token = j.access_token;
+    signedIn = 'ok';
     until = Date.now() + Math.max(0, (j.expires_in || 3600) - 60) * 1000;
     return token;
   }
@@ -38,6 +40,9 @@ export function createGcal({ clientId, clientSecret, refreshToken, base = 'https
   const cal = (calId) => '/calendars/' + encodeURIComponent(calId) + '/events';
   const ev = (calId, id) => cal(calId) + '/' + encodeURIComponent(id);
   return {
+    signedIn: () => signedIn,
+    // Edits are rare, so a dead refresh token would otherwise go unseen for weeks: index.js asks for a fresh token every few hours.
+    check: () => { token = null; return accessToken().then(() => {}, () => {}); },
     // every event with this iCal UID: a series' master and its edited instances, or one event
     byUid: async (calId, uid) => (await call('GET', cal(calId) + '?iCalUID=' + encodeURIComponent(uid))).items || [],
     // one instance of a series by the start it was first given (RFC 3339, or a date for an all-day series)

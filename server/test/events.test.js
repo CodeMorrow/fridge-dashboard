@@ -158,3 +158,13 @@ test('config: Google sign-in is all or nothing; the calendar ID comes from a sec
   assert.equal(googleCalendarId('https://calendar.google.com/calendar/ical/bad%E0%A4%A/private-a/basic.ics'), null);
   assert.equal(googleCalendarId('https://www.huskers.com/calendar.ashx/calendar.ics?sport_id=1'), null);
 });
+
+test('gcal: check() finds an expired sign-in without waiting for an edit, and a later good sign-in clears it', async () => {
+  const f = fakeGoogle();
+  const g = createGcal({ clientId: 'c', clientSecret: 's', refreshToken: SECRET, fetchFn: f.fetch });
+  assert.equal(g.signedIn(), 'unknown');
+  await g.check(); assert.equal(g.signedIn(), 'ok');
+  f.grant = false; await g.check(); assert.equal(g.signedIn(), 'expired'); // check() never throws
+  f.grant = true; await g.check(); assert.equal(g.signedIn(), 'ok');
+  f.fetch = async () => { throw new Error('offline'); }; await g.check(); assert.equal(g.signedIn(), 'ok'); // unreachable is not expired
+});
