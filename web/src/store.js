@@ -238,7 +238,7 @@ let calV = 0;
 export const calVersion = () => calV; // bumped after a calendar edit: the month view reads its events again
 const forgetMonths = () => { calV++; for (const k in mc) delete mc[k]; };
 let pend = [];
-const sameEv = (a, b) => a.title === b.title && !!a.allDay === !!b.allDay && Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
+const sameEv = (a, b) => a.title === b.title && a.calendarName === b.calendarName && !!a.allDay === !!b.allDay && Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
 const sameId = (a, b) => !!a.uid && a.uid === b.uid && a.calendarName === b.calendarName && (a.rid || null) === (b.rid || null);
 // Lays the saves still waiting for the feed over a list of events from the server.
 export function overlay(events) {
@@ -254,7 +254,9 @@ export async function saveEvent(method, body, arrays, old) {
     const ev = Object.assign({}, old, { title: body.title, allDay: body.allDay, start: body.start, end: body.end, saved: Date.now() });
     ev.calendarName = old ? body.to || old.calendarName : body.calendar;
     if (!old || ev.calendarName !== old.calendarName) delete ev.calendars; // a shared event moved to one person
-    const p = { ev, old, at: Date.now() };
+    const prev = old && pend.filter((x) => x.ev === old)[0]; // editing an edit still waiting for the feed: it replaces that one
+    const p = { ev, old: prev ? prev.old : old, at: Date.now() };
+    if (prev) pend = pend.filter((x) => x !== prev);
     const lists = [S.st.calendar.events].concat(arrays || []).filter((a, i, all) => a && all.indexOf(a) === i);
     const taken = [];
     lists.forEach((a) => {
@@ -263,13 +265,13 @@ export async function saveEvent(method, body, arrays, old) {
     });
     pend.push(p);
     undo = () => {
-      pend = pend.filter((x) => x !== p);
+      pend = pend.filter((x) => x !== p).concat(prev ? [prev] : []);
       lists.forEach((a) => { const i = a.indexOf(ev); if (i >= 0) a.splice(i, 1); });
       taken.forEach((t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); });
     };
     emit('local');
   }
-  try { await write(() => req(method, '/api/events', body)); } catch (e) { if (undo) { undo(); emit('local'); } evFail(e, 'save ' + body.title); return; }
+  try { await write(() => req(method, '/api/events', body)); } catch (e) { if (undo) { undo(); forgetMonths(); emit('local'); } evFail(e, 'save ' + body.title); return; } // a month read meanwhile holds the failed event
   forgetMonths();
   toast('Saved ' + body.title);
 }
@@ -281,7 +283,9 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
   const hit = (e) => e.calendarName === ev.calendarName && e.uid === ev.uid && (scope === 'all' || e.rid === ev.rid);
   const taken = [];
   arrays.filter((a, i) => a && arrays.indexOf(a) === i).forEach((a) => { for (let i = a.length - 1; i >= 0; i--) if (hit(a[i])) taken.push([a, a.splice(i, 1)[0]]); });
-  const restore = () => taken.forEach((t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); }); // the views sort by time
+  const dropped = pend.filter((p) => hit(p.ev)); // a saved event still waiting for the feed: the overlay would draw it again
+  pend = pend.filter((p) => !hit(p.ev));
+  const restore = () => { taken.forEach((t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); }); pend = pend.concat(dropped); }; // the views sort by time
   emit('local');
   busy++; wseq++; // a refresh during the wait would bring it back
   const release = () => { busy--; wseq++; };
