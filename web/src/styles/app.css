@@ -241,5 +241,6 @@ svg { flex: none; }
 .lab.store { font-weight: 700; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } /* a long store name is cut, never pushes the + button off the card */
 
 /* a tap should look like something happened, even before the answer arrives */
-.btn:active { opacity: .65; }
-@media (prefers-reduced-motion: reduce) { .caret { animation: none; } #stage, .card { transition: none; } }
+.btn { transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); } /* release: springs back with a slight overshoot */
+.btn:active { transform: scale(.96); transition: transform .1s ease-out; } /* press: quick, soft stop */
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } #stage, .card, .btn, .btn:active { transition: none; } }
