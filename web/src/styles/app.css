@@ -156,7 +156,7 @@ svg { flex: none; }
 .frow > * + * { margin-left: 16px; }
 .frow.today { background: var(--soft); }
 .track { position: relative; flex: 1 1 0; height: 10px; border-radius: 5px; background: var(--alt); }
-.fill { position: absolute; top: 0; height: 10px; border-radius: 5px; background: var(--mu); } /* weather keeps plain colors: a holiday or team accent reads as a warning or as heat */
+.fill { position: absolute; top: 0; height: 10px; border-radius: 5px; background: var(--ac); } /* bars take today's color (blue, holiday or team); icons keep the text color */
 .hrow { display: flex; align-items: center; height: 56px; border-bottom: 1px solid var(--ln); }
 .hrow > * + * { margin-left: 16px; }
 .credit { font-size: 14px; color: var(--mu); padding: 8px 16px 0; }
