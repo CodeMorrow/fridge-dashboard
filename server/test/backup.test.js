@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, mkdirSync, writeFileSync, readdirSync, existsSync, statSync, rmSync, utimesSync } from 'node:fs';
+import { chmodSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, readdirSync, existsSync, statSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -102,5 +102,65 @@ test('a failed prune still writes the new archive but exits nonzero', () => {
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /could not prune/);
     assert.equal(t.list().length, 3, 'nothing deleted, new archive written');
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
+
+// The restore drill: what backup.sh writes, restore.sh puts back into a fresh install with the installer's modes.
+const restoreScript = fileURLToPath(new URL('../../deploy/restore.sh', import.meta.url));
+const owner = spawnSync('id', ['-un'], { encoding: 'utf8' }).stdout.trim();
+const restore = (app, archive) => spawnSync('bash', [restoreScript, archive], { env: { ...process.env, APP_DIR: app, OWNER: owner }, encoding: 'utf8' });
+
+test('restore: a backup comes back whole, with .env 600, data 700 and logos 644', () => {
+  const t = setup();
+  try {
+    mkdirSync(join(t.root, 'app', 'server', 'data'));
+    writeFileSync(join(t.root, 'app', 'server', 'data', 'dinners.json'), '{"2026-12-11":"Tacos"}');
+    assert.equal(t.run().status, 0);
+    const fresh = join(t.root, 'fresh'); mkdirSync(join(fresh, 'server'), { recursive: true });
+    const r = restore(fresh, join(t.out, t.list()[0]));
+    assert.equal(r.status, 0, r.stderr);
+    const f = (p) => join(fresh, 'server', p);
+    assert.equal(readFileSync(f('.env'), 'utf8'), 'SECRET=1\n');
+    assert.equal(readFileSync(f('data/dinners.json'), 'utf8'), '{"2026-12-11":"Tacos"}');
+    assert.equal(readFileSync(f('team-logos/a.png'), 'utf8'), 'x');
+    assert.equal(statSync(f('.env')).mode & 0o777, 0o600);
+    assert.equal(statSync(f('data')).mode & 0o777, 0o700);
+    assert.equal(statSync(f('team-logos/a.png')).mode & 0o777, 0o644);
+    assert.equal(statSync(f('displays.json')).mode & 0o777, 0o644);
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
+
+test('restore: an archive with anything but backed-up files is refused before writing', () => {
+  const t = setup();
+  try {
+    const src = join(t.root, 'src'); mkdirSync(join(src, 'server'), { recursive: true });
+    writeFileSync(join(src, 'server', '.env'), 'X=1\n'); writeFileSync(join(src, 'server', 'index.js'), 'evil');
+    const bad = join(t.root, 'bad.tar.gz');
+    spawnSync('tar', ['-czf', bad, '-C', src, 'server/.env', 'server/index.js']);
+    const fresh = join(t.root, 'fresh'); mkdirSync(join(fresh, 'server'), { recursive: true });
+    const r = restore(fresh, bad);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /unexpected paths/);
+    assert.equal(existsSync(join(fresh, 'server', '.env')), false);
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
+
+test('restore: links are refused, and a logo name with a space is fine', () => {
+  const t = setup();
+  try {
+    writeFileSync(join(t.root, 'app', 'server', 'team-logos', 'Green Bay.png'), 'gb');
+    assert.equal(t.run().status, 0);
+    const fresh = join(t.root, 'fresh'); mkdirSync(join(fresh, 'server'), { recursive: true });
+    assert.equal(restore(fresh, join(t.out, t.list()[0])).status, 0);
+    assert.equal(readFileSync(join(fresh, 'server', 'team-logos', 'Green Bay.png'), 'utf8'), 'gb');
+    const src = join(t.root, 'src'); mkdirSync(join(src, 'server'), { recursive: true });
+    symlinkSync('/etc/hosts', join(src, 'server', '.env'));
+    const bad = join(t.root, 'link.tar.gz');
+    spawnSync('tar', ['-czf', bad, '-C', src, 'server/.env']);
+    const fresh2 = join(t.root, 'fresh2'); mkdirSync(join(fresh2, 'server'), { recursive: true });
+    const r = restore(fresh2, bad);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /links or special files/);
+    assert.equal(existsSync(join(fresh2, 'server', '.env')), false);
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });

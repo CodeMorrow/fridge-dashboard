@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { server, resetLists, resetEvents, resetWriteBudget, logoType, lastGood, headsUpFor } from '../src/index.js';
+import { server, resetLists, resetEvents, resetWriteBudget, logoType, lastGood, headsUpFor, capped } from '../src/index.js';
 
 let base;
 before(() => new Promise((r) => server.listen(0, '127.0.0.1', () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
@@ -155,19 +155,23 @@ test('logoType recognises WebP, PNG, JPEG and SVG (with BOM or blank lines) and 
 });
 
 test('a displays.json that stops validating keeps serving the last good copy', async () => {
-  const good = { fridge: { gameDay: { husker: {} }, teams: [{ id: 'husker', calendar: 'Huskers', priority: 1 }] } };
-  const bad = { fridge: { gameDay: {}, teams: [{ id: 'nope', calendar: 'x', priority: 1 }] } };
+  const C = { light: '#123456', dark: '#ABCDEF' };
+  const good = { fridge: { accent: C, gameDay: { husker: C }, teams: [{ id: 'husker', calendar: 'Huskers', priority: 1 }] } };
+  const bad = { fridge: { accent: C, gameDay: {}, teams: [{ id: 'nope', calendar: 'x', priority: 1 }] } };
   let file = good, logs = [];
   const read = lastGood(async () => { if (file === 'junk') throw new SyntaxError('bad json'); return file; }, (m) => logs.push(m));
   assert.equal(await read(), good);
   file = bad; assert.equal(await read(), good); assert.equal(await read(), good);
   file = 'junk'; assert.equal(await read(), good);
-  assert.equal(logs.length, 2); // each new problem once, not on every poll
-  const next = { fridge: { gameDay: {} } };
+  file = { fridge: { gameDay: { husker: C }, teams: good.fridge.teams } }; assert.equal(await read(), good); // no accent: the frame's theme would throw on boot
+  file = { fridge: { accent: C, gameDay: { husker: { light: 'red', dark: '#000000' } } } }; assert.equal(await read(), good); // the theme mixes #rrggbb only
+  file = { fridge: { accent: { light: ['#123456'], dark: '#000000' } } }; assert.equal(await read(), good); // a list is not a color, though it reads as one
+  assert.equal(logs.length, 5); // each new problem once, not on every poll
+  const next = { fridge: { accent: C, gameDay: {} } };
   file = next; assert.equal(await read(), next); // a fixed file is picked up again
   await assert.rejects(lastGood(async () => bad, () => {})()); // nothing good yet: fail loudly
   // one calendar linked to two teams across displays is refused on reload, like at start; a bad file's text is never logged
-  const t = (id) => ({ gameDay: {}, teams: [{ id, calendar: 'same@x', priority: 1 }] });
+  const t = (id) => ({ accent: C, gameDay: {}, teams: [{ id, calendar: 'same@x', priority: 1 }] });
   const two = { a: t('lions'), b: t('bears') };
   const log2 = []; file = 'junk';
   const read2 = lastGood(async () => (file === 'junk' ? JSON.parse('{"secret": oops}') : file), (m) => log2.push(m));
@@ -261,4 +265,14 @@ test('calendar edits on the sample week: add, edit and move, delete; team games 
   assert.equal((await call('PATCH', '/api/events', { ...add, uid: 'e01', rid: 'x' })).status, 400, 'bad rid');
   assert.equal((await call('GET', '/api/events')).status, 405);
   assert.equal((await fetch(`${base}/api/events`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(add) })).status, 403, 'x-dashboard header required');
+});
+
+test('a source too slow for /api/state is sent empty and stale, until its first answer only', async () => {
+  const slow = (v, ms) => new Promise((r) => setTimeout(r, ms, v));
+  assert.deepEqual(await capped('t1', new Promise(() => {}), [], 20), { value: [], stale: true, at: null });
+  await capped('t1', Promise.resolve({ value: [], stale: true, at: null }), [], 20); // an upstream that failed has not answered
+  assert.deepEqual(await capped('t1', new Promise(() => {}), [], 20), { value: [], stale: true, at: null });
+  assert.deepEqual(await capped('t1', Promise.resolve({ value: [1], stale: false, at: 5 }), [], 20), { value: [1], stale: false, at: 5 });
+  // e.g. a write reset the cache and the refetch is slow: wait for it, never an older or empty copy
+  assert.deepEqual(await capped('t1', slow({ value: [2], stale: false, at: 6 }, 60), [], 20), { value: [2], stale: false, at: 6 });
 });
