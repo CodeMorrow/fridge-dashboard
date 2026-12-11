@@ -156,8 +156,30 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 UNIT
+# Hang watchdog: a crash restarts the service on its own, a hung one does not (deploy/watchdog.sh). Every 5 min, from 2 min after boot.
+cat > "/etc/systemd/system/$SVC-watchdog.service" <<UNIT
+[Unit]
+Description=Fridge dashboard hang watchdog
+
+[Service]
+Type=oneshot
+ExecStart=$APP_DIR/deploy/watchdog.sh
+UNIT
+cat > "/etc/systemd/system/$SVC-watchdog.timer" <<UNIT
+[Unit]
+Description=Fridge dashboard hang watchdog
+
+[Timer]
+OnBootSec=2min
+OnActiveSec=2min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target
+UNIT
 systemctl daemon-reload
 systemctl enable --now "$SVC-backup.timer" >/dev/null
+systemctl enable --now "$SVC-watchdog.timer" >/dev/null
 systemctl enable "$SVC" >/dev/null
 systemctl restart "$SVC"
 
