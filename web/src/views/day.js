@@ -97,6 +97,5 @@ export function day() {
           h('button', { class: 'btn pillb', type: 'button', onclick: () => dinnerSheet(k, events, null, closeSheet) }, dinner ? 'Change' : '+ Add dinner')),
         allDay.length > 0 && h('div', { class: 'card side' }, h('div', { class: 'lab' }, 'All day'),
           allDay.map((e) => h('button', { ...personAttrs(e, 'btn adrow'), type: 'button', onclick: open(e) }, e.title))),
-        h('div', { class: 'grow' }),
-        people().length > 0 && h('button', { class: 'btn act sec', type: 'button', onclick: () => eventForm(k, null, null, closeSheet, closeSheet, arrays) }, ico('plus', 26, 2.4), 'Add event'))));
+        people().length > 0 && h('button', { class: 'btn act pri', type: 'button', onclick: () => eventForm(k, null, null, closeSheet, closeSheet, arrays) }, ico('plus', 26, 2.4), 'Add event')))); // accent, right under the cards: grey at the bottom it read as disabled
 }
