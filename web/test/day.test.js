@@ -30,3 +30,10 @@ test('dayLayout: early and late events widen the scale; cut at midnight; all-day
   assert.deepEqual(r.boxes.map((x) => [x.e.title, x.a, x.b]), [['Early', 0, 330], ['Late', 1350, 1440]]);
   assert.deepEqual(r.allDay.map((e) => e.title).sort(), ['Picture day', 'Trip']);
 });
+
+test('dayLayout: a short event in the last hour is drawn upward, inside the scale', () => {
+  const r = dayLayout([ev('Late', K + 'T21:45', K + 'T22:00'), ev('Zero', K + 'T21:50', K + 'T21:50')], K);
+  assert.equal(r.h1, 1320);
+  r.boxes.forEach((x) => { assert.ok(x.top >= r.h0 && x.v <= r.h1, JSON.stringify([x.top, x.v])); assert.ok(x.v - x.top >= (r.h1 - r.h0) * 56 / 560 - 1e-9); });
+  assert.deepEqual(r.boxes.map((x) => x.cols), [2, 2]);
+});

@@ -24,15 +24,15 @@ export function dayLayout(events, k) {
   const h0 = Math.min(420, Math.floor(Math.min.apply(null, boxes.map((x) => x.a).concat(1440)) / 60) * 60);
   const h1 = Math.max(1320, Math.ceil(Math.max.apply(null, boxes.map((x) => x.b).concat(0)) / 60) * 60);
   const min = (h1 - h0) * TAP_PX / TL_PX;
-  boxes.sort((x, y) => x.a - y.a || y.b - x.b);
+  boxes.forEach((x) => { x.top = Math.min(x.a, h1 - min); x.v = Math.max(x.b, x.top + min); }); // a late short event is drawn upward from the scale's end
+  boxes.sort((x, y) => x.top - y.top || y.v - x.v);
   let group = [], cols = [], end = -1;
   const flush = () => { group.forEach((x) => { x.cols = cols.length; }); group = []; cols = []; };
   boxes.forEach((x) => {
-    const v = Math.max(x.b, x.a + min);
-    if (x.a >= end) flush();
-    let c = cols.findIndex((t) => t <= x.a);
+    if (x.top >= end) flush();
+    let c = cols.findIndex((t) => t <= x.top);
     if (c < 0) { c = cols.length; cols.push(0); }
-    cols[c] = v; x.col = c; x.v = v; end = Math.max(end, v);
+    cols[c] = x.v; x.col = c; end = Math.max(end, x.v);
     group.push(x);
   });
   flush();
@@ -47,7 +47,7 @@ export function day() {
     p.v = calVersion();
     p.loading = true;
     const done = (ev, failed) => { p.loading = false; p.at = failed ? Date.now() - 270000 : Date.now(); p.events = ev; p.failed = failed; if (N.params === p) N.render(); };
-    calendar(k, k).then((ev) => done(ev, false), () => done(p.events || [], true));
+    calendar(k, k).then((ev) => done(ev, false), () => done(p.events, true)); // a failed first read keeps the home's events
   }
   const events = p.events || S.st.calendar.events; // the home's events until the day's own arrive
   const { boxes, allDay, h0, h1 } = dayLayout(events, k);
@@ -72,12 +72,13 @@ export function day() {
     h('div', { class: 'hs grow', style: '--g:16px;align-items:stretch;flex:1 1 0;min-height:0' },
       h('div', { class: 'card grow tlc' },
         h('div', { class: 'tl' },
-          hours.map((m) => h('div', { class: 'hl', style: 'top:' + pct(m) }, h('span', null, hourText(m)))),
+          hours.map((m) => h('div', { class: 'hl', style: 'top:' + pct(m), 'aria-hidden': 'true' }, h('span', null, hourText(m)))),
           boxes.map((x) => { const pa = personAttrs(x.e, 'btn tev' + (x.b <= nowMin ? ' past' : ''));
-            return h('button', { class: pa.class, type: 'button', onclick: open(x.e),
-              style: (pa.style ? pa.style + ';' : '') + 'top:' + pct(x.a) + ';height:' + ((x.v - x.a) / (h1 - h0)) * 100 + '%;left:' + (x.col / x.cols) * 100 + '%;width:' + 100 / x.cols + '%' },
+            const when = fmtTime(new Date(x.e.start)) + ' – ' + fmtTime(new Date(x.e.end));
+            return h('button', { class: pa.class, type: 'button', onclick: open(x.e), 'aria-label': (isGame(x.e) ? gameTag(x.e.team) + ', ' : '') + x.e.title + ', ' + when,
+              style: (pa.style ? pa.style + ';' : '') + 'top:' + pct(x.top) + ';height:' + ((x.v - x.top) / (h1 - h0)) * 100 + '%;left:' + (x.col / x.cols) * 100 + '%;width:' + 100 / x.cols + '%' },
               isGame(x.e) && h('span', { class: 'gtag', style: gameStyle([x.e.team]) }, gameTag(x.e.team)),
-              h('b', null, x.e.title), h('span', { class: 'mu' }, fmtTime(new Date(x.e.start)) + ' – ' + fmtTime(new Date(x.e.end)))); }),
+              h('b', null, x.e.title), h('span', { class: 'mu' }, when)); }),
           nowMin >= h0 && nowMin <= h1 && k === today && h('div', { class: 'nowl', style: 'top:' + pct(nowMin) }))),
       h('div', { class: 'vs', style: 'width:300px;flex:none;--g:12px' },
         w && h('div', { class: 'card side' }, h('div', { class: 'lab' }, 'Weather'),
