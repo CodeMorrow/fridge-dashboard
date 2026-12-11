@@ -174,3 +174,20 @@ test('in order: the first saved, the second fails: the first edit shows', async 
   feed = [Object.assign({}, dentist, { start: T('14:00'), end: T('15:00') })];
   await refresh();
 });
+
+test('deleted while its edit is still saving, then the save fails: it stays gone; Undo does not draw the failed edit again', async () => {
+  const real = globalThis.fetch; let answer;
+  globalThis.fetch = (url, init = {}) => (init.method === 'PATCH' ? new Promise((r) => { answer = r; }) : real(url, init));
+  const p = saveEvent('PATCH', edit({ start: T('14:00'), end: T('15:00') }), [], dentist);
+  const edited = S.st.calendar.events[0];
+  const gone = removeEvent(edited, null, [S.st.calendar.events], 60000);
+  assert.deepEqual(titles(S.st.calendar.events), []);
+  answer(new Response('{"error":"nope"}', { status: 500 })); await p;
+  assert.deepEqual(titles(S.st.calendar.events), []); // the original did not come back under the delete
+  globalThis.fetch = real;
+  const { toastEls } = await import('./dom-stub.js');
+  const btn = (function find(e) { if (e.on && e.on.click) return e; for (const k of e.kids || []) { const f = find(k); if (f) return f; } return null; })(toastEls[toastEls.length - 2]); // the Undo toast (the last is the failure)
+  btn.on.click(); await gone;
+  await refresh(); // the feed still has the original; the failed edit is not overlaid
+  assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15']);
+});

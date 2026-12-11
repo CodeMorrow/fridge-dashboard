@@ -268,7 +268,8 @@ export async function saveEvent(method, body, arrays, old) {
     pend.push(p);
     undo = () => {
       // a later edit already replaced this one (each sends the whole event): nothing on screen to take back
-      if (p.next) { p.failed = true; return; }
+      // or it was deleted meanwhile (removeEvent): the delete decides what shows
+      if (p.next || p.gone) { p.failed = true; return; }
       let q = prev;
       while (q && q.failed) q = q.prev; // back to the last edit that didn't fail, else the feed's own copy
       pend = pend.filter((x) => x !== p).concat(q ? [q] : []);
@@ -292,7 +293,12 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
   arrays.filter((a, i) => a && arrays.indexOf(a) === i).forEach((a) => { for (let i = a.length - 1; i >= 0; i--) if (hit(a[i])) taken.push([a, a.splice(i, 1)[0]]); });
   const dropped = pend.filter((p) => hit(p.ev)); // a saved event still waiting for the feed: the overlay would draw it again
   pend = pend.filter((p) => !hit(p.ev));
-  const restore = () => { taken.forEach((t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); }); pend = pend.concat(dropped); }; // the views sort by time
+  dropped.forEach((p) => { p.gone = true; });
+  const restore = () => { // the views sort by time; a save that failed during the wait isn't drawn again
+    taken.forEach((t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); });
+    dropped.forEach((p) => { p.gone = false; });
+    pend = pend.concat(dropped.filter((p) => !p.failed));
+  };
   emit('local');
   busy++; wseq++; // a refresh during the wait would bring it back
   const release = () => { busy--; wseq++; };
