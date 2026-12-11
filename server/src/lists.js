@@ -104,7 +104,7 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
       });
       status = bad === names.length ? 'down' : bad || stale ? 'stale' : 'ok';
       const ats = results.filter((r) => r.status === 'fulfilled').map((r) => r.value.at).filter(Boolean);
-      return { value: lists, stale: bad > 0 || stale, at: bad || !ats.length ? null : Math.min(...ats) };
+      return { value: lists, stale: bad > 0 || stale, at: ats.length ? Math.min(...ats) : null }; // null only when no list loaded: the frame keeps its own copy then (store.js refresh)
     },
     // Runs before an add or move, so it gets its own short budget (sectionMs + addMs stays well inside the page's 25 s). A slow refresh
     // carries on in the background and fills the cache for the next try.
