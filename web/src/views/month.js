@@ -60,7 +60,7 @@ export function month() {
   return h('div', { class: 'screen' },
     h('div', { class: 'hdr' },
       pill('left', 'Back', () => go('home')),
-      h('h1', { style: 'margin:0 12px 0 14px' }, MONTHS_LONG[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4)),
+      h('h1', { style: 'margin:0 12px 0 16px' }, MONTHS_LONG[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4)),
       roundBtn('left', 'Previous month', go2(-1)),
       roundBtn('right', 'Next month', go2(1)),
       pill(null, 'Today', () => { const t = keyOf(now()); return ym === t.slice(0, 7) ? daySheet(t, params.events || []) : go('month', { openDay: t }); }), // read the clock at the tap: this view can stay open past midnight
