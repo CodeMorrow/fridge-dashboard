@@ -57,15 +57,15 @@ export function list() {
   const secName = (sid) => (secs.filter((s) => s.id === sid)[0] || { name: 'Other' }).name;
   const addTo = (sid) => go('keyboard', { list: name, title: 'Add to ' + title, goLabel: 'Add', suggest: !todo, sectionId: sid });
 
-  const row = (it, finished, depth, compact) => {
-    const dl = todo && !finished ? dueLabel(it.due) : null;
+  const row = (it, finished, depth, compact, noDue) => { // noDue: under an agenda heading that already says the day
+    const dl = todo && !finished && !noDue ? dueLabel(it.due) : null;
     return h('div', { class: 'lrow' + (depth ? ' sub' : '') + (compact ? ' compact' : '') },
       h('button', { class: 'btn main', type: 'button', 'aria-label': (finished ? 'Uncheck ' : 'Check off ') + it.content, onclick: () => setChecked(name, it.id, !finished) },
         box(finished, true), h('span', { class: 'name' + (finished ? ' done' : '') }, it.content)),
       dl && h('span', { class: 'due' + (dl[1] ? ' soon' : '') }, dl[0]),
       h('button', { class: 'btn edit', type: 'button', 'aria-label': 'Edit ' + it.content, onclick: () => editSheet(name, it.id) }, ico('pencil', 26, 2)));
   };
-  const rows = (items, compact) => nest(items).map((p) => row(p[0], false, p[1], compact));
+  const rows = (items, compact, noDue) => nest(items).map((p) => row(p[0], false, p[1], compact, noDue));
 
   const groups = groupsOf(secs, open, done);
   const known = {};
@@ -75,11 +75,10 @@ export function list() {
   const doneLab = done.length ? h('div', { class: 'lab2', style: 'height:40px;display:flex;align-items:flex-end;padding-bottom:6px' }, 'Checked today') : null;
   const doneBlock = done.length ? [doneLab, doneRows(done)] : null;
 
-  // "Checked today" sits under the open items: while it is out of view, a pill at the bottom of the list says so and scrolls there (grouped and agenda; columns show theirs in each column)
-  const cue = done.length ? h('button', { class: 'btn pillb donecue', type: 'button', style: 'display:none', 'aria-label': 'Show ' + done.length + ' checked today', onclick: (e) => { const sc = e.currentTarget.parentNode.querySelector('.js-scroll'); sc.scrollTop = doneLab.offsetTop - sc.offsetTop; } },
-    done.length + ' checked today ↓') : null; // the heading it scrolls to says "Checked today" on both lists
-  const cueFor = (sc) => { const r = doneLab && doneLab.nextSibling; if (cue && r) cue.style.display = r.offsetTop - sc.offsetTop + r.offsetHeight > sc.scrollTop + sc.clientHeight ? '' : 'none'; }; // until the first checked row is in view
-  if (cue) requestAnimationFrame(() => { const sc = cue.parentNode && cue.parentNode.querySelector('.js-scroll'); if (sc) cueFor(sc); }); // once it is on screen and its scroll restored
+  // "Checked today" sits under the open items: a pill in the header says how many and scrolls there (grouped and agenda; columns show theirs in each column)
+  let scroller = null;
+  const cue = done.length && layout !== 'columns' ? h('button', { class: 'btn pillb', type: 'button', 'aria-label': 'Show ' + done.length + (todo ? ' done today' : ' checked today'), onclick: () => { if (scroller) scroller.scrollTop = doneLab.offsetTop - scroller.offsetTop; } },
+    done.length + (todo ? ' done today' : ' checked today') + ' ↓') : null; // the heading it scrolls to says "Checked today" on both lists
   let main;
   if (layout === 'columns') {
     main = h('div', { class: 'cols' }, groups.map((g) => {
@@ -99,20 +98,19 @@ export function list() {
       const take = (pred) => { const got = rest.filter(pred); got.forEach((g) => rest.splice(rest.indexOf(g), 1)); return got; };
       const buckets = [['Overdue', take((i) => i.due && i.due < today)], ['Today', take((i) => i.due === today)], ['Tomorrow', take((i) => i.due === addKey(today, 1))],
         ['This week', take((i) => i.due && i.due <= addKey(today, 6))], ['Later', take((i) => i.due)], ['No date', rest]];
-      blocks = buckets.filter((b) => b[1].length).map((b) => ({ title: b[0], items: b[1] }));
+      blocks = buckets.filter((b) => b[1].length).map((b) => ({ title: b[0], items: b[1], noDue: b[0] === 'Today' || b[0] === 'Tomorrow' }));
     } else blocks = groups.filter((g) => g.items.length || g.title === null || secs.some((s) => s.id === g.id));
     const empty = total ? 'Nothing here' : 'All done';
     main = h('div', { class: 'hs', style: '--g:14px;align-items:stretch;flex:1 1 0;min-height:0' },
-      h('div', { class: 'card grow', style: 'padding:4px 8px 12px 20px;display:flex;flex-direction:column;overflow:hidden;position:relative' },
-        h('div', { class: 'scroll js-scroll', onscroll: (e) => cueFor(e.target) },
+      h('div', { class: 'card grow', style: 'padding:4px 8px 12px 20px;display:flex;flex-direction:column;overflow:hidden' },
+        (scroller = h('div', { class: 'scroll js-scroll' },
           blocks.map((g) => [
             g.title !== null && h('div', { class: 'ghead' }, h('span', { class: 'lab store' }, g.title), h('span', { class: 'mu', style: 'margin-left:10px;font-size:16px' }, g.items.length || ''), h('div', { class: 'grow' }),
               g.add && h('button', { class: 'btn edit', type: 'button', 'aria-label': 'Add to ' + g.title, onclick: () => addTo(g.id) }, ico('plus', 26, 2.4))),
-            g.items.length ? rows(g.items, false) : h('div', { class: 'sub-note' }, 'Nothing needed'),
+            g.items.length ? rows(g.items, false, g.noDue) : h('div', { class: 'sub-note' }, 'Nothing needed'),
           ]),
           !open.length && !secs.length && h('div', { class: 'empty' }, empty),
-          doneBlock),
-        cue),
+          doneBlock))),
       panel());
   }
 
@@ -138,7 +136,8 @@ export function list() {
     h('div', { class: 'hdr' },
       pill('left', 'Back', () => go('home')),
       h('h1', { style: 'margin:0 12px 0 14px' }, title),
-      h('span', { class: 'mu', style: 'font-size:20px' }, total + (todo ? ' open' : ' left') + ' · ' + done.length + (todo ? ' done today' : ' checked today')),
+      h('span', { class: 'mu', style: 'font-size:20px' }, total + (todo ? ' open' : ' left') + (cue || !done.length ? '' : ' · ' + done.length + (todo ? ' done today' : ' checked today'))),
+      cue,
       h('div', { class: 'grow' }),
       staleNote(),
       layout === 'columns' && pill('plus', todo ? 'Add to-do' : 'Add item', () => addTo(sec)),
