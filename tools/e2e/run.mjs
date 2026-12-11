@@ -276,6 +276,10 @@ try {
   await open('/?view=home&game=packer');
   ok('game day: ?game=packer still forces the Packer accent for demos', (await accent()) === '#203731');
 
+  // ---------- next up chip
+  await open('/?view=home&now=2026-10-21T11:35:00-05:00');
+  ok('home: 40 min before the Dentist a next-up chip comes first in the header and is not cut off', (await ev(`(() => { const c = document.querySelector('.hdr .chip'); const g = c.parentNode.getBoundingClientRect(); const r = c.getBoundingClientRect(); return c.classList.contains('next') && c.textContent === 'Dentistin 40 min' && r.right <= g.right && c.scrollWidth <= c.clientWidth; })()`)));
+
   // ---------- night layout and idle rules
   await open('/?now=2026-10-21T21:42:00-05:00');
   ok('evening boots into the dark, dimmed night layout', (await ev(`document.getElementById('stage').className`)) === 't-dark dim' &&(await ev(`!!document.querySelector('.bigclock')`)));
