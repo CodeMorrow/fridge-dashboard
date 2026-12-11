@@ -157,7 +157,9 @@ export function editSheet(list, id, draft) {
   const item = findOrGone(list, id, 'edit that item');
   if (!item) return;
   id = item.id; // the real id from here on, so the keyboard round trip and Delete use it
-  const d = draft || { name: item.content, due: item.due, sectionId: item.sectionId || null };
+  // base: the values the sheet opened with. Save sends only what differs from them, so a field changed elsewhere (a phone) while the
+  // sheet was open, or during a trip to the keyboard (which re-reads the row), is not put back.
+  const d = draft || { name: item.content, due: item.due, sectionId: item.sectionId || null, base: { name: item.content, due: item.due, sectionId: item.sectionId || null } };
   const secs = S.st.lists[list].sections || [];
   const todo = list === 'todos';
   let scrim;
@@ -170,7 +172,7 @@ export function editSheet(list, id, draft) {
     const back = { view: N.view, params: N.params };
     const openKeyboard = () => go('keyboard', {
       title: 'Rename', text: d.name, goLabel: 'Done',
-      onDone: (t) => { go(back.view, back.params); editSheet(list, id, { name: t, due: d.due, sectionId: d.sectionId }); },
+      onDone: (t) => { go(back.view, back.params); editSheet(list, id, { ...d, name: t }); },
       onCancel: () => { go(back.view, back.params); editSheet(list, id, d); },
     });
     return h('div', { class: 'sheet' },
@@ -190,9 +192,9 @@ export function editSheet(list, id, draft) {
         h('button', { class: 'btn act sec', type: 'button', onclick: closeSheet }, 'Cancel'),
         h('button', { class: 'btn act pri', type: 'button', onclick: () => {
           const name = d.name.trim();
-          if (name && name !== item.content) rename(list, id, name);
-          if (todo && d.due !== item.due) setDue(list, id, d.due);
-          if (secs.length && d.sectionId !== (item.sectionId || null)) setSection(list, id, d.sectionId);
+          if (name && name !== d.base.name) rename(list, id, name);
+          if (todo && d.due !== d.base.due) setDue(list, id, d.due);
+          if (secs.length && d.sectionId !== d.base.sectionId) setSection(list, id, d.sectionId);
           closeSheet();
         } }, 'Save')));
   }
