@@ -159,10 +159,16 @@ test('a shared event: edit and delete send its other copies (also); once moved t
   const moved = S.st.calendar.events.find((e) => e.saved);
   assert.equal(moved.calendarName, 'John');
   assert.equal(moved.uid, 'u1'); // John had no copy: the first one moved
+  feed = [Object.assign({}, dentist, { calendarName: 'John' })]; await refresh(); // the feed catches up on that one
   setState({ lists: { groceries: { items: [] } }, calendar: { events: [shared] } });
   await saveEvent('PATCH', edit({ to: 'Mary', also }), [], shared);
   const toMary = S.st.calendar.events.find((e) => e.saved && e.calendarName === 'Mary');
   assert.equal(toMary.uid, 'm1'); // Mary's own copy is the one kept: later edits must name it
+  assert.equal(toMary.also, undefined);
+  feed = [shared]; await refresh(); // the feed still has both copies, folded: the move stays drawn
+  assert.deepEqual(S.st.calendar.events.map((e) => [e.calendarName, e.uid]), [['Mary', 'm1']]);
+  feed = [Object.assign({}, dentist, { calendarName: 'Mary', uid: 'm1' })]; await refresh();
+  assert.deepEqual(S.st.calendar.events.map((e) => [e.calendarName, e.uid, !!e.saved]), [['Mary', 'm1', false]]);
   assert.equal(moved.also, undefined);
   assert.equal(moved.calendars, undefined);
   globalThis.fetch = real;

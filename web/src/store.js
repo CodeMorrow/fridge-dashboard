@@ -244,7 +244,9 @@ const sameId = (a, b) => !!a.uid && a.uid === b.uid && a.calendarName === b.cale
 // Lays the saves still waiting for the feed over a list of events from the server.
 export function overlay(events) {
   const t = Date.now();
-  pend = pend.filter((p) => t - p.at < 120000 && !events.some((e) => sameEv(e, p.ev)));
+  // a shared event moved to one person is done only when the feed no longer shows it shared (the old copies are deleted)
+  const done = (e, p) => sameEv(e, p.ev) && !(p.old && p.old.calendars && !p.ev.calendars && e.calendars);
+  pend = pend.filter((p) => t - p.at < 120000 && !events.some((e) => done(e, p)));
   if (!pend.length) return events;
   return events.filter((e) => !pend.some((p) => p.old && sameId(e, p.old))).concat(pend.map((p) => p.ev));
 }
