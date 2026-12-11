@@ -62,24 +62,29 @@ export const gameStyle = (ids) => {
 // The pale tint of a color pair: the profile's own `soft` if it gives one (the mockup values), else mixed toward the card color.
 const soft = (c, dark) => { const m = dark ? 'dark' : 'light'; return (c.soft && c.soft[m]) || mix(c[m], dark ? '#18222A' : '#FFFFFF', dark ? 0.16 : 0.14); };
 const onOf = (ac) => (contrast(ac, '#FFFFFF') >= contrast(ac, '#0B1220') ? '#FFFFFF' : '#0B1220');
+// Night layout: the card color of .t-dark.dim in app.css. A color is darkened toward black, but not below 4.5:1 on that card.
+export const NIGHT_SF = '#0A0F13';
+const nightOf = (c) => { for (let t = 0.62; t < 1; t += 0.04) { const x = mix(c, '#000000', t); if (contrast(x, NIGHT_SF) >= 4.5) return x; } return c; };
 
 // One accent per theme; a game-day override swaps it (per theme), and a holiday (S.season, see season.js) beats the game day.
 // Neutrals come from CSS (.t-light / .t-dark); the long holiday seasons swap in their own.
 // Every team's colors are also set as --gc-<id> / --gs-<id> / --gon-<id> for tinting game days on the week and month.
-export function applyTheme(stage, dark) {
+// night (the dark night layout): class dim, the night neutrals from app.css (no season neutrals) and a darkened accent and people colors.
+export function applyTheme(stage, dark, night) {
+  night = !!(dark && night);
   const g = game();
   const c = S.season || g || S.profile.accent;
-  const ac = c[dark ? 'dark' : 'light'];
-  stage.className = dark ? 't-dark' : 't-light';
+  const ac = night ? nightOf(c.dark) : c[dark ? 'dark' : 'light'];
+  stage.className = dark ? 't-dark' + (night ? ' dim' : '') : 't-light';
   stage.style.setProperty('--ac', ac);
-  stage.style.setProperty('--soft', soft(c, dark));
+  stage.style.setProperty('--soft', night ? mix(ac, NIGHT_SF, 0.16) : soft(c, dark));
   stage.style.setProperty('--on', onOf(ac));
-  const sn = S.season && S.season[dark ? 'darkNeutrals' : 'neutrals'];
+  const sn = !night && S.season && S.season[dark ? 'darkNeutrals' : 'neutrals'];
   ['bg', 'sf', 'alt', 'ln', 'mu'].forEach((n) => {
     const v = sn && sn[n];
     if (v) stage.style.setProperty('--' + n, v); else stage.style.removeProperty('--' + n);
   });
-  people().forEach((p, i) => stage.style.setProperty('--p' + i, p[dark ? 'dark' : 'light']));
+  people().forEach((p, i) => stage.style.setProperty('--p' + i, night ? mix(p.dark, '#000000', 0.62) : p[dark ? 'dark' : 'light']));
   const gd = S.profile.gameDay || {};
   for (const id in gd) {
     const tc = gd[id][dark ? 'dark' : 'light'];
