@@ -16,6 +16,7 @@ function nextUp(d) {
   if (left.length) return { label: 'Next up · Later today', rows: (left.length <= ROWS ? left : left.slice(0, ROWS - 1)).map(evRow), more: left.length <= ROWS ? 0 : left.length - ROWS + 1 };
   const from = addKey(today, 1), byDay = bucketByDay(ev, from, addKey(today, 3));
   const days = [0, 1, 2].map((i) => { const k = addKey(from, i); return { date: (i ? '' : 'Tomorrow, ') + DAYS[dow(k)] + ' ' + monthDay(k), list: byDay[k] || [] }; });
+  if (days.every((x) => !x.list.length)) return { label: 'Coming up', rows: [], more: 0, empty: longDate(addKey(today, 3)) }; // one line, not three empty date lines in a big box
   const all = days.reduce((n, x) => n + 1 + 2 * x.list.length, 0) <= ROOM; // everything fits: no "+N more" needed
   let room = all ? ROOM : ROOM - 2, more = 0;
   const rows = [];
@@ -51,9 +52,10 @@ export function night() {
           h('div', { class: 'bigclock js-clock' }, h('b', { class: 'js-t' }), h('small', { class: 'js-ap' })),
           h('div', { style: 'font-size:28px;color:var(--mu);margin-top:8px' }, longDate(today)),
           staleNote(), h('div', null, attentionNote())),
-        h('div', { class: 'card grow', style: 'padding:24px 28px;border-radius:22px' },
+        h('div', { class: 'card' + (nu.empty ? ' none' : ' grow'), style: 'padding:24px 28px;border-radius:22px' }, // nothing planned: the card shrinks to its one line
           h('div', { class: 'lab', style: 'font-size:16px' }, nu.label),
           h('div', { style: 'margin-top:8px' },
+            nu.empty && [h('div', { style: 'font-size:28px;font-weight:500' }, 'Nothing planned'), h('div', { style: 'font-size:20px;color:var(--mu);margin-top:8px' }, 'through ' + nu.empty)],
             nu.rows,
             nu.more > 0 && h('button', { class: 'btn nrow', type: 'button', style: 'width:100%', onclick: (e) => { e.stopPropagation(); go('home'); } },
               h('span', { class: 'n', style: 'color:var(--ac);font-weight:700' }, '+' + nu.more + ' more ›'))))),
