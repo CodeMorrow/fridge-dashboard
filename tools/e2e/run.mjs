@@ -286,6 +286,11 @@ try {
     return { dx: Math.round(o[0] + s.offsetLeft - (x - st.left) / k), dy: Math.round(o[1] + s.offsetTop - (y - st.top) / k), anim: getComputedStyle(s).animationName, swap: document.querySelector('.scrim').className };
   })()`);
   ok('sheets: a tapped event opens a sheet that grows from the tap point, the backdrop fading in', grow.dx === 0 && grow.dy === 0 && grow.anim === 'grow' && grow.swap === 'scrim', JSON.stringify(grow));
+  await clickText('Edit', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit event'`, 'edit sheet');
+  ok('sheets: details to edit keeps the backdrop still', (await ev(`document.querySelector('.scrim').className`)) === 'scrim swap');
+  await ev(`document.querySelector('[aria-label="Start later"]').click()`);
+  ok('sheets: a stepper redraw inside the sheet does not grow it again', (await ev(`getComputedStyle(document.querySelector('.scrim > *')).animationName`)) === 'none');
+  await clickText('Cancel', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent !== 'Edit event'`, 'details again');
   await clickText('Close', '.sheet .act');
 
   // ---------- next up chip

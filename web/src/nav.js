@@ -10,12 +10,13 @@ export function go(view, params) {
   N.render();
 }
 
-// A sheet grows out of the spot just tapped (CSS .scrim > *); one sheet replacing another keeps the backdrop still (.swap).
+// A sheet grows out of the spot just tapped (CSS .scrim > .in); one sheet replacing another keeps the backdrop still (.swap).
 export function openSheet(el) {
   const swap = !!N.sheetEl;
   closeSheet();
   const scrim = h('div', { class: 'scrim' + (swap ? ' swap' : ''), onclick: (e) => { if (e.target === scrim) closeSheet(); } }, el);
   const stage = document.getElementById('stage');
+  el.classList.add('in');
   stage.appendChild(scrim);
   if (Date.now() - (N.tapAt || 0) < 1000) { // no recent tap (a sheet opened by code): it grows from its middle
     const r = stage.getBoundingClientRect(), k = r.width / stage.offsetWidth || 1; // the stage is scaled to the screen; offsets ignore the grow animation's transform

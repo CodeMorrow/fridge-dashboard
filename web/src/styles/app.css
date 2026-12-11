@@ -245,7 +245,7 @@ svg { flex: none; }
 /* sheets grow from the tap (nav.js openSheet sets the origin) while the backdrop fades in; 250 ms ease-out */
 .scrim { animation: fadein .2s ease-out; }
 .scrim.swap { animation: none; }
-.scrim > * { animation: grow .25s ease-out; }
+.scrim > .in { animation: grow .25s ease-out; } /* only the sheet openSheet put there: an in-sheet redraw (a stepper, a chip) doesn't grow again */
 @keyframes fadein { from { opacity: 0; } }
 @keyframes grow { from { transform: scale(.6); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .caret { animation: none; } #stage, .card { transition: none; } .scrim, .scrim > * { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } #stage, .card { transition: none; } .scrim, .scrim > .in { animation: none; } }
