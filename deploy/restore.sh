@@ -34,6 +34,6 @@ tar -xzf "$archive" -C "$APP_DIR" --no-same-owner --no-same-permissions
 cd "$APP_DIR/server"
 chown "$OWNER:$OWNER" .env && chmod 600 .env   # the service must read it; nobody else may
 [ -f displays.json ] && chmod 644 displays.json
-[ -d team-logos ] && chmod 755 team-logos && find team-logos -type f -exec chmod 644 {} +   # served to the frame
+[ -d team-logos ] && find team-logos -type d -exec chmod 755 {} + && find team-logos -type f -exec chmod 644 {} +   # served to the frame
 if [ -d data ]; then chown -R "$OWNER:$OWNER" data && chmod 700 data && find data -type f -exec chmod 600 {} +; fi
 say "done; now: sudo systemctl start fridge-dashboard, then check /api/health"
