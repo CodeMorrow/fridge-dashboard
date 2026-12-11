@@ -224,4 +224,8 @@ test('a shared event: edit and delete send its other copies (also); once moved t
 test('calendar writes wait 90 s, not the usual 25 s: a slow Google save that succeeds is not rolled back', async () => {
   await saveEvent('POST', Object.assign({}, add), []);
   assert.equal(globalThis.XMLHttpRequest.last.timeout, 90000);
+  await removeEvent(S.st.calendar.events.filter((e) => e.title === 'Dentist')[0], null, [S.st.calendar.events], 1);
+  await new Promise((r) => setTimeout(r, 20)); // the Undo wait, then the DELETE
+  assert.equal(globalThis.XMLHttpRequest.last.method, 'DELETE');
+  assert.equal(globalThis.XMLHttpRequest.last.timeout, 90000);
 });
