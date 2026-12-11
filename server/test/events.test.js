@@ -173,11 +173,12 @@ test('shared copies: an edit whose second copy fails puts the first back, so the
   assert.equal(Date.parse(fam.start.dateTime), Date.parse('2026-10-22T15:00:00Z'));
 });
 
-test('shared copies: every copy is tried on delete, then the failure is reported (mock)', async () => {
+test('shared copies: every copy is tried on delete; one already gone is fine (mock)', async () => {
   const cal = { events: [{ id: 'a', title: 'X', calendarName: 'Family' }, { id: 'b', title: 'X', calendarName: 'John' }] };
   const m = createMockEvents(cal, ['Family', 'John']);
-  await assert.rejects(removeCopies(m, [{ calendar: 'Family', uid: 'nope' }, { calendar: 'John', uid: 'b' }]), /no such event/);
+  await removeCopies(m, [{ calendar: 'Family', uid: 'nope' }, { calendar: 'John', uid: 'b' }]); // a copy already gone counts as deleted
   assert.deepEqual(cal.events.map((e) => e.id), ['a']);
+  await assert.rejects(removeCopies(m, [{ calendar: 'Family', uid: 'nope' }]), /no such event/); // but nothing found at all is a 404
   await assert.rejects(updateCopies(m, [{ calendar: 'Family', uid: 'a' }, { calendar: 'John', uid: 'nope' }], { calendar: 'Family', title: 'Y', allDay: true, start: '2026-10-22', end: '2026-10-23' }), /no such event/);
   assert.equal(cal.events[0].title, 'X'); // put back
 });

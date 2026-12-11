@@ -1,3 +1,4 @@
+import { logProblem } from './log.js';
 // Calendar edits behind /api/events: in-memory sample events, or Google Calendar. Same interface either way.
 // An event is named by { calendar, uid, rid }: its feed name, its iCal UID and, for one of a repeating series, the start it was first
 // given (calendar-ics.js shape). scope "one" changes only that instance, "all" the whole series; a one-off event ignores scope.
@@ -97,12 +98,13 @@ export async function updateCopies(events, refs, v, scope) {
     for (const r of refs) undos.push(await events.update(r, { ...v, calendar: r === refs[0] ? v.calendar : r.calendar }, scope));
   } catch (e) {
     if (e.undo) undos.push(e.undo); // the failed copy may have changed anyway
-    for (const u of undos.reverse()) if (u) await u().catch(() => {}); // best effort: the error that matters is the first one
+    for (const u of undos.reverse()) if (u) await u().catch((x) => logProblem('calendar undo (copies may now differ)', x)); // best effort: the error that matters is the first one
     throw e;
   }
 }
 export async function removeCopies(events, refs, scope) {
   const r = await Promise.allSettled(refs.map((x) => events.remove(x, scope)));
-  const bad = r.find((x) => x.status === 'rejected');
-  if (bad) throw bad.reason;
+  const bad = r.filter((x) => x.status === 'rejected');
+  if (bad.length && (bad.length === r.length || bad.some((x) => x.reason.status !== 404))) throw bad.find((x) => x.reason.status !== 404)?.reason || bad[0].reason; // a copy already gone is deleted
+
 }
