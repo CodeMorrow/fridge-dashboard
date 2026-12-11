@@ -3,7 +3,7 @@
 import { apiError } from './todoist.js';
 
 export function createGcal({ clientId, clientSecret, refreshToken, base = 'https://www.googleapis.com/calendar/v3', tokenUrl = 'https://oauth2.googleapis.com/token', fetchFn = fetch }) {
-  let token = null, until = 0, signedIn = 'unknown'; // 'ok' | 'expired' (Google refused the refresh token) | 'unknown'
+  let token = null, until = 0, signedIn = 'unknown'; // 'ok' | 'expired' (Google refused the sign-in) | 'unknown'
   async function accessToken() {
     if (token && Date.now() < until) return token;
     let res;
@@ -12,7 +12,7 @@ export function createGcal({ clientId, clientSecret, refreshToken, base = 'https
     } catch { throw apiError(0, 'google sign-in unreachable'); }
     const j = await res.json().catch(() => ({}));
     // invalid_grant: the refresh token was revoked or expired (password change, app still in Testing mode): sign in again
-    if (j.error === 'invalid_grant') signedIn = 'expired';
+    if (j.error === 'invalid_grant' || j.error === 'invalid_client') signedIn = 'expired'; // token revoked, or the client secret changed: a person must act
     if (!res.ok || !j.access_token) throw apiError(502, 'google sign-in failed: ' + (j.error === 'invalid_grant' ? 'sign in again (README, "Calendar edits")' : 'HTTP ' + res.status));
     token = j.access_token;
     signedIn = 'ok';

@@ -105,7 +105,7 @@ It installs Node, creates a `fridge` user, copies the code to `/opt/fridge-dashb
 
 The service is `fridge-dashboard` (systemd, user `fridge`, code in `/opt/fridge-dashboard`, secrets in `/opt/fridge-dashboard/server/.env`).
 
-**Check it.** From any machine on an allowed network: `curl http://<mini-ip>:8080/api/health` (use your `PORT`). Each source shows `ok`, `stale`, `down` or `mock`; `google` (calendar edits) shows `ok`, `expired`, `unknown` or `off`, and `attention` lists what a person must fix. The server checks the Google sign-in every 6 h, and an expired one also shows as a note on the frame's home and night screens. After a reboot give it a minute: a source can show `down` until its first fetch. On the mini: `systemctl status fridge-dashboard` and `journalctl -u fridge-dashboard -n 50`.
+**Check it.** From any machine on an allowed network: `curl http://<mini-ip>:8080/api/health` (use your `PORT`). Each source shows `ok`, `stale`, `down` or `mock`; `google` (calendar edits) shows `ok`, `expired`, `unknown` or `off`, and `attention` lists what a person must fix. The server checks the Google sign-in every 6 h, and a failed one also shows as a note on the frame's home and night screens. After a reboot give it a minute: a source can show `down` until its first fetch. On the mini: `systemctl status fridge-dashboard` and `journalctl -u fridge-dashboard -n 50`.
 
 **Reboot or restart.** `sudo reboot` is safe: the service starts by itself. The frame stays on its page, shows its offline state while the server is down, and picks the data back up on its own within about a minute; no reload or tap is needed. To restart only the service: `sudo systemctl restart fridge-dashboard`. Do this after every change to `server/.env`.
 

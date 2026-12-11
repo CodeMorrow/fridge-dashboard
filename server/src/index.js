@@ -52,7 +52,7 @@ const events = !config.ical.length ? createMockEvents(mock.calendar, [...new Set
   : gcal ? createGoogleEvents(gcal, gcalIds, [...gcalIds.keys()], data.refresh) : null;
 if (gcal) { gcal.check(); setInterval(gcal.check, 6 * 36e5).unref(); }
 // Problems a person has to fix, shown on the frame (there are no other alerts, by choice: nothing leaves the house).
-export const attention = () => (gcal && gcal.signedIn() === 'expired' ? ['Google sign-in expired: calendar edits are off'] : []);
+export const attention = () => (gcal && gcal.signedIn() === 'expired' ? ['Google sign-in failed: calendar edits are off'] : []);
 export const resetEvents = () => events && events.reset && events.reset();
 
 const sendJson = (res, status, body) => {

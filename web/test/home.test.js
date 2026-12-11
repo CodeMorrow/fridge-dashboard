@@ -83,5 +83,5 @@ test('attention: a problem from the server shows as a note; none, nothing', asyn
   const { attentionNote } = await import('../src/views/shared.js');
   S.st = { attention: [] }; assert.equal(attentionNote(), null);
   S.st = {}; assert.equal(attentionNote(), null); // an older server sends none
-  S.st = { attention: ['Google sign-in expired: calendar edits are off'] }; assert.ok(attentionNote());
+  S.st = { attention: ['Google sign-in failed: calendar edits are off'] }; assert.equal(attentionNote().textContent, 'Google sign-in failed: calendar edits are off');
 });
