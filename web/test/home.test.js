@@ -63,5 +63,18 @@ test('nextUp: one about to start beats one going on; midnight does not cut the w
   assert.deepEqual(nextUp([toMidnight], new Date('2026-10-21T22:30:00-05:00')), { title: 'Movie', when: 'now · until 12:00' });
   const trip = ev('Trip', '2026-10-21T15:00:00-05:00', '2026-10-23T15:00:00-05:00');
   assert.equal(nextUp([trip], new Date('2026-10-22T10:00:00-05:00')), null);
-  assert.deepEqual(nextUp([trip], new Date('2026-10-23T10:00:00-05:00')), { title: 'Trip', when: 'now · until 3:00' });
+  assert.equal(nextUp([trip], new Date('2026-10-23T10:00:00-05:00')), null); // over 4 h: not shown while it runs
+});
+
+test('nextUp: a running event over 4 hours is skipped; up to 4 hours it shows; before it starts it always shows', () => {
+  S.profile = {};
+  const ev = (title, start, end) => ({ title, start, end });
+  const work = ev('Work', '2026-10-21T09:00:00-05:00', '2026-10-21T17:00:00-05:00');
+  const party = ev('Party', '2026-10-21T13:00:00-05:00', '2026-10-21T17:00:00-05:00'); // exactly 4 h
+  const longer = ev('Longer', '2026-10-21T13:00:00-05:00', '2026-10-21T17:01:00-05:00');
+  assert.deepEqual(nextUp([work], new Date('2026-10-21T08:20:00-05:00')), { title: 'Work', when: 'in 40 min' });
+  assert.equal(nextUp([work], new Date('2026-10-21T10:00:00-05:00')), null);
+  assert.deepEqual(nextUp([party], new Date('2026-10-21T14:00:00-05:00')), { title: 'Party', when: 'now · until 5:00' });
+  assert.equal(nextUp([longer], new Date('2026-10-21T14:00:00-05:00')), null);
+  assert.deepEqual(nextUp([work, party], new Date('2026-10-21T14:00:00-05:00')), { title: 'Party', when: 'now · until 5:00' }); // the long one doesn't hide it
 });

@@ -262,19 +262,26 @@ export async function saveEvent(method, body, arrays, old) {
       delete ev.calendars; delete ev.also;
     }
     const prev = old && pend.filter((x) => x.ev === old)[0]; // editing an edit still waiting for the feed: it replaces that one
-    const p = { ev, old: prev ? prev.old : old, at: Date.now() };
-    if (prev) pend = pend.filter((x) => x !== prev);
+    const p = { ev, old: prev ? prev.old : old, prev, at: Date.now() };
+    if (prev) { prev.next = p; pend = pend.filter((x) => x !== prev); }
     const lists = [S.st.calendar.events].concat(arrays || []).filter((a, i, all) => a && all.indexOf(a) === i);
     const taken = [];
     lists.forEach((a) => {
       if (old) for (let i = a.length - 1; i >= 0; i--) if (sameId(a[i], old)) taken.push([a, a.splice(i, 1)[0]]);
       a.push(ev); // the views sort by time
     });
+    p.orig = prev ? prev.orig : taken; // the copies as the feed had them, before any of these edits
     pend.push(p);
     undo = () => {
-      pend = pend.filter((x) => x !== p).concat(prev ? [prev] : []);
+      // a later edit already replaced this one (each sends the whole event): nothing on screen to take back
+      // or it was deleted meanwhile (removeEvent): the delete decides what shows
+      if (p.next || p.gone) { p.failed = true; return; }
+      let q = prev;
+      while (q && q.failed) q = q.prev; // back to the last edit that didn't fail, else the feed's own copy
+      pend = pend.filter((x) => x !== p).concat(q ? [q] : []);
       lists.forEach((a) => { const i = a.indexOf(ev); if (i >= 0) a.splice(i, 1); });
-      taken.forEach((t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); });
+      if (q) q.next = null;
+      (q ? lists.map((a) => [a, q.ev]) : p.orig).forEach((t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); });
     };
     emit('local');
   }
@@ -292,7 +299,16 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
   arrays.filter((a, i) => a && arrays.indexOf(a) === i).forEach((a) => { for (let i = a.length - 1; i >= 0; i--) if (hit(a[i])) taken.push([a, a.splice(i, 1)[0]]); });
   const dropped = pend.filter((p) => hit(p.ev)); // a saved event still waiting for the feed: the overlay would draw it again
   pend = pend.filter((p) => !hit(p.ev));
-  const restore = () => { taken.forEach((t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); }); pend = pend.concat(dropped); }; // the views sort by time
+  dropped.forEach((p) => { p.gone = true; });
+  const restore = () => { // the views sort by time; a save that failed during the wait isn't drawn again
+    const back = (t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); };
+    taken.forEach((t) => { // a copy whose save failed meanwhile: the original goes back instead
+      const f = dropped.filter((p) => p.failed && p.ev === t[1])[0];
+      if (f) f.orig.filter((o) => o[0] === t[0]).forEach(back); else back(t);
+    });
+    dropped.forEach((p) => { p.gone = false; });
+    pend = pend.concat(dropped.filter((p) => !p.failed));
+  };
   emit('local');
   busy++; wseq++; // a refresh during the wait would bring it back
   const release = () => { busy--; wseq++; };
