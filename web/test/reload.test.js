@@ -39,6 +39,8 @@ test('a missed 3 AM reload is retried at 4 and 5; after 30 h up it happens at th
   assert.equal(shouldReload({ ...base, hour: 5 }), true);
   assert.equal(shouldReload({ ...base, hour: 6 }), false);
   assert.equal(shouldReload({ ...base, hour: 14, upMs: 30 * 3600e3 }), true);
+  assert.equal(shouldReload({ ...base, hour: 14, upMs: 30 * 3600e3 - 60_000 }), false); // just under 30 h: waits for the night window
+  assert.equal(shouldReload({ ...base, hour: 5, upMs: 3 * 3600e3 }), false); // reloaded at 3: not again at 5
   assert.equal(shouldReload({ ...base, hour: 14, upMs: 30 * 3600e3, idleMs: 20_000 }), false); // still never while in use
   assert.equal(shouldReload({ ...base, hour: 14, upMs: 30 * 3600e3, store: { offline: true } }), false);
 });
