@@ -50,7 +50,7 @@ svg { flex: none; }
 .ico { display: flex; }
 .wi { fill: currentColor; stroke: none; --sunc: #f0b429; --rainc: #4aa3df; --boltc: #f0b429; }
 /* headers on an accent or team color, and the theme toggle, keep the text color: yellow or blue could vanish there */
-.hd.today .wi, .hd.game .wi, .round .wi { --sunc: currentColor; --rainc: currentColor; --boltc: currentColor; }
+.hd.today .wi, .round .wi { --sunc: currentColor; --rainc: currentColor; --boltc: currentColor; }
 .hd .ico { justify-content: center; margin: 8px 0 4px; }
 .icp { display: flex; justify-content: center; } .icp > * + * { margin-left: 4px; } /* no flex gap: Chrome 61 ignores it */
 .hd .icp { margin-top: 4px; align-items: center; height: 28px; } .hd .icp .ico { margin: 0; } .hd .icp > * + * { margin-left: 2px; } /* 28px icons and 2px gaps keep -12° -20° on one line */
@@ -125,6 +125,9 @@ svg { flex: none; }
 .day.game, .cell.game { border: 2px solid transparent; background: linear-gradient(135deg, var(--gs) 50%, var(--gs2) 50%) padding-box, linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) border-box; }
 .cell.game { padding: 7px; }
 .hd.game { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%); color: var(--gon); }
+/* only Today's header is solid: another game day's header stays neutral with a team stripe on top (the tinted card and the sticker say "game"),
+   so a red holiday Today never looks like the Husker header and the dark Packer yellow is no longer the brightest block on screen */
+.hd.game:not(.today) { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) top / 100% 8px no-repeat, var(--alt); color: var(--tx); }
 /* dark theme: white text would sit on the yellow half, so the split header keeps its neutral color with a split stripe on top */
 .t-dark .hd.split { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) top / 100% 8px no-repeat, var(--alt); color: var(--tx); padding-top: 11px; } /* 11px like every game header; the text still clears the 8px stripe */
 .glogo { object-fit: contain; flex: none; }
