@@ -62,9 +62,10 @@ export const gameStyle = (ids) => {
 // The pale tint of a color pair: the profile's own `soft` if it gives one (the mockup values), else mixed toward the card color.
 const soft = (c, dark) => { const m = dark ? 'dark' : 'light'; return (c.soft && c.soft[m]) || mix(c[m], dark ? '#18222A' : '#FFFFFF', dark ? 0.16 : 0.14); };
 const onOf = (ac) => (contrast(ac, '#FFFFFF') >= contrast(ac, '#0B1220') ? '#FFFFFF' : '#0B1220');
-// Night layout: the card color of .t-dark.dim in app.css. A color is darkened toward black, but not below 4.5:1 on that card.
+// Night layout: the card color of .t-dark.dim in app.css. The accent is darkened toward black, but stays 4.5:1 on that card and its tint
+// (the tint at night is the card color) and under its own text color.
 export const NIGHT_SF = '#0A0F13';
-const nightOf = (c) => { for (let t = 0.62; t < 1; t += 0.04) { const x = mix(c, '#000000', t); if (contrast(x, NIGHT_SF) >= 4.5) return x; } return c; };
+const nightOf = (c) => { for (let t = 0.62; t < 1; t += 0.02) { const x = mix(c, '#000000', t); if (contrast(x, NIGHT_SF) >= 4.5 && contrast(x, onOf(x)) >= 4.5) return x; } return c; };
 
 // One accent per theme; a game-day override swaps it (per theme), and a holiday (S.season, see season.js) beats the game day.
 // Neutrals come from CSS (.t-light / .t-dark); the long holiday seasons swap in their own.
@@ -77,7 +78,7 @@ export function applyTheme(stage, dark, night) {
   const ac = night ? nightOf(c.dark) : c[dark ? 'dark' : 'light'];
   stage.className = dark ? 't-dark' + (night ? ' dim' : '') : 't-light';
   stage.style.setProperty('--ac', ac);
-  stage.style.setProperty('--soft', night ? mix(ac, NIGHT_SF, 0.16) : soft(c, dark));
+  stage.style.setProperty('--soft', night ? NIGHT_SF : soft(c, dark)); // no tinted chips at night; the card color keeps accent and muted readable on it
   stage.style.setProperty('--on', onOf(ac));
   const sn = !night && S.season && S.season[dark ? 'darkNeutrals' : 'neutrals'];
   ['bg', 'sf', 'alt', 'ln', 'mu'].forEach((n) => {

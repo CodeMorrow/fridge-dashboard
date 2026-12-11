@@ -145,6 +145,8 @@ test('night layout: no filter, a darker palette; text, muted, red notes and ever
     assert.equal(s.className, 't-dark dim');
     assert.equal('--bg' in s.style.p || '--sf' in s.style.p || '--mu' in s.style.p, false, (id || 'game day') + ': the night neutrals win');
     assert.ok(ratio(s.style.p['--ac'], v('sf')) >= 4.5, (id || 'game day') + ' accent on a night card');
+    assert.ok(ratio(s.style.p['--on'], s.style.p['--ac']) >= 4.5, (id || 'game day') + ' text on the night accent');
+    assert.ok(ratio(s.style.p['--ac'], s.style.p['--soft']) >= 4.5 && ratio(v('mu'), s.style.p['--soft']) >= 4.5, (id || 'game day') + ' accent and muted on the night tint');
     applyTheme(s, false, true);
     assert.equal(s.className, 't-light', 'night only darkens the dark theme');
   }
