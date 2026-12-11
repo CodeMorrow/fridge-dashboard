@@ -30,7 +30,7 @@ export function createGoogleEvents(g, ids, names, refresh = () => {}) {
   const wrap = async (fn) => {
     try { return await fn(); } catch (e) {
       if (e.status === 400 && e.ours) throw e;
-      throw apiError(e.status === 404 || e.status === 410 ? 404 : 502, e.status === 404 || e.status === 410 ? 'no such event' : 'google: ' + e.message);
+      throw Object.assign(apiError(e.status === 404 || e.status === 410 ? 404 : 502, e.status === 404 || e.status === 410 ? 'no such event' : 'google: ' + e.message), e.undo ? { undo: e.undo } : {});
     } finally { refresh(); } // even a failed call may have taken effect
   };
   const refuse = (msg) => Object.assign(apiError(400, msg), { ours: true });
@@ -75,12 +75,13 @@ export function createGoogleEvents(g, ids, names, refresh = () => {}) {
         if (sameTime(body.start, ev.start) && sameTime(body.end, ev.end)) body = { summary: v.title };
       }
       if (one && v.calendar !== ref.calendar) throw refuse('one instance of a repeating event cannot move to another person');
-      await g.patch(idOf(ref.calendar), ev.id, body);
-      // Puts back what this patch changed (and only that: sending a series' times resets its single-day edits). Used when another
-      // copy of a shared event fails, so the copies keep matching instead of showing twice (index.js eventsRoute).
-      const back = { summary: ev.summary };
+      // Puts back what this patch changes (and only that: sending a series' times resets its single-day edits). Used when another
+      // copy of a shared event fails, so the copies keep matching instead of showing twice (updateCopies). A failed patch may still
+      // have taken effect, so its error carries the undo too.
+      const back = { summary: ev.summary ?? '' };
       if (body.start) for (const k of ['start', 'end']) back[k] = { date: null, dateTime: null, timeZone: null, ...ev[k] };
       const undo = () => wrap(() => g.patch(idOf(ref.calendar), ev.id, back));
+      try { await g.patch(idOf(ref.calendar), ev.id, body); } catch (e) { e.undo = undo; throw e; }
       if (v.calendar !== ref.calendar) await g.move(idOf(ref.calendar), ev.id, idOf(v.calendar)).catch((e) => { throw apiError(e.status, 'the change was saved but the event could not move to ' + v.calendar + ': ' + e.message); });
       return undo;
     }),
@@ -95,6 +96,7 @@ export async function updateCopies(events, refs, v, scope) {
   try {
     for (const r of refs) undos.push(await events.update(r, { ...v, calendar: r === refs[0] ? v.calendar : r.calendar }, scope));
   } catch (e) {
+    if (e.undo) undos.push(e.undo); // the failed copy may have changed anyway
     for (const u of undos.reverse()) if (u) await u().catch(() => {}); // best effort: the error that matters is the first one
     throw e;
   }

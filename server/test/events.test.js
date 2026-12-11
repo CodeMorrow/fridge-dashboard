@@ -181,3 +181,16 @@ test('shared copies: every copy is tried on delete, then the failure is reported
   await assert.rejects(updateCopies(m, [{ calendar: 'Family', uid: 'a' }, { calendar: 'John', uid: 'nope' }], { calendar: 'Family', title: 'Y', allDay: true, start: '2026-10-22', end: '2026-10-23' }), /no such event/);
   assert.equal(cal.events[0].title, 'X'); // put back
 });
+
+test('shared copies: a copy whose patch errors but took effect is put back too', async () => {
+  const { f } = setup();
+  f.events.push({ id: 'j1', cal: 'john@example.com', iCalUID: 'one@google.com', summary: 'Dentist', start: { dateTime: '2026-10-22T15:00:00Z' }, end: { dateTime: '2026-10-22T16:00:00Z' } });
+  const real = f.fetch;
+  let once = true; // John's first PATCH lands, then answers 502 (a timeout after Google applied it looks the same)
+  f.fetch = async (u, i) => { const r = await real(u, i); if (once && String(u).includes('john%40example.com') && i.method === 'PATCH') { once = false; return json(502, { error: { message: 'Bad Gateway' } }); } return r; };
+  const g = createGcal({ clientId: 'c', clientSecret: 's', refreshToken: SECRET, fetchFn: (u, i) => f.fetch(u, i) });
+  const s2 = createGoogleEvents(g, new Map([['Family', CAL], ['John', 'john@example.com']]), ['Family', 'John']);
+  const refs = [{ calendar: 'Family', uid: 'one@google.com', rid: null }, { calendar: 'John', uid: 'one@google.com', rid: null }];
+  await assert.rejects(updateCopies(s2, refs, timed('2026-10-22T17:00:00.000Z', '2026-10-22T18:00:00.000Z', { title: 'Dentist 2' })), /google/);
+  for (const id of ['one', 'j1']) assert.equal(f.events.find((e) => e.id === id).summary, 'Dentist', id);
+});
