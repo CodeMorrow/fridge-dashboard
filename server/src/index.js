@@ -146,7 +146,7 @@ async function eventsRoute(req, res) {
       const r = { calendar: cal(x && x.calendar), uid: x && x.uid, rid: (x && x.rid) ?? null };
       if (!r.calendar) continue;
       if (badRef(r)) return sendJson(res, 400, { error: badRef(r) });
-      if (r.calendar !== ref.calendar) also.push(r);
+      if (r.calendar !== ref.calendar && !also.some((a) => a.calendar === r.calendar && a.uid === r.uid)) also.push(r);
     }
   }
   if (req.method === 'DELETE') {
@@ -165,6 +165,8 @@ async function eventsRoute(req, res) {
   if (v.calendar === ref.calendar) { // same person: every copy gets the change
     await events.update(ref, v, scope);
     for (const r of also) await events.update(r, { ...v, calendar: r.calendar }, scope);
+  } else if (scope === 'one') {
+    return sendJson(res, 400, { error: 'one instance of a repeating event cannot move to another person' });
   } else { // another person: their copy (or the first, moved to them) is kept; the rest go, after the save so a failure loses nothing
     const keep = also.find((r) => r.calendar === v.calendar) || ref;
     await events.update(keep, v, scope);

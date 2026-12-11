@@ -213,6 +213,10 @@ test('a shared event (one copy per person, shown once): edits and deletes reach 
   ref = await both();
   assert.equal((await call('DELETE', '/api/events', { ...ref, also: [...ref.also, { calendar: 'Huskers', uid: 'x' }] })).status, 200); // a team copy is skipped
   assert.deepEqual(await copies('Recital'), []);
+  ref = await both();
+  assert.equal((await call('PATCH', '/api/events', { ...ref, ...add, to: 'Mary', scope: 'one' })).status, 400, 'one instance never moves');
+  assert.equal((await call('DELETE', '/api/events', { ...ref, also: [...ref.also, ...ref.also] })).status, 200, 'a duplicate copy is sent once');
+  assert.deepEqual(await copies('Recital'), []);
   for (const [also, why] of [['Mary', 'not a list'], [[{ calendar: 'Mary', uid: '' }], 'bad uid'], [[{ calendar: 'Mary', uid: 'u', rid: 'x' }], 'bad rid'], [Array(11).fill({ calendar: 'Mary', uid: 'u' }), 'too many']]) {
     assert.equal((await call('DELETE', '/api/events', { calendar: 'Family', uid: 'u', also })).status, 400, why);
   }

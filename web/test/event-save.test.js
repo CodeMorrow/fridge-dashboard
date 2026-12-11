@@ -158,6 +158,11 @@ test('a shared event: edit and delete send its other copies (also); once moved t
   await saveEvent('PATCH', edit({ to: 'John', also }), [], shared);
   const moved = S.st.calendar.events.find((e) => e.saved);
   assert.equal(moved.calendarName, 'John');
+  assert.equal(moved.uid, 'u1'); // John had no copy: the first one moved
+  setState({ lists: { groceries: { items: [] } }, calendar: { events: [shared] } });
+  await saveEvent('PATCH', edit({ to: 'Mary', also }), [], shared);
+  const toMary = S.st.calendar.events.find((e) => e.saved && e.calendarName === 'Mary');
+  assert.equal(toMary.uid, 'm1'); // Mary's own copy is the one kept: later edits must name it
   assert.equal(moved.also, undefined);
   assert.equal(moved.calendars, undefined);
   globalThis.fetch = real;

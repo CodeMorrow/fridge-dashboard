@@ -254,7 +254,11 @@ export async function saveEvent(method, body, arrays, old) {
   if (body.scope !== 'all') {
     const ev = Object.assign({}, old, { title: body.title, allDay: body.allDay, start: body.start, end: body.end, saved: Date.now() });
     ev.calendarName = old ? body.to || old.calendarName : body.calendar;
-    if (!old || ev.calendarName !== old.calendarName) { delete ev.calendars; delete ev.also; } // a shared event moved to one person
+    if (!old || ev.calendarName !== old.calendarName) { // a shared event moved to one person: the server keeps that person's own copy if any
+      const own = old && (old.also || []).filter((r) => r.calendar === ev.calendarName)[0];
+      if (own) { ev.uid = own.uid; ev.rid = own.rid; }
+      delete ev.calendars; delete ev.also;
+    }
     const prev = old && pend.filter((x) => x.ev === old)[0]; // editing an edit still waiting for the feed: it replaces that one
     const p = { ev, old: prev ? prev.old : old, at: Date.now() };
     if (prev) pend = pend.filter((x) => x !== prev);
