@@ -253,3 +253,23 @@ svg { flex: none; }
 @keyframes fadein { from { opacity: 0; } }
 @keyframes grow { from { transform: scale(.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .caret { animation: none; } #stage, .card, .btn, .btn:active { transition: none; } .pulse, .scrim, .scrim > .in { animation: none; } }
+/* day view (views/day.js): an hour timeline left, weather/dinner/all-day right */
+.tlc { padding: 16px 16px 16px 0; }
+.tl { position: relative; height: 100%; margin-left: 88px; }
+.hl { position: absolute; left: 0; right: 0; border-top: 1px solid var(--ln); }
+.hl span { position: absolute; right: 100%; top: -10px; width: 76px; padding-right: 12px; text-align: right; font-size: 16px; line-height: 20px; color: var(--mu); }
+.tev { position: absolute; box-sizing: border-box; border: 2px solid var(--sf); border-radius: 10px; background: var(--soft); color: var(--tx); padding: 4px 12px; text-align: left; overflow: hidden; display: flex; align-items: flex-start; flex-wrap: wrap; }
+.tev b { font-size: 20px; margin-right: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tev .mu { font-size: 16px; line-height: 26px; white-space: nowrap; }
+.tev .gtag { margin-right: 8px; }
+.tev.pp { border-left: 6px solid var(--pc); }
+.tev.pm { background-image: var(--st); background-repeat: no-repeat; padding-left: calc(var(--sw) + 12px); }
+.tev.past { color: var(--mu); }
+.nowl { position: absolute; left: 0; right: 0; border-top: 2px solid var(--ac); pointer-events: none; }
+.nowl:before { content: ''; position: absolute; left: -6px; top: -7px; width: 12px; height: 12px; border-radius: 6px; background: var(--ac); }
+.card.side { padding: 16px 20px; font-size: 20px; }
+.card.side > * + * { margin-top: 8px; }
+.dtp { font-size: 32px; font-weight: 700; }
+.adrow { display: block; width: 100%; min-height: 56px; text-align: left; font-size: 20px; }
+.adrow.pp { border-left: 4px solid var(--pc); padding-left: 12px; box-sizing: border-box; }
+.adrow.pm { background: var(--st) no-repeat; padding-left: calc(var(--sw) + 12px); box-sizing: border-box; }

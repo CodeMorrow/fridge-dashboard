@@ -15,6 +15,7 @@ import { night } from './views/night.js';
 import { month } from './views/month.js';
 import { forecast } from './views/forecast.js';
 import { list } from './views/list.js';
+import { day } from './views/day.js';
 import { keyboard } from './views/keyboard.js';
 import { eventSheet, daySheet, editSheet, dinnerSheet } from './views/sheets.js';
 
@@ -45,7 +46,7 @@ function fatal(text, afterMs) {
   setTimeout(() => location.reload(), afterMs);
 }
 
-const VIEWS = { home: () => home(dark), night, month, forecast, list, keyboard };
+const VIEWS = { home: () => home(dark), night, month, forecast, list, keyboard, day };
 let shown = { view: null, params: null };
 function render() {
   let el;

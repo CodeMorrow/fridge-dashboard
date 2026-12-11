@@ -200,7 +200,19 @@ try {
   await until(async () => (await dinnerOn('2026-10-22')) === undefined, 10000, 'dinner removed on the server');
   ok('dinner: Remove clears the day on the server', (await dinnerOn('2026-10-22')) === undefined);
   await open('/?view=home');
-  ok('home: the empty part of a day card opens the day sheet', (await ev(`(() => { const c = [...document.querySelectorAll('.day')].find((d) => d.querySelector('.dn').textContent === 'Thu 22'); c.querySelector('.evfill').click(); return !!document.querySelector('.sheet .drow'); })()`)));
+  await ev(`[...document.querySelectorAll('.day')].find((d) => d.querySelector('.dn').textContent === 'Thu 22').querySelector('.evfill').click()`);
+  await wait(`document.querySelector('h1') && document.querySelector('h1').textContent === 'Thursday, October 22' && document.querySelectorAll('.tev').length > 0`, 'day view');
+  ok('home: the empty part of a day card opens the day view', true);
+  ok('day view: every event and button is a tap target (56 px)', (await ev(`[...document.querySelectorAll('.tev, .adrow, .hdr .btn, .pillb')].every((e) => e.getBoundingClientRect().height >= 55.5)`)));
+  ok('day view: event boxes stay inside the timeline', (await ev(`(() => { const t = document.querySelector('.tl').getBoundingClientRect(); return [...document.querySelectorAll('.tev')].every((e) => { const r = e.getBoundingClientRect(); return r.top >= t.top - 1 && r.bottom <= t.bottom + 1 && r.left >= t.left - 1 && r.right <= t.right + 1; }); })()`)));
+  await ev(`document.querySelector('.tev').click()`); await wait(`!!document.querySelector('.sheet .kv')`, 'event sheet from the day view');
+  ok('day view: tapping an event opens its details', (await ev(`document.querySelector('.sheet h2').textContent === document.querySelector('.tev b').textContent`)));
+  await clickText('Close', '.sheet .act'); await wait(`!document.querySelector('.sheet')`, 'event sheet closed');
+  ok('day view: Close goes back to the day view', (await ev(`document.querySelector('h1').textContent`)) === 'Thursday, October 22');
+  await ev(`document.querySelector('.hdr .round[aria-label="Next day"]').click()`); await wait(`document.querySelector('h1').textContent === 'Friday, October 23'`, 'next day');
+  ok('day view: the arrow steps to the next day', true);
+  await clickText('Week', '.hdr .btn'); await wait(`!!document.querySelector('.day')`, 'home');
+  ok('day view: Week goes back home', true);
   ok('home: today with no dinner shows "+ Add dinner" at the bottom of its card, and no other day does', (await ev(`(() => { const d = [...document.querySelectorAll('.day')]; const a = d[0].querySelector('.dinner.add'); return !!a && a.textContent === '+ Add dinner' && d[0].lastElementChild === a && d.slice(1).every((x) => !x.querySelector('.dinner.add')); })()`)));
   ok('home: "+ Add dinner" is a plain strip (no fill, readable text), not the list screen\'s filled Add button', (await ev(`(() => { const a = document.querySelector('.day .dinner.add'); const s = getComputedStyle(a); return s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.color !== getComputedStyle(a.parentElement).backgroundColor && a.getBoundingClientRect().height < 72; })()`)));
   await ev(`document.querySelector('.day .dinner.add').click()`); await wait(`!!document.querySelector('.sheet .input')`, 'dinner sheet from the card');
@@ -247,8 +259,8 @@ try {
     const hb = document.querySelector('.hdr').getBoundingClientRect().bottom; // and they stay below the header row (pills, clock)
     return st.length <= n && st.every((s) => { const r = s.getBoundingClientRect(); return r.top >= hb + 1 && (r.right <= dn.left || r.bottom <= dn.top || r.left >= dn.right); });
   }))()`)));
-  await ev(`${col('Sat 24')}.querySelector('.gtags').click()`); await wait(`document.querySelectorAll('.sheet .nrow').length > 0`, 'day sheet');
-  ok('game day: the day sheet still lists the game with its real title and time, after its tag', (await ev(`[...document.querySelectorAll('.sheet .nrow')].some((r) => r.textContent === '7:00 PMHusker gameNebraska vs. Iowa')`)));
+  await ev(`${col('Sat 24')}.querySelector('.gtags').click()`); await wait(`document.querySelectorAll('.tev').length > 0`, 'day view');
+  ok('game day: the day view still shows the game with its real title and time, after its tag', (await ev(`[...document.querySelectorAll('.tev')].some((r) => r.textContent.startsWith('Husker gameNebraska vs. Iowa7:00 PM'))`)), await ev(`[...document.querySelectorAll('.tev')].map((r) => r.textContent).join('|')`));
   await open('/?view=month');
   const cell = (aria) => ev(`(() => { const c = [...document.querySelectorAll('.cell')].find((x) => x.getAttribute('aria-label').startsWith(${JSON.stringify(aria)})); return c && { bg: getComputedStyle(c).backgroundImage, tags: [...c.querySelectorAll('.gtag')].map((t) => t.textContent), text: c.textContent }; })()`);
   const m24 = await cell('Saturday, October 24, Husker game');
