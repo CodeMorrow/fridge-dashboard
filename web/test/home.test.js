@@ -2,14 +2,14 @@ import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S } from '../src/store.js';
-import { chips } from '../src/views/home.js';
+import { chips, nextUp } from '../src/views/home.js';
 
 const text = (e) => (e.kids || []).map((k) => k.text ?? '').join('');
 
 test('chips: the game logo does not use up a chip slot', () => {
   S.game = 'a';
   S.profile = { gameDay: { a: { label: 'Game day' } } };
-  S.st = { headsUp: [{ label: 'Heads up' }, { label: 'Second' }], countdowns: [] };
+  S.st = { headsUp: [{ label: 'Heads up' }, { label: 'Second' }], countdowns: [], calendar: { events: [] } };
   const c = chips();
   assert.equal(c.length, 3); // logo + label chip + one more chip
   assert.deepEqual(c.slice(1).map(text), ['Game day', 'Heads up']);
@@ -18,6 +18,50 @@ test('chips: the game logo does not use up a chip slot', () => {
 test('chips: without a game there are at most two chips', () => {
   S.game = null;
   S.profile = {};
-  S.st = { headsUp: [{ label: 'A' }, { label: 'B' }, { label: 'C' }], countdowns: [] };
+  S.st = { headsUp: [{ label: 'A' }, { label: 'B' }, { label: 'C' }], countdowns: [], calendar: { events: [] } };
   assert.deepEqual(chips().map(text), ['A', 'B']);
+});
+
+test('nextUp: from 2 hours before a timed event until it ends; all-day and other days skipped', () => {
+  S.profile = {};
+  const at = (hm) => new Date('2026-10-21T' + hm + ':00-05:00');
+  const ev = (title, from, to, extra) => ({ title, start: '2026-10-21T' + from + ':00-05:00', end: '2026-10-21T' + to + ':00-05:00', ...extra });
+  const evs = [ev('Soccer', '17:30', '18:30'), ev('Dentist', '12:15', '13:15'), { title: 'Day off', allDay: true, start: '2026-10-21', end: '2026-10-22' },
+    { title: 'Tomorrow', start: '2026-10-22T08:00:00-05:00', end: '2026-10-22T09:00:00-05:00' }];
+  assert.equal(nextUp(evs, at('10:14')), null); // 2 h 1 min away
+  assert.deepEqual(nextUp(evs, at('10:15')), { title: 'Dentist', when: 'in 2 h' });
+  assert.deepEqual(nextUp(evs, at('10:50')), { title: 'Dentist', when: 'in 1 h 25 min' });
+  assert.deepEqual(nextUp(evs, at('11:35')), { title: 'Dentist', when: 'in 40 min' });
+  assert.deepEqual(nextUp(evs, at('12:15')), { title: 'Dentist', when: 'now · until 1:15' });
+  assert.deepEqual(nextUp(evs, at('13:15')), null); // ended; Soccer is still over 2 h away
+  assert.deepEqual(nextUp(evs, at('16:00')), { title: 'Soccer', when: 'in 1 h 30 min' });
+  assert.equal(nextUp(evs, at('23:00')), null); // tomorrow's event is not today's
+});
+
+test('chips: next up comes first and takes a slot', () => {
+  S.game = null;
+  S.profile = {};
+  S.skew = Date.parse('2026-10-21T11:35:00-05:00') - Date.now(); // pins now() so the test never runs into tomorrow
+  S.st = { headsUp: [{ label: 'A' }, { label: 'B' }], countdowns: [],
+    calendar: { events: [{ title: 'Dentist', start: '2026-10-21T12:15:00-05:00', end: '2026-10-21T13:15:00-05:00' }] } };
+  let c;
+  try { c = chips(); } finally { S.skew = 0; }
+  assert.deepEqual(c.map((e) => e.textContent), ['Dentistin 40 min', 'A']);
+});
+
+test('nextUp: one about to start beats one going on; midnight does not cut the window; a running event must end today', () => {
+  S.profile = {};
+  const ev = (title, start, end) => ({ title, start, end });
+  const work = ev('Work', '2026-10-21T09:00:00-05:00', '2026-10-21T17:00:00-05:00');
+  const dentist = ev('Dentist', '2026-10-21T12:15:00-05:00', '2026-10-21T13:15:00-05:00');
+  assert.deepEqual(nextUp([work, dentist], new Date('2026-10-21T12:00:00-05:00')), { title: 'Dentist', when: 'in 15 min' });
+  assert.deepEqual(nextUp([work, dentist], new Date('2026-10-21T12:30:00-05:00')), { title: 'Dentist', when: 'now · until 1:15' }); // latest started
+  const late = ev('Late show', '2026-10-21T23:00:00-05:00', '2026-10-22T01:00:00-05:00');
+  assert.deepEqual(nextUp([late], new Date('2026-10-22T00:30:00-05:00')), { title: 'Late show', when: 'now · until 1:00' });
+  assert.deepEqual(nextUp([late], new Date('2026-10-21T21:30:00-05:00')), { title: 'Late show', when: 'in 1 h 30 min' });
+  const toMidnight = ev('Movie', '2026-10-21T22:00:00-05:00', '2026-10-22T00:00:00-05:00'); // end is exclusive: it ends on the 21st
+  assert.deepEqual(nextUp([toMidnight], new Date('2026-10-21T22:30:00-05:00')), { title: 'Movie', when: 'now · until 12:00' });
+  const trip = ev('Trip', '2026-10-21T15:00:00-05:00', '2026-10-23T15:00:00-05:00');
+  assert.equal(nextUp([trip], new Date('2026-10-22T10:00:00-05:00')), null);
+  assert.deepEqual(nextUp([trip], new Date('2026-10-23T10:00:00-05:00')), { title: 'Trip', when: 'now · until 3:00' });
 });

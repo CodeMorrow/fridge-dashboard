@@ -1,4 +1,4 @@
-import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, cardTimes, gameStarts, dayEntries, cardLines } from '../util.js';
+import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, clockParts, cardTimes, evEndKey, gameStarts, dayEntries, cardLines } from '../util.js';
 import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
@@ -7,9 +7,24 @@ import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo, team
 import { eventSheet, daySheet, dinnerSheet } from './sheets.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
+// The next timed event within 2 hours, else one going on now that ends today (a trip ending Sunday would say "until 3:00" on Friday).
+// One about to start beats one already going: "Work 9-5" must not hide the 12:15 Dentist. All-day events and games are skipped (games have their own chip).
+export function nextUp(events, d) {
+  const t = d.getTime(), today = keyOf(d), by = (f) => (a, b) => f(a) - f(b);
+  const timed = events.filter((x) => !x.allDay && !isGame(x));
+  const e = timed.filter((x) => Date.parse(x.start) > t && Date.parse(x.start) - t <= 2 * 36e5).sort(by((x) => Date.parse(x.start)))[0]
+    || timed.filter((x) => Date.parse(x.start) <= t && Date.parse(x.end) > t && evEndKey(x) === today).sort(by((x) => -Date.parse(x.start)))[0];
+  if (!e) return null;
+  const m = Math.ceil((Date.parse(e.start) - t) / 6e4);
+  const when = m <= 0 ? 'now · until ' + clockParts(new Date(e.end)).t : 'in ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''));
+  return { title: e.title, when };
+}
+
 export function chips() {
   const st = S.st, today = keyOf(now());
   const out = [];
+  const nu = nextUp(st.calendar.events, now());
+  if (nu) out.push(h('span', { class: 'chip next' }, h('span', { class: 'nt' }, nu.title), h('span', null, nu.when))); // first: it is the most urgent thing on the screen
   if (gameLabel()) out.push(h('span', { class: 'chip' }, gameLabel()));
   st.headsUp.forEach((x) => out.push(h('span', { class: 'chip soft' }, x.label)));
   st.countdowns.forEach((c) => {
