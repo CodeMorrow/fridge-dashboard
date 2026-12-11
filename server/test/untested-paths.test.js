@@ -112,3 +112,14 @@ test('MOCK_NOW: an invalid value gives 500 on /api/state only; health still answ
     assert.equal((await fetch('http://127.0.0.1:28442/api/health')).status, 200);
   } finally { await stop(p); }
 });
+
+test('cold start with a hung upstream: /api/state answers inside the page\'s 10 s, marked stale', async () => {
+  const p = await start(28443, { STUB_FETCH: 'hang' });
+  try {
+    const t = Date.now();
+    const s = await (await fetch('http://127.0.0.1:28443/api/state')).json();
+    assert.ok(Date.now() - t < 9000, 'took ' + (Date.now() - t) + ' ms');
+    assert.equal(s.stale.calendar, true);
+    assert.deepEqual(s.calendar.events, []);
+  } finally { await stop(p); }
+});
