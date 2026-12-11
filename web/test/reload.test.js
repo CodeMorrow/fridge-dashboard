@@ -33,3 +33,12 @@ test('a half-typed keyboard draft gets the keyboard idle limit, not the 1 minute
 test('a failed health check backs off: 1, 2, 4, 8 minutes, then every 10', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 9].map(healthRetryMs), [60e3, 120e3, 240e3, 480e3, 600e3, 600e3]);
 });
+
+test('a missed 3 AM reload is retried at 4 and 5; after 30 h up it happens at the next idle moment, any hour', () => {
+  assert.equal(shouldReload({ ...base, hour: 4 }), true);
+  assert.equal(shouldReload({ ...base, hour: 5 }), true);
+  assert.equal(shouldReload({ ...base, hour: 6 }), false);
+  assert.equal(shouldReload({ ...base, hour: 14, upMs: 30 * 3600e3 }), true);
+  assert.equal(shouldReload({ ...base, hour: 14, upMs: 30 * 3600e3, idleMs: 20_000 }), false); // still never while in use
+  assert.equal(shouldReload({ ...base, hour: 14, upMs: 30 * 3600e3, store: { offline: true } }), false);
+});

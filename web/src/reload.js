@@ -4,8 +4,9 @@
 // offline: a reload while the server is down lands on Chrome's error page, where none of our code runs, so the frame stays blank;
 // the caller also checks /api/health just before reloading and, if it does not answer, retries after healthRetryMs.
 // nav and store are the page's own N and S objects, passed whole so the test covers what the page reads from them.
+// A night missed (mini restarting, frame offline, someone up at 3) retries at 4 and 5; a page still up after 30 h reloads at its next idle moment.
 export function shouldReload({ upMs, hour, idleMs, baseIdleMs, nav, store }) {
-  return upMs >= 6 * 3600e3 && hour === 3 && idleMs >= idleLimitMs(nav.view, baseIdleMs) && !nav.sheetEl && !nav.touching && !store.offline;
+  return upMs >= 6 * 3600e3 && ((hour >= 3 && hour < 6) || upMs >= 30 * 3600e3) && idleMs >= idleLimitMs(nav.view, baseIdleMs) && !nav.sheetEl && !nav.touching && !store.offline;
 }
 // Typing a grocery takes seconds; someone who typed "Mil" and went to answer the door should not lose it after one minute.
 export const idleLimitMs = (view, baseMs) => (view === 'keyboard' ? 3 : 1) * baseMs;
