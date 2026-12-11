@@ -98,20 +98,22 @@ const cleanText = (v) => (typeof v === 'string' && v.trim().length >= 1 && v.tri
 const isDate = (v) => v === null || validKey(v); // a real calendar date (2026-02-31 is not)
 
 // Anyone on the LAN can change the lists (no login, by design). A cheap brake: at most config.writeLimit changes a minute per client.
-const writes = new Map();
-export function writeAllowed(ip) {
+// ranges: the same brake, counted apart and twice as loose, on /api/calendar windows (each new one costs a worker thread and a feed
+// parse; the Day view fetches one per day, so flipping through days quickly must not hit it).
+const writes = new Map(), ranges = new Map();
+export function writeAllowed(ip, m = writes, limit = config.writeLimit) {
   const t = performance.now(); // monotonic: a wall clock stepped back (NTP, DST fix) must not lock clients out
   // Map order is the order of each client's latest write, so idle clients sit at the front: drop them from there and stop at the first active one.
-  for (const [k, v] of writes) { if (t - v[v.length - 1] < 60_000) break; writes.delete(k); }
-  const recent = (writes.get(ip) || []).filter((x) => t - x < 60_000);
-  if (recent.length >= config.writeLimit) { writes.set(ip, recent); return false; } // latest write unchanged: keeps its place
+  for (const [k, v] of m) { if (t - v[v.length - 1] < 60_000) break; m.delete(k); }
+  const recent = (m.get(ip) || []).filter((x) => t - x < 60_000);
+  if (recent.length >= limit) { m.set(ip, recent); return false; } // latest write unchanged: keeps its place
   recent.push(t);
-  writes.delete(ip); // re-insert at the end
-  writes.set(ip, recent);
+  m.delete(ip); // re-insert at the end
+  m.set(ip, recent);
   return true;
 }
 
-export const resetWriteBudget = () => writes.clear(); // tests only
+export const resetWriteBudget = () => { writes.clear(); ranges.clear(); }; // tests only
 export const writeBudgetSize = () => writes.size; // tests only
 
 // PUT /api/dinner/<date> { name }: set that day's dinner; an empty or missing name clears it.
@@ -292,6 +294,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     if (req.method === 'GET' && pathname === '/api/calendar') {
       const [from, to] = [url.searchParams.get('from'), url.searchParams.get('to')];
       if (!validKey(from) || !validKey(to) || to < from || (Date.parse(to) - Date.parse(from)) / 864e5 > 41) return sendJson(res, 400, { error: 'bad range' }); // at most 42 days
+      if (!writeAllowed(req.socket.remoteAddress, ranges, 2 * config.writeLimit)) return sendJson(res, 429, { error: 'Too many calendar requests, wait a moment' });
       return sendJson(res, 200, { events: (await data.events(from, to)).value });
     }
     const d = pathname.match(/^\/api\/display\/([\w-]+)$/);
