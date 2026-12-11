@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync, rmSync, utimesSync } from 'node:fs';
+import { chmodSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, readdirSync, existsSync, statSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -142,5 +142,25 @@ test('restore: an archive with anything but backed-up files is refused before wr
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /unexpected paths/);
     assert.equal(existsSync(join(fresh, 'server', '.env')), false);
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
+
+test('restore: links are refused, and a logo name with a space is fine', () => {
+  const t = setup();
+  try {
+    writeFileSync(join(t.root, 'app', 'server', 'team-logos', 'Green Bay.png'), 'gb');
+    assert.equal(t.run().status, 0);
+    const fresh = join(t.root, 'fresh'); mkdirSync(join(fresh, 'server'), { recursive: true });
+    assert.equal(restore(fresh, join(t.out, t.list()[0])).status, 0);
+    assert.equal(readFileSync(join(fresh, 'server', 'team-logos', 'Green Bay.png'), 'utf8'), 'gb');
+    const src = join(t.root, 'src'); mkdirSync(join(src, 'server'), { recursive: true });
+    symlinkSync('/etc/hosts', join(src, 'server', '.env'));
+    const bad = join(t.root, 'link.tar.gz');
+    spawnSync('tar', ['-czf', bad, '-C', src, 'server/.env']);
+    const fresh2 = join(t.root, 'fresh2'); mkdirSync(join(fresh2, 'server'), { recursive: true });
+    const r = restore(fresh2, bad);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /links or special files/);
+    assert.equal(existsSync(join(fresh2, 'server', '.env')), false);
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });
