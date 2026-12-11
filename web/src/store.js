@@ -241,6 +241,9 @@ export function remove(list, id, ms = UNDO_MS) {
 // Calendar edits (/api/events). A saved event shows at once (it pulses: see theme.js pulse) and stays on screen until the feed has
 // it (about 1 s on Google) or for 2 minutes; the event it replaces stays hidden as long. A failed save rolls back with a toast.
 // A new time for a whole series ("all") changes days that aren't drawn here: that one still waits for the feed.
+// One edit is several Google calls in a row (up to 10 s each, per copy of a shared event): the page waits up to 90 s, not the
+// usual 25 s, so a slow save that then succeeds is not rolled back with "Couldn't save" (a retry would add a duplicate). The event is already on screen meanwhile.
+const EVENT_MS = 90000;
 const evFail = (e, what) => toast(/503/.test(e.message) ? "Calendar edits aren't set up yet" : "Couldn't " + what);
 let calV = 0;
 export const calVersion = () => calV; // bumped after a calendar edit: the month view reads its events again
@@ -260,7 +263,7 @@ export function overlay(events) {
 }
 // `arrays` are the event lists on screen (as for removeEvent); `old` is the event being changed (none for an add).
 export async function saveEvent(method, body, arrays, old) {
-  let undo = null;
+  let undo = null, held = null;
   if (body.scope !== 'all') {
     const ev = Object.assign({}, old, { title: body.title, allDay: body.allDay, start: body.start, end: body.end, saved: Date.now() });
     ev.calendarName = old ? body.to || old.calendarName : body.calendar;
@@ -280,6 +283,7 @@ export async function saveEvent(method, body, arrays, old) {
     });
     p.orig = prev ? prev.orig : taken; // the copies as the feed had them, before any of these edits
     pend.push(p);
+    held = p;
     undo = () => {
       // a later edit already replaced this one (each sends the whole event): nothing on screen to take back
       // or it was deleted meanwhile (removeEvent): the delete decides what shows
@@ -293,7 +297,8 @@ export async function saveEvent(method, body, arrays, old) {
     };
     emit('local');
   }
-  try { await write(() => req(method, '/api/events', body)); } catch (e) { if (undo) { undo(); forgetMonths(); emit('local'); } evFail(e, 'save ' + body.title); return; } // a month read meanwhile holds the failed event
+  try { await write(() => req(method, '/api/events', body, EVENT_MS)); } catch (e) { if (undo) { undo(); forgetMonths(); emit('local'); } evFail(e, 'save ' + body.title); return; } // a month read meanwhile holds the failed event
+  if (held) held.at = Date.now(); // the 2 min wait for the feed starts once Google has the change, however slow the save was
   forgetMonths();
   toast('Saved ' + body.title);
 }
@@ -328,7 +333,7 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
       clearTimeout(timer);
       if (bar) bar.close();
       release();
-      try { await write(() => req('DELETE', '/api/events', body)); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title); emit('local'); }
+      try { await write(() => req('DELETE', '/api/events', body, EVENT_MS)); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title); emit('local'); }
       resolve();
     };
     if (!ms) return commit();
