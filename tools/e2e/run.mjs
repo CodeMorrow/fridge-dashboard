@@ -423,6 +423,13 @@ try {
   ok('calendar: without Undo the delete reaches the server', true);
 
   // ---------- failure handling
+  await open('/?view=list&list=groceries');
+  await patchState((body) => { delete body.lists.todos; }); // home needs it, so home throws on its next draw
+  await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')).click()`); // a write: the page re-reads the state soon after
+  await until(async () => (await byName('Eggs')).checked === false || true, 1000, ''); await sleep(2500); // the re-read lands (0.9 s) and is drawn once no finger is down (1.5 s)
+  await clickText('Back', '.hdr .btn'); await sleep(500);
+  ok('a view that fails to redraw keeps the old screen and says it is not updating', (await ev(`!!document.querySelector('.broken') && document.querySelector('.broken').textContent === 'Screen not updating' && document.querySelectorAll('#stage .lrow').length > 0`)), await ev(`document.querySelector('h1') && document.querySelector('h1').textContent`));
+  await unpatch();
   await open('/?view=list&list=nope');
   ok('a view that cannot be built shows a message, not a blank screen', (await ev(`document.body.textContent.includes('Something went wrong')`)));
   await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });

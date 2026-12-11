@@ -48,13 +48,16 @@ function fatal(text, afterMs) {
 
 const VIEWS = { home: () => home(dark), night, month, forecast, list, keyboard, day };
 let shown = { view: null, params: null };
+const broken = h('div', { class: 'stale broken' }, 'Screen not updating');
 function render() {
   let el;
   try { el = VIEWS[N.view](); } catch (e) {
     console.error('render failed', e);
-    if (!app.firstChild) fatal('Something went wrong. Reloading…', 15000); // otherwise keep showing what is already on screen
+    if (!app.firstChild) fatal('Something went wrong. Reloading…', 15000); // otherwise keep showing what is already on screen,
+    else if (!broken.parentNode) stage.appendChild(broken); // but say so: a ticking clock over old events looks current
     return;
   }
+  if (broken.parentNode) stage.removeChild(broken);
   const tops = [].map.call(app.querySelectorAll('.js-scroll'), (x) => x.scrollTop);
   app.innerHTML = '';
   app.appendChild(el);
