@@ -7,11 +7,13 @@ import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo, team
 import { eventSheet, daySheet, dinnerSheet } from './sheets.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
-// The next timed event today, from 2 hours before it starts until it ends; all-day events and games are skipped (games have their own chip).
+// The next timed event within 2 hours, else one going on now that ends today (a trip ending Sunday would say "until 3:00" on Friday).
+// One about to start beats one already going: "Work 9-5" must not hide the 12:15 Dentist. All-day events and games are skipped (games have their own chip).
 export function nextUp(events, d) {
-  const t = d.getTime(), today = keyOf(d);
-  const e = events.filter((x) => !x.allDay && !isGame(x) && keyOf(new Date(x.start)) === today && Date.parse(x.end) > t && Date.parse(x.start) - t <= 2 * 36e5)
-    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
+  const t = d.getTime(), today = keyOf(d), by = (f) => (a, b) => f(a) - f(b);
+  const timed = events.filter((x) => !x.allDay && !isGame(x));
+  const e = timed.filter((x) => Date.parse(x.start) > t && Date.parse(x.start) - t <= 2 * 36e5).sort(by((x) => Date.parse(x.start)))[0]
+    || timed.filter((x) => Date.parse(x.start) <= t && Date.parse(x.end) > t && keyOf(new Date(x.end)) === today).sort(by((x) => -Date.parse(x.start)))[0];
   if (!e) return null;
   const m = Math.ceil((Date.parse(e.start) - t) / 6e4);
   const when = m <= 0 ? 'now · until ' + clockParts(new Date(e.end)).t : 'in ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''));

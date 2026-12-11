@@ -44,7 +44,22 @@ test('chips: next up comes first and takes a slot', () => {
   S.skew = Date.parse('2026-10-21T11:35:00-05:00') - Date.now(); // pins now() so the test never runs into tomorrow
   S.st = { headsUp: [{ label: 'A' }, { label: 'B' }], countdowns: [],
     calendar: { events: [{ title: 'Dentist', start: '2026-10-21T12:15:00-05:00', end: '2026-10-21T13:15:00-05:00' }] } };
-  const c = chips();
-  S.skew = 0;
+  let c;
+  try { c = chips(); } finally { S.skew = 0; }
   assert.deepEqual(c.map((e) => e.textContent), ['Dentistin 40 min', 'A']);
+});
+
+test('nextUp: one about to start beats one going on; midnight does not cut the window; a running event must end today', () => {
+  S.profile = {};
+  const ev = (title, start, end) => ({ title, start, end });
+  const work = ev('Work', '2026-10-21T09:00:00-05:00', '2026-10-21T17:00:00-05:00');
+  const dentist = ev('Dentist', '2026-10-21T12:15:00-05:00', '2026-10-21T13:15:00-05:00');
+  assert.deepEqual(nextUp([work, dentist], new Date('2026-10-21T12:00:00-05:00')), { title: 'Dentist', when: 'in 15 min' });
+  assert.deepEqual(nextUp([work, dentist], new Date('2026-10-21T12:30:00-05:00')), { title: 'Dentist', when: 'now · until 1:15' }); // latest started
+  const late = ev('Late show', '2026-10-21T23:00:00-05:00', '2026-10-22T01:00:00-05:00');
+  assert.deepEqual(nextUp([late], new Date('2026-10-22T00:30:00-05:00')), { title: 'Late show', when: 'now · until 1:00' });
+  assert.deepEqual(nextUp([late], new Date('2026-10-21T21:30:00-05:00')), { title: 'Late show', when: 'in 1 h 30 min' });
+  const trip = ev('Trip', '2026-10-21T15:00:00-05:00', '2026-10-23T15:00:00-05:00');
+  assert.equal(nextUp([trip], new Date('2026-10-22T10:00:00-05:00')), null);
+  assert.deepEqual(nextUp([trip], new Date('2026-10-23T10:00:00-05:00')), { title: 'Trip', when: 'now · until 3:00' });
 });
