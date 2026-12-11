@@ -212,7 +212,10 @@ async function sendStatic(res, pathname) {
   if (file !== DIST && !file.startsWith(DIST + sep)) return sendJson(res, 403, { error: 'forbidden' });
   try {
     const body = await readFile(file);
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
+    // Vite's assets/ names carry a content hash, so they never change: cache them for good; anything else (index.html) is checked each load.
+    // No framing (another page on the LAN could overlay the frame's buttons) and no type sniffing.
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': rel.startsWith(sep + 'assets' + sep) ? 'max-age=31536000, immutable' : 'no-cache',
+      'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'content-security-policy': "frame-ancestors 'none'" });
     res.end(body);
   } catch {
     sendJson(res, 404, { error: 'not found' });
