@@ -53,7 +53,15 @@ export async function refresh() {
     S.offline = false; // the network answered
     if (busy || wseq !== mine) return;
     // bad payload (no lists, or a "now" that gives a NaN clock): keep the old state, not "offline"; redraw so a stale offline badge clears
+    const prev = S.st, prevSrv = S.srv;
     try { if (!Number.isFinite(anchor(st))) throw new Error('state has no usable now'); setState(st); } catch (e) { console.error('Ignoring a malformed state', e); emit('bg'); return; }
+    // A source the server has not loaded since it restarted comes back empty (stale, asOf null): keep what this page already shows, with its real age.
+    if (prev && st.stale && st.asOf) ['weather', 'calendar', 'lists'].forEach((k) => {
+      if (!st.stale[k] || st.asOf[k] || !prev[k]) return;
+      S.st[k] = prev[k];
+      st.asOf[k] = prev.asOf ? prev.asOf[k] : null;
+      if (k === 'lists') S.srv = prevSrv;
+    });
     // a pinned "now" never changes: leave the local clock alone (a restart with another sample time does change it, and re-anchors)
     if (!S.fixedClock && st.now !== S.lastNow) S.skew = anchor(st) - Date.now();
     S.lastNow = st.now;
