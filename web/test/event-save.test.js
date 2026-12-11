@@ -145,3 +145,50 @@ test('an add that the feed folds into a shared event (listed under another calen
   await refresh();
   assert.deepEqual(who(S.st.calendar.events), ['Dentist 12:15 Family', 'Piano 16:00 Family']);
 });
+
+// Two quick edits whose answers come back in the given order: `results` is [first ok?, second ok?].
+async function twoEdits(order, results) {
+  const real = globalThis.fetch, wait = [];
+  globalThis.fetch = (url, init = {}) => (init.method === 'PATCH' ? new Promise((r) => wait.push(r)) : real(url, init));
+  const answer = (i) => wait[i](new Response(results[i] ? '{"ok":true}' : '{"error":"nope"}', { status: results[i] ? 200 : 500 }));
+  const a = saveEvent('PATCH', edit({ start: T('14:00'), end: T('15:00') }), [], dentist);
+  const b = saveEvent('PATCH', edit({ start: T('15:00'), end: T('16:00') }), [], S.st.calendar.events[0]);
+  for (const i of order) { answer(i); await (i ? b : a); }
+  globalThis.fetch = real;
+  return titles(S.st.calendar.events);
+}
+
+test('out of order: the first edit fails after the second saved: the second stays, the original does not come back', async () => {
+  assert.deepEqual(await twoEdits([1, 0], [false, true]), ['Dentist 15:00']);
+  feed = [Object.assign({}, dentist, { start: T('15:00'), end: T('16:00') })];
+  await refresh(); // the feed catches up: nothing left waiting for the next test
+});
+test('out of order: both fail, the first one last: the original is back', async () => {
+  assert.deepEqual(await twoEdits([1, 0], [false, false]), ['Dentist 12:15']);
+});
+test('in order: the first fails, then the second fails too: the original is back, not the first edit', async () => {
+  assert.deepEqual(await twoEdits([0, 1], [false, false]), ['Dentist 12:15']);
+});
+test('in order: the first saved, the second fails: the first edit shows', async () => {
+  assert.deepEqual(await twoEdits([0, 1], [true, false]), ['Dentist 14:00']);
+  feed = [Object.assign({}, dentist, { start: T('14:00'), end: T('15:00') })];
+  await refresh();
+});
+
+test('deleted while its edit is still saving, then the save fails: it stays gone; Undo does not draw the failed edit again', async () => {
+  const real = globalThis.fetch; let answer;
+  globalThis.fetch = (url, init = {}) => (init.method === 'PATCH' ? new Promise((r) => { answer = r; }) : real(url, init));
+  const p = saveEvent('PATCH', edit({ start: T('14:00'), end: T('15:00') }), [], dentist);
+  const edited = S.st.calendar.events[0];
+  const gone = removeEvent(edited, null, [S.st.calendar.events], 60000);
+  assert.deepEqual(titles(S.st.calendar.events), []);
+  answer(new Response('{"error":"nope"}', { status: 500 })); await p;
+  assert.deepEqual(titles(S.st.calendar.events), []); // the original did not come back under the delete
+  globalThis.fetch = real;
+  const { toastEls } = await import('./dom-stub.js');
+  const btn = (function find(e) { if (e.on && e.on.click) return e; for (const k of e.kids || []) { const f = find(k); if (f) return f; } return null; })(toastEls[toastEls.length - 2]); // the Undo toast (the last is the failure)
+  btn.on.click(); await gone;
+  assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15']); // at once: the original, not the failed edit
+  await refresh(); // the feed still has the original; the failed edit is not overlaid
+  assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15']);
+});
