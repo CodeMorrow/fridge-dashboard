@@ -1,3 +1,4 @@
+import { logProblem } from './log.js';
 // Calendar edits behind /api/events: in-memory sample events, or Google Calendar. Same interface either way.
 // An event is named by { calendar, uid, rid }: its feed name, its iCal UID and, for one of a repeating series, the start it was first
 // given (calendar-ics.js shape). scope "one" changes only that instance, "all" the whole series; a one-off event ignores scope.
@@ -18,7 +19,7 @@ export function createMockEvents(calendar, names) {
     names,
     reset() { calendar.events = structuredClone(seed); seq = 1; },
     async add(v) { calendar.events.push({ id: 'new' + seq, uid: 'new' + seq++, location: '', ...fields(v) }); },
-    async update(ref, v) { Object.assign(find(ref), fields(v)); },
+    async update(ref, v) { const e = find(ref), was = { ...e }; Object.assign(e, fields(v)); return async () => { Object.assign(e, was); }; },
     async remove(ref) { calendar.events.splice(calendar.events.indexOf(find(ref)), 1); },
   };
 }
@@ -30,7 +31,7 @@ export function createGoogleEvents(g, ids, names, refresh = () => {}) {
   const wrap = async (fn) => {
     try { return await fn(); } catch (e) {
       if (e.status === 400 && e.ours) throw e;
-      throw apiError(e.status === 404 || e.status === 410 ? 404 : 502, e.status === 404 || e.status === 410 ? 'no such event' : 'google: ' + e.message);
+      throw Object.assign(apiError(e.status === 404 || e.status === 410 ? 404 : 502, e.status === 404 || e.status === 410 ? 'no such event' : 'google: ' + e.message), e.undo ? { undo: e.undo } : {});
     } finally { refresh(); } // even a failed call may have taken effect
   };
   const refuse = (msg) => Object.assign(apiError(400, msg), { ours: true });
@@ -75,9 +76,35 @@ export function createGoogleEvents(g, ids, names, refresh = () => {}) {
         if (sameTime(body.start, ev.start) && sameTime(body.end, ev.end)) body = { summary: v.title };
       }
       if (one && v.calendar !== ref.calendar) throw refuse('one instance of a repeating event cannot move to another person');
-      await g.patch(idOf(ref.calendar), ev.id, body);
+      // Puts back what this patch changes (and only that: sending a series' times resets its single-day edits). Used when another
+      // copy of a shared event fails, so the copies keep matching instead of showing twice (updateCopies). A failed patch may still
+      // have taken effect, so its error carries the undo too.
+      const back = { summary: ev.summary ?? '' };
+      if (body.start) for (const k of ['start', 'end']) back[k] = { date: null, dateTime: null, timeZone: null, ...ev[k] };
+      const undo = () => wrap(() => g.patch(idOf(ref.calendar), ev.id, back));
+      try { await g.patch(idOf(ref.calendar), ev.id, body); } catch (e) { e.undo = undo; throw e; }
       if (v.calendar !== ref.calendar) await g.move(idOf(ref.calendar), ev.id, idOf(v.calendar)).catch((e) => { throw apiError(e.status, 'the change was saved but the event could not move to ' + v.calendar + ': ' + e.message); });
+      return undo;
     }),
     remove: (ref, scope) => wrap(async () => { const { ev } = await target(ref, scope); await g.remove(idOf(ref.calendar), ev.id); }),
   };
+}
+
+// Every copy of a shared event, as one change. Edits: if a copy fails, the copies already changed are put back (else they stop
+// matching and the event shows twice). Deletes: every copy is tried, then the first failure is reported (what is left still folds).
+export async function updateCopies(events, refs, v, scope) {
+  const undos = [];
+  try {
+    for (const r of refs) undos.push(await events.update(r, { ...v, calendar: r === refs[0] ? v.calendar : r.calendar }, scope));
+  } catch (e) {
+    if (e.undo) undos.push(e.undo); // the failed copy may have changed anyway
+    for (const u of undos.reverse()) if (u) await u().catch((x) => logProblem('calendar undo (copies may now differ)', x)); // best effort: the error that matters is the first one
+    throw e;
+  }
+}
+export async function removeCopies(events, refs, scope) {
+  const r = await Promise.allSettled(refs.map((x) => events.remove(x, scope)));
+  const bad = r.filter((x) => x.status === 'rejected');
+  if (bad.length && (bad.length === r.length || bad.some((x) => x.reason.status !== 404))) throw bad.find((x) => x.reason.status !== 404)?.reason || bad[0].reason; // a copy already gone is deleted
+
 }
