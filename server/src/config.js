@@ -22,7 +22,7 @@ export function parseIcalUrls(s) {
   let unnamed = 0;
   return (s || '').split(',').map(unquote).filter(Boolean).map((entry, i) => {
     const m = entry.match(/^([^=:/?#]+)=(.+)$/);
-    const name = m ? m[1].trim() : 'Calendar' + (++unnamed > 1 ? ' ' + unnamed : '');
+    const name = m ? unquote(m[1]) : 'Calendar' + (++unnamed > 1 ? ' ' + unnamed : '');
     if (seen.has(name.toLowerCase())) throw new Error(`ICAL_URLS entry ${i + 1} repeats the name "${name}"; give each calendar its own Name=`);
     seen.add(name.toLowerCase());
     const url = unquote(m ? m[2] : entry).replace(/^webcal:\/\//i, 'https://');

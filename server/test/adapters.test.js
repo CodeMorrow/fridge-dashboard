@@ -456,7 +456,7 @@ test('config: a URL\'s own "=" is not taken for the name separator, and errors n
   assert.deepEqual(parseIcalUrls('Family=' + secret), [{ name: 'Family', url: secret }]);
   assert.deepEqual(parseIcalUrls('"Family=' + secret + '"'), [{ name: 'Family', url: secret }]); // quoted .env value
   assert.deepEqual(parseIcalUrls(secret + ',' + secret).map((c) => c.name), ['Calendar', 'Calendar 2']); // unnamed entries stay apart
-  assert.throws(() => parseIcalUrls('Family=' + secret + ',family=' + secret), (e) => /entry 2 repeats the name "family"/.test(e.message) && !/FAKETOKEN|google/.test(e.message));
+  assert.throws(() => parseIcalUrls('Family=' + secret + ',"family"=' + secret), (e) => /entry 2 repeats the name "family"/.test(e.message) && !/FAKETOKEN|google/.test(e.message));
   for (const bad of [secret.replace('https', 'http'), 'Family=ftp://x/private-FAKETOKEN123', 'private-FAKETOKEN123']) {
     assert.throws(() => parseIcalUrls(bad), (e) => /entry 1 is not a valid https URL/.test(e.message) && !/FAKETOKEN|google|ftp/.test(e.message));
   }
