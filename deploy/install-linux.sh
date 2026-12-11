@@ -163,7 +163,6 @@ Description=Fridge dashboard hang watchdog
 
 [Service]
 Type=oneshot
-Environment=APP_DIR=$APP_DIR
 ExecStart=$APP_DIR/deploy/watchdog.sh
 UNIT
 cat > "/etc/systemd/system/$SVC-watchdog.timer" <<UNIT
