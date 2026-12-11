@@ -1,8 +1,8 @@
-import { h, toast, fmtTime, evStartKey, evEndKey, evTime, longDate, monthDay, keyOf, addKey, eventsOn, minutesOf, wallTime, parts, DAYS, dow } from '../util.js';
+import { h, toast, fmtTime, evStartKey, evEndKey, longDate, monthDay, keyOf, addKey, minutesOf, wallTime, parts, DAYS, dow } from '../util.js';
 import { S, now, rename, setDue, setSection, remove, findOrGone, setDinner, saveEvent, removeEvent } from '../store.js';
 import { N, go, openSheet, closeSheet } from '../nav.js';
 import { ico, dueLabel } from './shared.js';
-import { games, isGame, gameTag, gameStyle, gameLogo, teamTint, people, pulse } from '../theme.js';
+import { isGame, people } from '../theme.js';
 
 const closeBtn = () => h('button', { class: 'btn act pri', type: 'button', style: 'width:100%', onclick: closeSheet }, 'Close');
 const kv = (k, v) => v && h('div', { class: 'kv' }, h('b', null, k), v);
@@ -121,35 +121,12 @@ export function eventSheet(e, back, arrays) {
       : closeBtn()));
 }
 
-export function daySheet(k, events) {
-  const back = () => daySheet(k, events);
-  const evs = eventsOn(events, k), dn = (S.st.dinner.week || {})[k];
-  // a game day shows its logos after the date and a tag on the game's row, colored as on the week card (holiday tint for today on a holiday)
-  const g = games(events)[k] || [], tint = teamTint(g, k === keyOf(now()));
-  const tag = (e) => isGame(e) && evStartKey(e) === k && g.indexOf(e.team) >= 0 && h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([e.team]) : null }, gameTag(e.team));
-  openSheet(h('div', { class: 'sheet' },
-    h('h2', g.length ? { class: 'hs', style: '--g:16px' } : null, g.length ? [h('span', null, longDate(k))].concat(g.map((id) => gameLogo(id, 'hl'))) : longDate(k)),
-    h('div', { class: 'drow' + (dn ? ' set' : '') }, h('span', { class: 'lab' }, 'Dinner'),
-      dn ? h('span', { class: 'v' }, dn) : h('span', { class: 'mu' }, 'Nothing planned'),
-      h('button', { class: 'btn pillb', type: 'button', onclick: () => dinnerSheet(k, events) }, dn ? 'Change' : '+ Add dinner')),
-    h('div', { class: 'agenda sbody' }, evs.length
-      ? evs.map((e) => h('button', { class: 'btn nrow' + pulse(e), type: 'button', style: 'width:100%', onclick: () => eventSheet(e, back, [events]) }, h('span', { class: 't' }, evTime(e)), tag(e), h('span', { class: 'n' }, e.title)))
-      : h('div', { class: 'empty' }, 'Nothing scheduled')),
-    people().length ? h('div', { class: 'hs', style: 'margin-top:16px' },
-      h('button', { class: 'btn act sec', type: 'button', onclick: () => eventForm(k, null, null, back, back, [events]) }, ico('plus', 26, 2.4), 'Add event'),
-      h('div', { class: 'grow' }),
-      h('button', { class: 'btn act pri', type: 'button', onclick: closeSheet }, 'Close'))
-      : closeBtn()));
-}
-
-// Pick or type a dinner for a day. Save, Cancel and Remove all return to where it was opened from: `back` (the day sheet unless given).
-// `draft` carries the choice across a trip to the keyboard, and `back` goes along with it.
 export function dinnerSheet(k, events, draft, back) {
   const old = (S.st.dinner.week || {})[k] || '';
   const d = draft || { name: old };
   let scrim;
   const redraw = () => scrim.replaceChild(build(), scrim.firstChild);
-  back = back || (() => daySheet(k, events));
+  back = back || closeSheet;
   function build() {
     const here = { view: N.view, params: N.params };
     const openKeyboard = () => go('keyboard', {

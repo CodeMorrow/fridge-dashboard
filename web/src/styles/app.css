@@ -146,7 +146,6 @@ svg { flex: none; }
 /* an event shared by several people: one stripe each, side by side (theme.js draws them as --st, --sw wide) */
 .evb.pm { background: var(--st) no-repeat; padding-left: calc(var(--sw) + 8px); box-sizing: border-box; }
 .ev.pm { background-image: var(--st); padding-left: calc(var(--sw) + 4px); }
-.nrow .gtag { flex: none; margin-right: 16px; } /* the day sheet's game row */
 .nday { font-size: 16px; color: var(--mu); margin-top: 8px; } /* night "Coming up" date line */
 .ico.season.night { position: absolute; right: 8px; top: 12px; } /* night: the holiday picture large in the corner right of the clock (12:59 PM still clears it) */
 .ico.season.night svg { width: 150px; height: 150px; }
@@ -206,12 +205,6 @@ svg { flex: none; }
 .kv { font-size: 22px; line-height: 1.35; }
 .kv b { display: block; font-size: 14px; font-weight: 500; color: var(--mu); margin-bottom: 4px; }
 .agenda { overflow-y: auto; }
-.drow { display: flex; align-items: center; min-height: 64px; box-sizing: border-box; border-radius: 14px; border: 2px dashed var(--ln); padding: 4px 8px 4px 16px; font-size: 22px; }
-.drow.set { border-style: solid; }
-.drow > * + * { margin-left: 16px; }
-.drow .lab { width: 90px; flex: none; font-size: 16px; }
-.drow .v { font-weight: 700; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.drow .mu { color: var(--mu); flex: 1 1 0; }
 .pillb { display: block; height: 56px; line-height: 56px; text-align: center; padding: 0 24px; border-radius: 28px; background: var(--soft); color: var(--ac); font-size: 18px; font-weight: 700; white-space: nowrap; flex: none; }
 .toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--tx); color: var(--bg); padding: 16px 32px; border-radius: 30px; font-size: 20px; font-weight: 700; z-index: 9; max-width: 900px; }
 .toast.undo { display: flex; align-items: center; padding: 8px 8px 8px 28px; overflow: hidden; } /* no flex gap: Chrome 61 ignores it; the button carries the space */
@@ -256,8 +249,8 @@ svg { flex: none; }
 /* day view (views/day.js): an hour timeline left, weather/dinner/all-day right */
 .tlc { padding: 16px 16px 16px 0; }
 .tl { position: relative; height: 100%; margin-left: 88px; }
-.hl { position: absolute; left: 0; right: 0; border-top: 1px solid var(--ln); }
-.hl span { position: absolute; right: 100%; top: -10px; width: 76px; padding-right: 12px; text-align: right; font-size: 16px; line-height: 20px; color: var(--mu); }
+.hrl { position: absolute; left: 0; right: 0; border-top: 1px solid var(--ln); }
+.hrl span { position: absolute; right: 100%; top: -10px; width: 76px; padding-right: 12px; text-align: right; font-size: 16px; line-height: 20px; color: var(--mu); }
 .tev { position: absolute; box-sizing: border-box; border: 2px solid var(--sf); border-radius: 10px; background: var(--soft); color: var(--tx); padding: 4px 12px; text-align: left; overflow: hidden; display: flex; align-items: flex-start; flex-wrap: wrap; }
 .tev b { font-size: 20px; margin-right: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .tev .mu { font-size: 16px; line-height: 26px; white-space: nowrap; }
@@ -270,6 +263,7 @@ svg { flex: none; }
 .card.side { padding: 16px 20px; font-size: 20px; }
 .card.side > * + * { margin-top: 8px; }
 .dtp { font-size: 32px; font-weight: 700; }
+.dhol svg { width: 40px; height: 40px; display: block; }
 .adrow { display: block; width: 100%; min-height: 56px; text-align: left; font-size: 20px; }
 .adrow.pp { border-left: 4px solid var(--pc); padding-left: 12px; box-sizing: border-box; }
 .adrow.pm { background: var(--st) no-repeat; padding-left: calc(var(--sw) + 12px); box-sizing: border-box; }

@@ -2,7 +2,6 @@ import { h, keyOf, gameStarts, monthCell, addKey, dow, dayNum, bucketByDay, fmtT
 import { now, calendar, calVersion } from '../store.js';
 import { N, go } from '../nav.js';
 import { clock, pill, roundBtn } from './shared.js';
-import { daySheet } from './sheets.js';
 import { games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
 import { holidayIdFor, HOLIDAY_NAMES } from '../season.js';
 import { SEASON_ICONS } from '../season-icons.js';
@@ -26,7 +25,7 @@ export function month() {
     params.loading = true;
     const done = (ev, failed) => { params.loading = false; params.at = failed ? Date.now() - 270000 : Date.now(); // a failure is retried at the next refresh, not in 5 minutes
       params.events = ev; params.failed = failed;
-      if (N.params === params) { N.render(); const k = params.openDay; params.openDay = null; if (k && !failed) daySheet(k, ev); } }; // Today from another month: show that day once its events are in
+      if (N.params === params) N.render(); };
     calendar(gridStart, gridEnd).then((ev) => done(ev, false), () => done(params.events || [], true));
   }
   const events = params.events || [];
@@ -47,7 +46,7 @@ export function month() {
     const tint = teamTint(g, k === today); // a holiday's colors beat the team's on that day; the logos stay
     const past = !out && !tint && k < today; // this month's past days are muted; a past game day keeps its team colors
     cells.push(h('button', { class: 'btn cell' + (out ? ' out' : '') + (k === today ? ' today' : '') + (tint ? ' game' : '') + (past ? ' past' : ''), style: tint ? gameStyle(g) : null,
-      type: 'button', 'aria-label': longDate(k) + (hol ? ', ' + HOLIDAY_NAMES[hol] : '') + (g.length ? ', ' + gameNames(g) : '') + (evs.length ? ', ' + evs.length + (evs.length === 1 ? ' event' : ' events') : ''), onclick: () => daySheet(k, events) },
+      type: 'button', 'aria-label': longDate(k) + (hol ? ', ' + HOLIDAY_NAMES[hol] : '') + (g.length ? ', ' + gameNames(g) : '') + (evs.length ? ', ' + evs.length + (evs.length === 1 ? ' event' : ' events') : ''), onclick: () => go('day', { k, from: params }) },
       h('span', { class: 'ci' },
       h('span', { class: 'num' + (k === today ? ' today' : '') }, dayNum(k)),
       (g.length > 0 || hol) && h('span', { class: 'ml' }, hol && h('span', { class: 'ico mhol', html: SEASON_ICONS[hol] }), g.map((id) => gameLogo(id, 'mlg'))), // the holiday's picture, then the team logos
@@ -63,7 +62,7 @@ export function month() {
       h('h1', { style: 'margin:0 12px 0 16px' }, MONTHS_LONG[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4)),
       roundBtn('left', 'Previous month', go2(-1)),
       roundBtn('right', 'Next month', go2(1)),
-      pill(null, 'Today', () => { const t = keyOf(now()); return ym === t.slice(0, 7) ? daySheet(t, params.events || []) : go('month', { openDay: t }); }), // read the clock at the tap: this view can stay open past midnight
+      pill(null, 'Today', () => { const t = keyOf(now()); go('day', { k: t, from: ym === t.slice(0, 7) ? params : { ym: t.slice(0, 7) } }); }), // read the clock at the tap: this view can stay open past midnight
       h('div', { class: 'grow' }),
       params.failed && h('span', { class: 'stale' }, "Couldn't load events"),
       clock()),
