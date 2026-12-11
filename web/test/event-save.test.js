@@ -1,7 +1,7 @@
 import { toasts } from './dom-stub.js';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { S, setState, refresh, saveEvent, removeEvent, calVersion } from '../src/store.js';
+import { S, setState, refresh, saveEvent, removeEvent, calVersion, resetHolds } from '../src/store.js';
 import { pulse } from '../src/theme.js';
 
 // A fake server: the feed is what /api/state returns; /api/events answers 200, or 500 when `fail` is set.
@@ -9,6 +9,7 @@ let feed, fail, sent;
 const T = (hm) => '2026-10-21T' + hm + ':00-05:00';
 const dentist = { title: 'Dentist', allDay: false, start: T('12:15'), end: T('13:15'), calendarName: 'Family', uid: 'u1', rid: null };
 beforeEach(() => {
+  resetHolds();
   feed = [dentist]; fail = false; sent = [];
   setState({ lists: { groceries: { items: [] } }, calendar: { events: feed.slice() } });
   toasts.length = 0;
@@ -67,7 +68,7 @@ test('"all" on a series is not drawn ahead: it waits for the feed', async () => 
   assert.deepEqual(sent, ['PATCH Dentist']);
 });
 
-test('a save the feed never shows stops being drawn after 6 minutes (past the server\'s 5 min feed cache); the pulse lasts only its 600 ms', async () => {
+test('a save the feed never shows stops being drawn after 8 minutes (past the server\'s 5 min feed cache); the pulse lasts only its 600 ms', async () => {
   await saveEvent('POST', Object.assign({}, add), []);
   const ev = S.st.calendar.events.find((e) => e.title === 'Piano');
   const real = Date.now;
@@ -77,7 +78,7 @@ test('a save the feed never shows stops being drawn after 6 minutes (past the se
     Date.now = () => real() + 5 * 60000; // still held while the server may serve a feed from before the save
     await refresh();
     assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15', 'Piano 16:00']);
-    Date.now = () => real() + 6 * 60000 + 1;
+    Date.now = () => real() + 8 * 60000 + 1;
     await refresh();
     assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15']);
   } finally { Date.now = real; }
@@ -204,6 +205,7 @@ test('a shared event: edit and delete send its other copies (also); once moved t
   setState({ lists: { groceries: { items: [] } }, calendar: { events: [shared] } });
   await removeEvent(shared, null, [S.st.calendar.events], 0);
   assert.deepEqual(bodies.pop().also, also);
+  resetHolds(); // the rest edits the same event as if it had never been deleted
   setState({ lists: { groceries: { items: [] } }, calendar: { events: [shared] } });
   await saveEvent('PATCH', edit({ to: 'John', also }), [], shared);
   const moved = S.st.calendar.events.find((e) => e.saved);
@@ -233,11 +235,16 @@ test('calendar writes wait 90 s, not the usual 25 s: a slow Google save that suc
   assert.equal(globalThis.XMLHttpRequest.last.timeout, 90000);
 });
 
-test('a delete stays hidden while a lagging feed still has the event, until the feed drops it', async () => {
+test('a delete stays hidden while a lagging feed still has it, whatever other days are read meanwhile; every copy of a shared one', async () => {
+  const shared = Object.assign({}, dentist, { calendars: ['Family', 'John'], also: [{ calendar: 'John', uid: 'j1', rid: null }] });
+  feed = [shared]; await refresh();
   await removeEvent(S.st.calendar.events[0], null, [S.st.calendar.events], 0);
-  await refresh(); // the feed still has Dentist
+  await refresh(); // the feed still has it
   assert.deepEqual(titles(S.st.calendar.events), []);
-  feed = []; await refresh(); // the feed caught up: nothing left to hide
-  feed = [dentist]; await refresh(); // the same event back in the feed later (say, restored in Google) shows again
-  assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15']);
+  feed = []; await refresh(); // another window without it must not end the hold
+  feed = [Object.assign({}, dentist, { calendarName: 'John', uid: 'j1' })]; await refresh(); // a lagging feed shows John's copy alone
+  assert.deepEqual(titles(S.st.calendar.events), []);
+  const real = Date.now;
+  try { Date.now = () => real() + 8 * 60000 + 1; await refresh(); } finally { Date.now = real; }
+  assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15']); // after the hold, the feed is believed
 });

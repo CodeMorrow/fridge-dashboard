@@ -241,18 +241,19 @@ const evFail = (e, what) => toast(/503/.test(e.message) ? "Calendar edits aren't
 let calV = 0;
 export const calVersion = () => calV; // bumped after a calendar edit: the month view reads its events again
 const forgetMonths = () => { calV++; for (const k in mc) delete mc[k]; };
-const HOLD_MS = 6 * 60000;
+const HOLD_MS = 8 * 60000; // the feed may be re-read up to a minute after the write, then cached 5 min
 let pend = [], hidden = []; // hidden: deletes the feed may still show ({ hit, at })
 // b is the saved copy; a feed event folded from several calendars (data.js foldShared) lists them all in `calendars`
 const sameEv = (a, b) => a.title === b.title && (a.calendars || [a.calendarName]).indexOf(b.calendarName) >= 0 && !!a.allDay === !!b.allDay && Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
 const sameId = (a, b) => !!a.uid && a.uid === b.uid && a.calendarName === b.calendarName && (a.rid || null) === (b.rid || null);
 // Lays the saves still waiting for the feed over a list of events from the server.
+export const resetHolds = () => { pend = []; hidden = []; forgetMonths(); }; // tests: each starts with nothing held
 export function overlay(events) {
   const t = Date.now();
   // a shared event moved to one person is done only when the feed no longer shows it shared (the old copies are deleted)
   const done = (e, p) => sameEv(e, p.ev) && !(p.old && p.old.calendars && !p.ev.calendars && e.calendars);
   pend = pend.filter((p) => t - p.at < HOLD_MS && !events.some((e) => done(e, p)));
-  hidden = hidden.filter((d) => t - d.at < HOLD_MS && events.some(d.hit)); // gone from the feed: nothing left to hide
+  hidden = hidden.filter((d) => t - d.at < HOLD_MS); // by age only: a day or month without the event says nothing about the feed
   if (!pend.length && !hidden.length) return events;
   return events.filter((e) => !pend.some((p) => p.old && sameId(e, p.old)) && !hidden.some((d) => d.hit(e))).concat(pend.map((p) => p.ev));
 }
@@ -303,6 +304,9 @@ export async function saveEvent(method, body, arrays, old) {
 export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
   if (held) held();
   const hit = (e) => e.calendarName === ev.calendarName && e.uid === ev.uid && (scope === 'all' || e.rid === ev.rid);
+  // after the delete: any copy of a shared event (a lagging feed may fold them with another copy first, or show one alone)
+  const copies = [{ calendar: ev.calendarName, uid: ev.uid, rid: ev.rid }].concat(ev.also || []);
+  const hitAny = (e) => copies.some((r) => e.calendarName === r.calendar && e.uid === r.uid && (scope === 'all' || (e.rid || null) === (r.rid || null)));
   const taken = [];
   arrays.filter((a, i) => a && arrays.indexOf(a) === i).forEach((a) => { for (let i = a.length - 1; i >= 0; i--) if (hit(a[i])) taken.push([a, a.splice(i, 1)[0]]); });
   const dropped = pend.filter((p) => hit(p.ev)); // a saved event still waiting for the feed: the overlay would draw it again
@@ -328,7 +332,7 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
       clearTimeout(timer);
       if (bar) bar.close();
       release();
-      try { await write(() => req('DELETE', '/api/events', body, EVENT_MS)); hidden.push({ hit, at: Date.now() }); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title); emit('local'); }
+      try { await write(() => req('DELETE', '/api/events', body, EVENT_MS)); hidden.push({ hit: hitAny, at: Date.now() }); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title); emit('local'); }
       resolve();
     };
     if (!ms) return commit();
