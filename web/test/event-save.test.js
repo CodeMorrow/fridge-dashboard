@@ -145,3 +145,20 @@ test('an add that the feed folds into a shared event (listed under another calen
   await refresh();
   assert.deepEqual(who(S.st.calendar.events), ['Dentist 12:15 Family', 'Piano 16:00 Family']);
 });
+
+test('a shared event: edit and delete send its other copies (also); once moved to one person it has none', async () => {
+  const real = globalThis.fetch, bodies = [];
+  globalThis.fetch = (url, init = {}) => { if (init.method === 'PATCH' || init.method === 'DELETE') bodies.push(JSON.parse(init.body)); return real(url, init); };
+  const also = [{ calendar: 'Mary', uid: 'm1', rid: null }];
+  const shared = Object.assign({}, dentist, { calendars: ['Family', 'Mary'], also });
+  setState({ lists: { groceries: { items: [] } }, calendar: { events: [shared] } });
+  await removeEvent(shared, null, [S.st.calendar.events], 0);
+  assert.deepEqual(bodies.pop().also, also);
+  setState({ lists: { groceries: { items: [] } }, calendar: { events: [shared] } });
+  await saveEvent('PATCH', edit({ to: 'John', also }), [], shared);
+  const moved = S.st.calendar.events.find((e) => e.saved);
+  assert.equal(moved.calendarName, 'John');
+  assert.equal(moved.also, undefined);
+  assert.equal(moved.calendars, undefined);
+  globalThis.fetch = real;
+});

@@ -663,6 +663,7 @@ test('foldShared: one event on two or three people\'s calendars shows once and l
     ev('d', 'Family', { end: '2026-12-10T19:30:00.000Z' }), ev('e', 'Family'), ev('g1', 'Huskers', { team: 'husker' }), ev('g2', 'Packers', { team: 'husker' })]);
   assert.deepEqual(out.map((e) => [e.id, e.calendars]), [['a', ['Family', 'John', 'Mary']], ['d', undefined], ['e', undefined], ['g1', undefined], ['g2', undefined]]);
   assert.equal(out[0].calendarName, 'Family');
+  assert.deepEqual(out[0].also, [{ calendar: 'John', uid: undefined, rid: null }, { calendar: 'Mary', uid: undefined, rid: null }]); // the other copies, for edits
   const [m] = foldShared([ev('a', 'Family', { notes: 'Bring forms' }), ev('b', 'John', { location: 'Example Dental', notes: '#countdown' })]);
   assert.deepEqual([m.location, m.notes], ['Example Dental', 'Bring forms\n\n#countdown']); // nothing from the second copy is lost
 });

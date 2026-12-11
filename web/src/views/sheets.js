@@ -8,7 +8,7 @@ const closeBtn = () => h('button', { class: 'btn act pri', type: 'button', style
 const kv = (k, v) => v && h('div', { class: 'kv' }, h('b', null, k), v);
 
 const personOf = (name) => people().filter((p) => p.calendar.toLowerCase() === String(name || '').toLowerCase())[0];
-// Only people's own calendars change on the frame, never a team schedule. A shared (folded) event edits its first copy.
+// Only people's own calendars change on the frame, never a team schedule. A shared (folded) event changes every copy (server `also`).
 const editable = (e) => !isGame(e) && !!e.uid && !!personOf(e.calendarName);
 const shortDate = (k) => DAYS[dow(k)] + ', ' + monthDay(k);
 const ridDay = (rid) => (rid.length === 10 ? rid : keyOf(new Date(rid)));
@@ -64,7 +64,7 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
     const body = Object.assign({ calendar: d.who, title }, d.allDay ? { allDay: true, start: d.day, end: addKey(d.day, d.len) }
       : { allDay: false, start: wallTime(d.day, d.s).toISOString(), end: wallTime(d.day, d.e).toISOString() });
     if (!ev) { saveEvent('POST', body, arrays); return done(); }
-    const send = (scope) => { saveEvent('PATCH', Object.assign(body, { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, to: d.who, scope }), arrays, ev); done(); };
+    const send = (scope) => { saveEvent('PATCH', Object.assign(body, { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, to: d.who, scope, also: ev.also }), arrays, ev); done(); };
     if (!ev.rid) return send(null);
     const c = repeatChoices(ev, d.who !== personOf(ev.calendarName).calendar, d.day);
     if (!c.one && !c.all) return toast("A repeating event can't change its day and person at once");

@@ -254,7 +254,7 @@ export async function saveEvent(method, body, arrays, old) {
   if (body.scope !== 'all') {
     const ev = Object.assign({}, old, { title: body.title, allDay: body.allDay, start: body.start, end: body.end, saved: Date.now() });
     ev.calendarName = old ? body.to || old.calendarName : body.calendar;
-    if (!old || ev.calendarName !== old.calendarName) delete ev.calendars; // a shared event moved to one person
+    if (!old || ev.calendarName !== old.calendarName) { delete ev.calendars; delete ev.also; } // a shared event moved to one person
     const prev = old && pend.filter((x) => x.ev === old)[0]; // editing an edit still waiting for the feed: it replaces that one
     const p = { ev, old: prev ? prev.old : old, at: Date.now() };
     if (prev) pend = pend.filter((x) => x !== prev);
@@ -290,7 +290,7 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
   emit('local');
   busy++; wseq++; // a refresh during the wait would bring it back
   const release = () => { busy--; wseq++; };
-  const body = { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, scope: ev.rid ? scope : null };
+  const body = { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, scope: ev.rid ? scope : null, also: ev.also }; // a shared event: every copy
   return new Promise((resolve) => {
     let timer, bar;
     const commit = async () => {
