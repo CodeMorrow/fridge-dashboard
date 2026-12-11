@@ -28,8 +28,8 @@ export function lastGood(load, log = console.error) {
   let good = null, said = '';
   return async () => {
     try { const p = await load(); teamFeeds(p); good = p; said = ''; } catch (e) {
-      if (!good) throw e;
       const why = e instanceof SyntaxError ? 'not valid JSON' : e.message; // a JSON error message quotes the file's text
+      if (!good) throw new Error('cannot start: displays.json: ' + why); // the first line of a crash-looping service's log
       if (why !== said) { said = why; log('displays.json ignored, serving the last good copy: ' + why); }
     }
     return good;
@@ -325,5 +325,7 @@ server.requestTimeout = 15_000;
 server.maxConnections = 200;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  // A HOST this machine does not (yet) have, or a taken port: one clear line, then systemd retries with a growing wait.
+  server.once('error', (e) => { console.error(`cannot start: listen on ${config.host}:${config.port} failed (${e.code}): ${e.code === 'EADDRNOTAVAIL' ? "HOST is not one of this machine's addresses (yet); check HOST in server/.env and the router's DHCP reservation" : e.code === 'EADDRINUSE' ? 'something else is using this port' : e.message}`); process.exit(1); });
   server.listen(config.port, config.host, () => console.log(`fridge-dashboard on http://${config.host}:${config.port}`));
 }
