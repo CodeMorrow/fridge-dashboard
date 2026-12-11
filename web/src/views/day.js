@@ -51,7 +51,7 @@ export function day() {
     const done = (ev, failed) => { p.loading = false; p.at = failed ? Date.now() - 270000 : Date.now(); p.events = ev; p.failed = failed; if (N.params === p) N.render(); };
     calendar(k, k).then((ev) => done(ev, false), () => done(p.events, true)); // a failed first read keeps the home's events
   }
-  const events = p.events || (p.from && !p.from.failed && p.from.events) || S.st.calendar.events; // the month's (if it loaded) or home's events until the day's own arrive
+  const events = p.events || (p.from && p.from.events && p.from.events.length ? p.from.events : null) || S.st.calendar.events; // the month's (unless it never loaded: a failed later refresh keeps its good list) or home's events until the day's own arrive
   const { boxes, allDay, h0, h1 } = dayLayout(events, k);
   const pct = (m) => ((m - h0) / (h1 - h0)) * 100 + '%';
   const nowMin = k === today ? minutesOf(now()) : k < today ? 1440 : -1;
@@ -81,10 +81,11 @@ export function day() {
         h('div', { class: 'tl' },
           hours.map((m) => h('div', { class: 'hrl', style: 'top:' + pct(m), 'aria-hidden': 'true' }, h('span', null, hourText(m)))),
           boxes.map((x) => { const pa = personAttrs(x.e, 'btn tev' + (x.b <= nowMin ? ' past' : ''));
+            const tag = isGame(x.e) && g.indexOf(x.e.team) >= 0; // only a game of that day's teams is tagged; the label says what the screen shows
             const when = fmtTime(new Date(x.e.start)) + ' – ' + fmtTime(new Date(x.e.end));
-            return h('button', { class: pa.class, type: 'button', onclick: open(x.e), 'aria-label': (isGame(x.e) ? gameTag(x.e.team) + ', ' : '') + x.e.title + ', ' + when,
+            return h('button', { class: pa.class, type: 'button', onclick: open(x.e), 'aria-label': (tag ? gameTag(x.e.team) + ', ' : '') + x.e.title + ', ' + when,
               style: (pa.style ? pa.style + ';' : '') + 'top:' + pct(x.top) + ';height:' + ((x.v - x.top) / (h1 - h0)) * 100 + '%;left:' + (x.col / x.cols) * 100 + '%;width:' + 100 / x.cols + '%' },
-              isGame(x.e) && g.indexOf(x.e.team) >= 0 && h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.e.team]) : null }, gameTag(x.e.team)),
+              tag && h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.e.team]) : null }, gameTag(x.e.team)),
               h('b', null, x.e.title), h('span', { class: 'mu' }, when)); }),
           nowMin >= h0 && nowMin <= h1 && k === today && h('div', { class: 'nowl', style: 'top:' + pct(nowMin) }))),
       h('div', { class: 'vs', style: 'width:300px;flex:none;--g:12px' },
