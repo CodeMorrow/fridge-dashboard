@@ -242,4 +242,7 @@ svg { flex: none; }
 
 /* a tap should look like something happened, even before the answer arrives */
 .btn:active { opacity: .65; }
-@media (prefers-reduced-motion: reduce) { .caret { animation: none; } #stage, .card { transition: none; } }
+/* a just-saved event (theme.js pulse): swells a little and flashes its soft tint, 600 ms, ease-out */
+.pulse { animation: pulse .6s ease-out; }
+@keyframes pulse { 0% { background-color: var(--soft); } 35% { transform: scale(1.04); } 100% { transform: scale(1); background-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } #stage, .card { transition: none; } .pulse { animation: none; } }
