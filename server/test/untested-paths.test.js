@@ -121,5 +121,6 @@ test('cold start with a hung upstream: /api/state answers inside the page\'s 10 
     assert.ok(Date.now() - t < 9000, 'took ' + (Date.now() - t) + ' ms');
     assert.equal(s.stale.calendar, true);
     assert.deepEqual(s.calendar.events, []);
+    assert.deepEqual(Object.keys(s.lists).sort(), ['groceries', 'todos']);
   } finally { await stop(p); }
 });
