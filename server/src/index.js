@@ -122,7 +122,9 @@ async function dinnerRoute(req, res, date) {
 
 // POST /api/events adds, PATCH edits, DELETE deletes. Body: calendar (a "people" name), title, allDay, start, end (all-day: dates, end
 // exclusive; timed: ISO instants). PATCH and DELETE also name the event: uid, rid (one of a repeating series), scope ("one" | "all");
-// PATCH may give "to", another person's calendar to move the event to. Deletes are not undone here: the page waits out its Undo toast first.
+// PATCH may give "to", another person's calendar to move the event to. A shared event also lists its other copies in "also"
+// ([{ calendar, uid, rid }]): an edit or delete reaches every copy, and a move to one person leaves only that person's copy.
+// Deletes are not undone here: the page waits out its Undo toast first.
 const instantOk = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d\d:?\d\d)$/i.test(v) && !Number.isNaN(Date.parse(v)); // with a zone: a bare time would be read in the server's own
 async function eventsRoute(req, res) {
   if (!['POST', 'PATCH', 'DELETE'].includes(req.method)) return sendJson(res, 405, { error: 'method not allowed' });
@@ -131,14 +133,27 @@ async function eventsRoute(req, res) {
   const cal = (v) => (typeof v === 'string' && events.names.find((n) => n.toLowerCase() === v.trim().toLowerCase())) || null;
   const scope = b.scope ?? null;
   if (scope !== null && scope !== 'one' && scope !== 'all') return sendJson(res, 400, { error: 'bad scope' });
-  let ref = null;
+  const badRef = (r) => (!r.calendar ? 'unknown calendar' : typeof r.uid !== 'string' || !r.uid || r.uid.length > 1000 ? 'bad uid'
+    : r.rid !== null && !validKey(r.rid) && !instantOk(r.rid) ? 'bad rid' : null);
+  let ref = null, also = [];
   if (req.method !== 'POST') {
     ref = { calendar: cal(b.calendar), uid: b.uid, rid: b.rid ?? null };
-    if (!ref.calendar) return sendJson(res, 400, { error: 'unknown calendar' });
-    if (typeof ref.uid !== 'string' || !ref.uid || ref.uid.length > 1000) return sendJson(res, 400, { error: 'bad uid' });
-    if (ref.rid !== null && !validKey(ref.rid) && !instantOk(ref.rid)) return sendJson(res, 400, { error: 'bad rid' });
+    if (badRef(ref)) return sendJson(res, 400, { error: badRef(ref) });
+    // `also`: the other copies of a shared event (data.js foldShared). Copies on a calendar the frame can't edit (a team or
+    // pickup feed) are left alone.
+    if (b.also != null && (!Array.isArray(b.also) || b.also.length > 10)) return sendJson(res, 400, { error: 'bad also' });
+    for (const x of b.also || []) {
+      const r = { calendar: cal(x && x.calendar), uid: x && x.uid, rid: (x && x.rid) ?? null };
+      if (!r.calendar) continue;
+      if (badRef(r)) return sendJson(res, 400, { error: badRef(r) });
+      if (r.calendar !== ref.calendar && !also.some((a) => a.calendar === r.calendar && a.uid === r.uid)) also.push(r);
+    }
   }
-  if (req.method === 'DELETE') { await events.remove(ref, scope); return sendJson(res, 200, { ok: true }); }
+  if (req.method === 'DELETE') {
+    await events.remove(ref, scope);
+    for (const r of also) await events.remove(r, scope);
+    return sendJson(res, 200, { ok: true });
+  }
   const v = { calendar: cal(b.to ?? b.calendar), title: cleanText(b.title), allDay: b.allDay, start: b.start, end: b.end };
   if (!v.calendar) return sendJson(res, 400, { error: 'unknown calendar' });
   if (!v.title) return sendJson(res, 400, { error: 'title required (1-200 chars)' });
@@ -147,7 +162,16 @@ async function eventsRoute(req, res) {
   const days = ok && (Date.parse(v.end) - Date.parse(v.start)) / 864e5;
   if (!ok || days <= 0 || days > 366) return sendJson(res, 400, { error: 'bad start or end' }); // a timed event may not end where it starts: the page steps in 15 minutes
   if (req.method === 'POST') { await events.add(v); return sendJson(res, 201, { ok: true }); }
-  await events.update(ref, v, scope);
+  if (v.calendar === ref.calendar) { // same person: every copy gets the change
+    await events.update(ref, v, scope);
+    for (const r of also) await events.update(r, { ...v, calendar: r.calendar }, scope);
+  } else if (scope === 'one') {
+    return sendJson(res, 400, { error: 'one instance of a repeating event cannot move to another person' });
+  } else { // another person: their copy (or the first, moved to them) is kept; the rest go, after the save so a failure loses nothing
+    const keep = also.find((r) => r.calendar === v.calendar) || ref;
+    await events.update(keep, v, scope);
+    for (const r of [ref, ...also]) if (r !== keep) await events.remove(r, scope);
+  }
   return sendJson(res, 200, { ok: true });
 }
 

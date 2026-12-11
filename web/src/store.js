@@ -244,7 +244,9 @@ const sameId = (a, b) => !!a.uid && a.uid === b.uid && a.calendarName === b.cale
 // Lays the saves still waiting for the feed over a list of events from the server.
 export function overlay(events) {
   const t = Date.now();
-  pend = pend.filter((p) => t - p.at < 120000 && !events.some((e) => sameEv(e, p.ev)));
+  // a shared event moved to one person is done only when the feed no longer shows it shared (the old copies are deleted)
+  const done = (e, p) => sameEv(e, p.ev) && !(p.old && p.old.calendars && !p.ev.calendars && e.calendars);
+  pend = pend.filter((p) => t - p.at < 120000 && !events.some((e) => done(e, p)));
   if (!pend.length) return events;
   return events.filter((e) => !pend.some((p) => p.old && sameId(e, p.old))).concat(pend.map((p) => p.ev));
 }
@@ -254,7 +256,11 @@ export async function saveEvent(method, body, arrays, old) {
   if (body.scope !== 'all') {
     const ev = Object.assign({}, old, { title: body.title, allDay: body.allDay, start: body.start, end: body.end, saved: Date.now() });
     ev.calendarName = old ? body.to || old.calendarName : body.calendar;
-    if (!old || ev.calendarName !== old.calendarName) delete ev.calendars; // a shared event moved to one person
+    if (!old || ev.calendarName !== old.calendarName) { // a shared event moved to one person: the server keeps that person's own copy if any
+      const own = old && (old.also || []).filter((r) => r.calendar === ev.calendarName)[0];
+      if (own) { ev.uid = own.uid; ev.rid = own.rid; }
+      delete ev.calendars; delete ev.also;
+    }
     const prev = old && pend.filter((x) => x.ev === old)[0]; // editing an edit still waiting for the feed: it replaces that one
     const p = { ev, old: prev ? prev.old : old, prev, at: Date.now() };
     if (prev) { prev.next = p; pend = pend.filter((x) => x !== prev); }
@@ -306,7 +312,7 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
   emit('local');
   busy++; wseq++; // a refresh during the wait would bring it back
   const release = () => { busy--; wseq++; };
-  const body = { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, scope: ev.rid ? scope : null };
+  const body = { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, scope: ev.rid ? scope : null, also: ev.also }; // a shared event: every copy
   return new Promise((resolve) => {
     let timer, bar;
     const commit = async () => {

@@ -192,3 +192,31 @@ test('deleted while its edit is still saving, then the save fails: it stays gone
   await refresh(); // the feed still has the original; the failed edit is not overlaid
   assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15']);
 });
+
+test('a shared event: edit and delete send its other copies (also); once moved to one person it has none', async () => {
+  const real = globalThis.fetch, bodies = [];
+  globalThis.fetch = (url, init = {}) => { if (init.method === 'PATCH' || init.method === 'DELETE') bodies.push(JSON.parse(init.body)); return real(url, init); };
+  const also = [{ calendar: 'Mary', uid: 'm1', rid: null }];
+  const shared = Object.assign({}, dentist, { calendars: ['Family', 'Mary'], also });
+  setState({ lists: { groceries: { items: [] } }, calendar: { events: [shared] } });
+  await removeEvent(shared, null, [S.st.calendar.events], 0);
+  assert.deepEqual(bodies.pop().also, also);
+  setState({ lists: { groceries: { items: [] } }, calendar: { events: [shared] } });
+  await saveEvent('PATCH', edit({ to: 'John', also }), [], shared);
+  const moved = S.st.calendar.events.find((e) => e.saved);
+  assert.equal(moved.calendarName, 'John');
+  assert.equal(moved.uid, 'u1'); // John had no copy: the first one moved
+  feed = [Object.assign({}, dentist, { calendarName: 'John' })]; await refresh(); // the feed catches up on that one
+  setState({ lists: { groceries: { items: [] } }, calendar: { events: [shared] } });
+  await saveEvent('PATCH', edit({ to: 'Mary', also }), [], shared);
+  const toMary = S.st.calendar.events.find((e) => e.saved && e.calendarName === 'Mary');
+  assert.equal(toMary.uid, 'm1'); // Mary's own copy is the one kept: later edits must name it
+  assert.equal(toMary.also, undefined);
+  feed = [shared]; await refresh(); // the feed still has both copies, folded: the move stays drawn
+  assert.deepEqual(S.st.calendar.events.map((e) => [e.calendarName, e.uid]), [['Mary', 'm1']]);
+  feed = [Object.assign({}, dentist, { calendarName: 'Mary', uid: 'm1' })]; await refresh();
+  assert.deepEqual(S.st.calendar.events.map((e) => [e.calendarName, e.uid, !!e.saved]), [['Mary', 'm1', false]]);
+  assert.equal(moved.also, undefined);
+  assert.equal(moved.calendars, undefined);
+  globalThis.fetch = real;
+});

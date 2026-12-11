@@ -184,6 +184,44 @@ test('trash chip shows on Tuesday only', () => {
   assert.deepEqual(headsUpFor('2026-11-23'), []);
 });
 
+test('a shared event (one copy per person, shown once): edits and deletes reach every copy; a move to one person keeps only theirs', async () => {
+  const day = async () => (await (await fetch(`${base}/api/calendar?from=2026-10-22&to=2026-10-22`)).json()).events;
+  const add = { title: 'Recital', allDay: false, start: '2026-10-22T22:00:00.000Z', end: '2026-10-22T23:00:00.000Z' };
+  const both = async () => {
+    for (const calendar of ['Family', 'Mary']) assert.equal((await call('POST', '/api/events', { ...add, calendar })).status, 201);
+    const ev = (await day()).filter((e) => e.title === add.title);
+    assert.equal(ev.length, 1);
+    assert.deepEqual(ev[0].calendars, ['Family', 'Mary']);
+    assert.deepEqual(ev[0].also.map((r) => r.calendar), ['Mary']);
+    return { calendar: ev[0].calendarName, uid: ev[0].uid, rid: null, also: ev[0].also };
+  };
+  const copies = async (title) => (await day()).filter((e) => e.title === title).map((e) => e.calendars || [e.calendarName]);
+
+  let ref = await both();
+  assert.equal((await call('PATCH', '/api/events', { ...ref, ...add, title: 'Recital 2', to: 'Family' })).status, 200);
+  assert.deepEqual(await copies('Recital 2'), [['Family', 'Mary']]); // both copies changed, so they still fold
+  ref = { ...ref, also: (await day()).find((e) => e.title === 'Recital 2').also };
+  assert.equal((await call('PATCH', '/api/events', { ...ref, ...add, title: 'Recital 3', to: 'Mary' })).status, 200);
+  assert.deepEqual(await copies('Recital 3'), [['Mary']]); // Mary's own copy kept, Family's deleted
+  assert.equal((await call('DELETE', '/api/events', { calendar: 'Mary', uid: (await day()).find((e) => e.title === 'Recital 3').uid })).status, 200);
+
+  ref = await both();
+  assert.equal((await call('PATCH', '/api/events', { ...ref, ...add, title: 'Recital 4', to: 'John' })).status, 200);
+  assert.deepEqual(await copies('Recital 4'), [['John']]); // nobody's copy on John's: the first moves there, the rest go
+  assert.equal((await call('DELETE', '/api/events', { calendar: 'John', uid: (await day()).find((e) => e.title === 'Recital 4').uid })).status, 200);
+
+  ref = await both();
+  assert.equal((await call('DELETE', '/api/events', { ...ref, also: [...ref.also, { calendar: 'Huskers', uid: 'x' }] })).status, 200); // a team copy is skipped
+  assert.deepEqual(await copies('Recital'), []);
+  ref = await both();
+  assert.equal((await call('PATCH', '/api/events', { ...ref, ...add, to: 'Mary', scope: 'one' })).status, 400, 'one instance never moves');
+  assert.equal((await call('DELETE', '/api/events', { ...ref, also: [...ref.also, ...ref.also] })).status, 200, 'a duplicate copy is sent once');
+  assert.deepEqual(await copies('Recital'), []);
+  for (const [also, why] of [['Mary', 'not a list'], [[{ calendar: 'Mary', uid: '' }], 'bad uid'], [[{ calendar: 'Mary', uid: 'u', rid: 'x' }], 'bad rid'], [Array(11).fill({ calendar: 'Mary', uid: 'u' }), 'too many']]) {
+    assert.equal((await call('DELETE', '/api/events', { calendar: 'Family', uid: 'u', also })).status, 400, why);
+  }
+});
+
 test('dinner: set, shown in state with recent names, cleared; bad input refused', async () => {
   const state = async () => (await (await fetch(`${base}/api/state`)).json()).dinner;
   assert.deepEqual(await state(), { tonight: null, week: {}, recent: [] });
