@@ -1,3 +1,5 @@
+/* Spacing (margins, paddings, gaps) is a multiple of 4px; exceptions are 1-2px optical nudges and border offsets (7px = 8px less a 1px border).
+   Text sizes: 14 16 18 20 22 28 32 38, plus the night clocks. */
 /* Chrome 61 floor: no flex gap, no inset, no min()/clamp(). Spacing between flex children uses .hs / .vs. */
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0E1519; }
 body { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: manipulation; font-family: 'DM Sans', system-ui, sans-serif; }
@@ -9,37 +11,37 @@ body { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user
 .hs > * + * { margin-left: var(--g, 12px); }
 .vs { display: flex; flex-direction: column; }
 .vs > * + * { margin-top: var(--g, 12px); }
-.wrap { display: flex; flex-wrap: wrap; margin: 0 -5px -10px; }
-.wrap > * { margin: 0 5px 10px; }
+.wrap { display: flex; flex-wrap: wrap; margin: 0 -4px -8px; }
+.wrap > * { margin: 0 4px 8px; }
 .grow { flex: 1 1 0; min-width: 0; }
 .none { flex: none; }
 
 .screen { position: absolute; left: 0; top: 0; right: 0; bottom: 0; padding: 24px 32px; display: flex; flex-direction: column; }
-.screen > * + * { margin-top: 14px; }
+.screen > * + * { margin-top: 12px; }
 .hdr { height: 60px; flex: none; display: flex; align-items: center; }
 .hdr > * + * { margin-left: 12px; }
 h1 { margin: 0; font-size: 38px; font-weight: 500; white-space: nowrap; }
 .clock { font-size: 38px; font-weight: 500; white-space: nowrap; }
-.clock small { font-size: 20px; color: var(--mu); margin-left: 6px; font-weight: 500; }
+.clock small { font-size: 20px; color: var(--mu); margin-left: 8px; font-weight: 500; }
 
 .btn { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
-.pill { display: flex; align-items: center; min-height: 56px; padding: 0 22px; border-radius: 28px; background: var(--sf); border: 2px solid var(--ln); font-size: 18px; font-weight: 700; color: var(--ac); white-space: nowrap; }
-.pill > * + * { margin-left: 10px; }
+.pill { display: flex; align-items: center; min-height: 56px; padding: 0 24px; border-radius: 28px; background: var(--sf); border: 2px solid var(--ln); font-size: 18px; font-weight: 700; color: var(--ac); white-space: nowrap; }
+.pill > * + * { margin-left: 8px; }
 .round { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 28px; background: var(--sf); border: 2px solid var(--ln); color: var(--tx); flex: none; }
 .card { background: var(--sf); border: 1px solid var(--ln); border-radius: 20px; box-sizing: border-box; transition: background-color 1s, border-color 1s; }
 .lab { font-size: 16px; font-weight: 500; color: var(--ac); }
 .lab2 { font-size: 16px; font-weight: 500; color: var(--mu); }
 .donecue { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
-.chip { background: var(--ac); color: var(--on); border-radius: 20px; padding: 6px 16px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.chip { background: var(--ac); color: var(--on); border-radius: 20px; padding: 8px 16px; font-size: 16px; font-weight: 700; white-space: nowrap; }
 .chip.soft { background: var(--soft); color: var(--ac); }
 .mu { color: var(--mu); }
 svg { flex: none; }
 
 /* home: week planner */
-.week { display: flex; flex: 1 1 0; min-height: 0; margin-top: 30px; } /* room for the logo stickers that overhang the cards */
-.week > * + * { margin-left: 10px; }
+.week { display: flex; flex: 1 1 0; min-height: 0; margin-top: 32px; } /* room for the logo stickers that overhang the cards */
+.week > * + * { margin-left: 8px; }
 .day { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative; } /* not clipped: the team sticker overhangs the corner */
-.hd { background: var(--alt); color: var(--tx); padding: 12px 6px; text-align: center; width: 100%; display: block; border-radius: 18px 18px 0 0; }
+.hd { background: var(--alt); color: var(--tx); padding: 12px 8px; text-align: center; width: 100%; display: block; border-radius: 18px 18px 0 0; }
 .hd.today { background: var(--ac); color: var(--on); }
 .day.game .hd { padding-top: 11px; } /* the game card's 2px border (1px elsewhere) would push its header 1px lower */
 .hd .dn { font-size: 18px; font-weight: 700; }
@@ -47,10 +49,10 @@ svg { flex: none; }
 .wi { fill: currentColor; stroke: none; --sunc: #f0b429; --rainc: #4aa3df; --boltc: #f0b429; }
 /* headers on an accent or team color, and the theme toggle, keep the text color: yellow or blue could vanish there */
 .hd.today .wi, .hd.game .wi, .round .wi { --sunc: currentColor; --rainc: currentColor; --boltc: currentColor; }
-.hd .ico { justify-content: center; margin: 6px 0 2px; }
+.hd .ico { justify-content: center; margin: 8px 0 4px; }
 .icp { display: flex; justify-content: center; } .icp > * + * { margin-left: 4px; } /* no flex gap: Chrome 61 ignores it */
 .hd .icp { margin-top: 4px; align-items: center; height: 28px; } .hd .icp .ico { margin: 0; } .hd .icp > * + * { margin-left: 2px; } /* 28px icons and 2px gaps keep -12° -20° on one line */
-.vs > .wrap { margin-top: 14px; }
+.vs > .wrap { margin-top: 16px; }
 .hd .tp { font-size: 20px; font-weight: 700; white-space: nowrap; }
 .hd .tp span { font-weight: 400; opacity: .85; }
 .evs { flex: 1 1 0; padding: 12px; overflow: hidden; min-height: 0; display: flex; flex-direction: column; }
@@ -62,13 +64,13 @@ svg { flex: none; }
 .evb .t { font-size: 16px; color: var(--mu); }
 .evb .n { font-size: 18px; font-weight: 500; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word; } /* a long title is cut after two lines instead of pushing the next event out of the card */
 .moreln { font-size: 18px; font-weight: 700; color: var(--ac); display: flex; align-items: center; min-height: 56px; }
-.dinner { border-top: 1px solid var(--ln); padding: 10px 12px; min-height: 64px; box-sizing: border-box; overflow: hidden; } /* a long name must not spill out of the unclipped card */
+.dinner { border-top: 1px solid var(--ln); padding: 8px 12px; min-height: 64px; box-sizing: border-box; overflow: hidden; } /* a long name must not spill out of the unclipped card */
 .dinner.add { display: block; width: 100%; font-size: 16px; font-weight: 700; color: var(--ac); }
 .day.game .dinner.add { color: var(--tx); } /* a team red on its pink tint is under 4.5:1 */
 .dinner .lab { font-size: 16px; }
 .dinner div + div { font-size: 16px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line; the day sheet shows it all */
 .lists { display: flex; flex: none; height: 196px; }
-.lists > * + * { margin-left: 14px; }
+.lists > * + * { margin-left: 16px; }
 .lcard { flex: 1 1 0; min-width: 0; padding: 4px 20px 8px; box-sizing: border-box; overflow: hidden; }
 .lhead { display: flex; justify-content: space-between; align-items: center; width: 100%; height: 56px; }
 .lhead span + span { font-size: 16px; font-weight: 700; color: var(--ac); }
@@ -84,20 +86,20 @@ svg { flex: none; }
 
 /* night */
 .night { display: flex; flex: 1 1 0; min-height: 0; }
-.night > * + * { margin-left: 18px; }
+.night > * + * { margin-left: 16px; }
 .bigclock { display: flex; align-items: baseline; line-height: 1; }
 .bigclock b { font-size: 132px; font-weight: 500; letter-spacing: -.02em; }
-.bigclock small { font-size: 40px; font-weight: 500; color: var(--mu); margin-left: 10px; }
+.bigclock small { font-size: 38px; font-weight: 500; color: var(--mu); margin-left: 8px; }
 .nrow { display: flex; align-items: center; height: 56px; border-bottom: 1px solid var(--ln); }
 .nrow .t { width: 120px; font-size: 20px; color: var(--mu); flex: none; }
 .nrow .n { font-size: 28px; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .bottom { display: flex; flex: none; height: 92px; }
-.bottom > * + * { margin-left: 14px; }
-.bottom .card { padding: 14px 24px; border-radius: 22px; }
+.bottom > * + * { margin-left: 16px; }
+.bottom .card { padding: 12px 24px; border-radius: 22px; }
 .bottom .v { font-size: 28px; font-weight: 700; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .strip { display: flex; flex: none; }
 .strip > * + * { margin-left: 12px; }
-.strip .card { flex: 1 1 0; padding: 14px 8px; text-align: center; border-radius: 22px; }
+.strip .card { flex: 1 1 0; padding: 12px 8px; text-align: center; border-radius: 22px; }
 
 /* month */
 .wdrow, .mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-gap: 8px; }
@@ -113,7 +115,7 @@ svg { flex: none; }
 .cell.past .num, .cell.past .ev { color: var(--mu); } /* this month's past days: a solid muted grey, not opacity, which would drop under 4.5:1 (season.test.js checks muted on tint) */
 .num { width: 32px; height: 32px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; flex: none; }
 .num.today { background: var(--ac); color: var(--on); }
-.ev { background: var(--soft); color: var(--ac); border-radius: 8px; padding: 3px 8px; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev { background: var(--soft); color: var(--ac); border-radius: 8px; padding: 4px 8px; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .more { font-size: 18px; font-weight: 700; color: var(--mu); padding-left: 4px; }
 
 /* game days: theme.js gameStyle() sets --gc/--gs/--gon (first team) and --gc2/--gs2 (second team, or the first again) inline,
@@ -130,20 +132,19 @@ svg { flex: none; }
 .glogo.stk.lo { width: 46px; height: 46px; padding: 9px; left: -17px; top: -23px; z-index: 1; }
 .glogo.stk.two { width: 46px; height: 46px; padding: 9px; left: 9px; top: -27px; transform: rotate(12deg); z-index: 2; }
 .cell { position: relative; }
-.cell .ml { position: absolute; top: 6px; right: 6px; display: flex; margin-top: 0; }
+.cell .ml { position: absolute; top: 8px; right: 8px; display: flex; margin-top: 0; }
 .glogo.mlg { width: 30px; height: 30px; margin-left: 4px; }
-.ml .ico.mhol { margin: 1px 3px 0 4px; } .ico.mhol svg { width: 28px; height: 28px; } /* the holiday's picture in a month cell, left of any team logos */
+.ml .ico.mhol { margin: 1px 4px 0 4px; } .ico.mhol svg { width: 28px; height: 28px; } /* the holiday's picture in a month cell, left of any team logos */
 .gtags { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; width: 100%; min-height: 56px; }
-.gtags > * + * { margin-top: 6px; }
-.gtag { background: var(--gc); color: var(--gon); border-radius: 8px; padding: 3px 10px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.gtags > * + * { margin-top: 8px; }
+.gtag { background: var(--gc); color: var(--gon); border-radius: 8px; padding: 4px 8px; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .gtag.th { background: var(--soft); color: var(--ac); } /* today's game on a holiday: the holiday's tint, the logo sticker carries the team */
-.ev.gtag { padding: 3px 8px; }
 /* person colors (theme.js personAttrs): a 4px stripe down the left of a week event and a month chip; game tags keep their team colors */
 .evb.pp { border-left: 4px solid var(--pc); padding-left: 8px; box-sizing: border-box; } /* stays inside the card: .evb is width 100% */
-.ev.pp { border-left: 4px solid var(--pc); padding-left: 6px; }
+.ev.pp { border-left: 4px solid var(--pc); padding-left: 4px; } /* stripe + padding = the 8px of a plain chip */
 /* an event shared by several people: one stripe each, side by side (theme.js draws them as --st, --sw wide) */
 .evb.pm { background: var(--st) no-repeat; padding-left: calc(var(--sw) + 8px); box-sizing: border-box; }
-.ev.pm { background-image: var(--st); padding-left: calc(var(--sw) + 6px); }
+.ev.pm { background-image: var(--st); padding-left: calc(var(--sw) + 4px); }
 .nrow .gtag { flex: none; margin-right: 16px; } /* the day sheet's game row */
 .nday { font-size: 16px; color: var(--mu); margin-top: 8px; } /* night "Coming up" date line */
 .ico.season.night { position: absolute; right: 8px; top: 12px; } /* night: the holiday picture large in the corner right of the clock (12:59 PM still clears it) */
@@ -151,29 +152,29 @@ svg { flex: none; }
 .ico.season svg { width: 44px; height: 44px; } /* the holiday picture beside the title (a Noto drawing, see tools/season-icons) */
 
 /* forecast */
-.frow { display: flex; align-items: center; height: 54px; padding: 0 14px; border-radius: 12px; box-sizing: border-box; }
-.frow > * + * { margin-left: 14px; }
+.frow { display: flex; align-items: center; height: 54px; padding: 0 16px; border-radius: 12px; box-sizing: border-box; }
+.frow > * + * { margin-left: 16px; }
 .frow.today { background: var(--soft); }
 .track { position: relative; flex: 1 1 0; height: 10px; border-radius: 5px; background: var(--alt); }
 .fill { position: absolute; top: 0; height: 10px; border-radius: 5px; background: var(--mu); } /* weather keeps plain colors: a holiday or team accent reads as a warning or as heat */
 .hrow { display: flex; align-items: center; height: 56px; border-bottom: 1px solid var(--ln); }
-.hrow > * + * { margin-left: 14px; }
-.credit { font-size: 14px; color: var(--mu); padding: 6px 14px 0; }
+.hrow > * + * { margin-left: 16px; }
+.credit { font-size: 14px; color: var(--mu); padding: 8px 16px 0; }
 
 /* list detail */
 .lrow { display: flex; align-items: center; height: 60px; border-bottom: 1px solid var(--ln); }
-.lrow > * + * { margin-left: 10px; }
+.lrow > * + * { margin-left: 8px; }
 .lrow .main { display: flex; align-items: center; flex: 1 1 0; min-width: 0; height: 60px; }
-.lrow .main > * + * { margin-left: 18px; }
+.lrow .main > * + * { margin-left: 16px; }
 .lrow .name { font-size: 28px; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .edit { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 28px; color: var(--mu); flex: none; }
-.due { font-size: 16px; font-weight: 700; padding: 5px 14px; border-radius: 16px; background: var(--alt); color: var(--mu); white-space: nowrap; }
+.due { font-size: 16px; font-weight: 700; padding: 4px 16px; border-radius: 16px; background: var(--alt); color: var(--mu); white-space: nowrap; }
 .due.soon { background: var(--soft); color: var(--ac); }
 .chip2 { display: flex; align-items: center; min-height: 56px; padding: 0 20px; border-radius: 28px; background: var(--alt); font-size: 20px; font-weight: 500; }
 .chip2.sel { background: var(--ac); color: var(--on); font-weight: 700; }
-.chip2.sug { background: var(--soft); font-size: 22px; padding: 0 22px; }
+.chip2.sug { background: var(--soft); font-size: 22px; padding: 0 24px; }
 .addbtn { display: flex; align-items: center; justify-content: center; min-height: 72px; border-radius: 36px; background: var(--ac); color: var(--on); font-size: 22px; font-weight: 700; width: 100%; }
-.addbtn > * + * { margin-left: 10px; }
+.addbtn > * + * { margin-left: 8px; }
 .empty { padding: 40px 0; text-align: center; font-size: 22px; color: var(--mu); }
 
 /* keyboard */
@@ -193,25 +194,25 @@ svg { flex: none; }
 .scrim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(8, 14, 20, .6); display: flex; align-items: center; justify-content: center; z-index: 5; }
 .sheet { width: 760px; max-height: 660px; box-sizing: border-box; padding: 28px 32px 32px; border-radius: 28px; background: var(--sf); border: 1px solid var(--ln); overflow: hidden; display: flex; flex-direction: column; }
 .sbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.sheet > * + * { margin-top: 14px; }
+.sheet > * + * { margin-top: 16px; }
 .sheet h2 { margin: 0; font-size: 32px; font-weight: 500; }
-.act { display: flex; align-items: center; justify-content: center; min-height: 68px; padding: 0 30px; border-radius: 34px; font-size: 22px; font-weight: 700; white-space: nowrap; }
-.act > * + * { margin-left: 10px; }
+.act { display: flex; align-items: center; justify-content: center; min-height: 68px; padding: 0 32px; border-radius: 34px; font-size: 22px; font-weight: 700; white-space: nowrap; }
+.act > * + * { margin-left: 8px; }
 .act.pri { background: var(--ac); color: var(--on); }
 .act.sec { background: var(--alt); color: var(--tx); }
 .act.dng { border: 2px solid var(--dg); color: var(--dg); }
 .input { display: flex; align-items: center; height: 76px; padding: 0 24px; border-radius: 20px; border: 3px solid var(--ac); box-sizing: border-box; background: var(--bg); font-size: 32px; font-weight: 500; overflow: hidden; white-space: nowrap; }
 .kv { font-size: 22px; line-height: 1.35; }
-.kv b { display: block; font-size: 14px; font-weight: 500; color: var(--mu); margin-bottom: 2px; }
+.kv b { display: block; font-size: 14px; font-weight: 500; color: var(--mu); margin-bottom: 4px; }
 .agenda { overflow-y: auto; }
-.drow { display: flex; align-items: center; min-height: 64px; box-sizing: border-box; border-radius: 14px; border: 2px dashed var(--ln); padding: 4px 8px 4px 18px; font-size: 22px; }
+.drow { display: flex; align-items: center; min-height: 64px; box-sizing: border-box; border-radius: 14px; border: 2px dashed var(--ln); padding: 4px 8px 4px 16px; font-size: 22px; }
 .drow.set { border-style: solid; }
-.drow > * + * { margin-left: 14px; }
+.drow > * + * { margin-left: 16px; }
 .drow .lab { width: 90px; flex: none; font-size: 16px; }
 .drow .v { font-weight: 700; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drow .mu { color: var(--mu); flex: 1 1 0; }
-.pillb { display: block; height: 56px; line-height: 56px; text-align: center; padding: 0 22px; border-radius: 28px; background: var(--soft); color: var(--ac); font-size: 18px; font-weight: 700; white-space: nowrap; flex: none; }
-.toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--tx); color: var(--bg); padding: 14px 28px; border-radius: 30px; font-size: 20px; font-weight: 700; z-index: 9; max-width: 900px; }
+.pillb { display: block; height: 56px; line-height: 56px; text-align: center; padding: 0 24px; border-radius: 28px; background: var(--soft); color: var(--ac); font-size: 18px; font-weight: 700; white-space: nowrap; flex: none; }
+.toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--tx); color: var(--bg); padding: 16px 32px; border-radius: 30px; font-size: 20px; font-weight: 700; z-index: 9; max-width: 900px; }
 .toast.undo { display: flex; align-items: center; padding: 8px 8px 8px 28px; overflow: hidden; } /* no flex gap: Chrome 61 ignores it; the button carries the space */
 .toast.undo .btn { margin-left: 16px; min-height: 56px; padding: 0 32px; border-radius: 28px; border: 0; background: var(--ua); color: var(--uo); font-size: 22px; font-weight: 700; }
 .toast.undo .bar { position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: var(--ua); animation: drain linear forwards; }
@@ -228,13 +229,13 @@ svg { flex: none; }
 .lrow.sub { padding-left: 52px; }
 .lrow.sub .name { font-size: 22px; }
 .cols { display: flex; flex: 1 1 0; min-height: 0; }
-.cols > * + * { margin-left: 14px; }
+.cols > * + * { margin-left: 16px; }
 .col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding: 8px 8px 8px 16px; overflow: hidden; }
 .colhead { display: flex; align-items: center; height: 60px; flex: none; }
 .colhead .lab.store { font-size: 22px; }
 .lrow.compact .name { font-size: 22px; }
-.lrow.compact .main > * + * { margin-left: 14px; }
-.sub-note { font-size: 18px; color: var(--mu); padding: 4px 0 10px 4px; }
+.lrow.compact .main > * + * { margin-left: 16px; }
+.sub-note { font-size: 18px; color: var(--mu); padding: 4px 0 8px 4px; }
 
 .lab.store { font-weight: 700; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } /* a long store name is cut, never pushes the + button off the card */
 

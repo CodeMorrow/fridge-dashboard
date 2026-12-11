@@ -72,7 +72,7 @@ export function list() {
   secs.forEach((s) => { known[s.id] = 1; });
 
   const doneRows = (items) => items.map((it) => row(it, true, 0, false));
-  const doneLab = done.length ? h('div', { class: 'lab2', style: 'height:40px;display:flex;align-items:flex-end;padding-bottom:6px' }, 'Checked today') : null;
+  const doneLab = done.length ? h('div', { class: 'lab2', style: 'height:40px;display:flex;align-items:flex-end;padding-bottom:8px' }, 'Checked today') : null;
   const doneBlock = done.length ? [doneLab, doneRows(done)] : null;
 
   // "Checked today" sits under the open items: while it is out of view, a pill at the bottom of the list says so and scrolls there (grouped and agenda; columns show theirs in each column)
@@ -85,7 +85,7 @@ export function list() {
     main = h('div', { class: 'cols' }, groups.map((g) => {
       const mine = done.filter((d) => (d.sectionId || null) === g.id || (g.id === null && !known[d.sectionId]));
       return h('div', { class: 'card col' },
-        h('div', { class: 'colhead' }, h('span', { class: 'lab store' }, g.title), h('span', { class: 'mu', style: 'margin-left:10px;font-size:16px' }, g.items.length || ''), h('div', { class: 'grow' }),
+        h('div', { class: 'colhead' }, h('span', { class: 'lab store' }, g.title), h('span', { class: 'mu', style: 'margin-left:8px;font-size:16px' }, g.items.length || ''), h('div', { class: 'grow' }),
           h('button', { class: 'btn edit', type: 'button', 'aria-label': 'Add to ' + g.title, onclick: () => addTo(g.id) }, ico('plus', 26, 2.4))),
         h('div', { class: 'scroll js-scroll' },
           g.items.length ? rows(g.items, true) : h('div', { class: 'sub-note' }, 'Nothing needed'),
@@ -102,11 +102,11 @@ export function list() {
       blocks = buckets.filter((b) => b[1].length).map((b) => ({ title: b[0], items: b[1] }));
     } else blocks = groups.filter((g) => g.items.length || g.title === null || secs.some((s) => s.id === g.id));
     const empty = total ? 'Nothing here' : 'All done';
-    main = h('div', { class: 'hs', style: '--g:14px;align-items:stretch;flex:1 1 0;min-height:0' },
+    main = h('div', { class: 'hs', style: '--g:16px;align-items:stretch;flex:1 1 0;min-height:0' },
       h('div', { class: 'card grow', style: 'padding:4px 8px 12px 20px;display:flex;flex-direction:column;overflow:hidden;position:relative' },
         h('div', { class: 'scroll js-scroll', onscroll: (e) => cueFor(e.target) },
           blocks.map((g) => [
-            g.title !== null && h('div', { class: 'ghead' }, h('span', { class: 'lab store' }, g.title), h('span', { class: 'mu', style: 'margin-left:10px;font-size:16px' }, g.items.length || ''), h('div', { class: 'grow' }),
+            g.title !== null && h('div', { class: 'ghead' }, h('span', { class: 'lab store' }, g.title), h('span', { class: 'mu', style: 'margin-left:8px;font-size:16px' }, g.items.length || ''), h('div', { class: 'grow' }),
               g.add && h('button', { class: 'btn edit', type: 'button', 'aria-label': 'Add to ' + g.title, onclick: () => addTo(g.id) }, ico('plus', 26, 2.4))),
             g.items.length ? rows(g.items, false) : h('div', { class: 'sub-note' }, 'Nothing needed'),
           ]),
@@ -124,7 +124,7 @@ export function list() {
     } }, q));
     const filters = FILTERS.map((f) => h('button', { class: 'btn chip2' + (f[0] === filter ? ' sel' : ''), type: 'button', onclick: () => go('list', { list: name, filter: f[0], sec }) }, f[1]));
     const stores = secs.concat([{ id: null, name: 'Other' }]).map((s) => h('button', { class: 'btn chip2' + (s.id === sec ? ' sel' : ''), type: 'button', onclick: () => go('list', { list: name, filter, sec: s.id }) }, s.name));
-    return h('div', { class: 'card none vs', style: 'width:340px;padding:20px;--g:14px;overflow:hidden' },
+    return h('div', { class: 'card none vs', style: 'width:340px;padding:20px;--g:16px;overflow:hidden' },
       secs.length > 0 && h('div', { class: 'lab' }, 'Add to'),
       secs.length > 0 && h('div', { class: 'wrap' }, stores),
       h('div', { class: 'lab' }, todo ? 'Show' : 'Quick add'),
@@ -137,7 +137,7 @@ export function list() {
   return h('div', { class: 'screen' },
     h('div', { class: 'hdr' },
       pill('left', 'Back', () => go('home')),
-      h('h1', { style: 'margin:0 12px 0 14px' }, title),
+      h('h1', { style: 'margin:0 12px 0 16px' }, title),
       h('span', { class: 'mu', style: 'font-size:20px' }, total + (todo ? ' open' : ' left') + ' · ' + done.length + (todo ? ' done today' : ' checked today')),
       h('div', { class: 'grow' }),
       staleNote(),
