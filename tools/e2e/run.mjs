@@ -276,6 +276,23 @@ try {
   await open('/?view=home&game=packer');
   ok('game day: ?game=packer still forces the Packer accent for demos', (await accent()) === '#203731');
 
+  // ---------- sheets grow from the tap
+  await open('/?view=home&now=2026-10-21T10:00:00-05:00');
+  const grow = await ev(`(() => {
+    const b = document.querySelector('.day .evb:not(.gtags)'), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: x, clientY: y })); b.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: x, clientY: y })); b.click();
+    const s = document.querySelector('.scrim > *'), st = document.getElementById('stage').getBoundingClientRect(), k = st.width / 1280;
+    const o = s.style.transformOrigin.split(' ').map(parseFloat);
+    return { dx: Math.round(o[0] + s.offsetLeft - (x - st.left) / k), dy: Math.round(o[1] + s.offsetTop - (y - st.top) / k), anim: getComputedStyle(s).animationName, swap: document.querySelector('.scrim').className };
+  })()`);
+  ok('sheets: a tapped event opens a sheet that grows from the tap point, the backdrop fading in', grow.dx === 0 && grow.dy === 0 && grow.anim === 'grow' && grow.swap === 'scrim', JSON.stringify(grow));
+  await clickText('Edit', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit event'`, 'edit sheet');
+  ok('sheets: details to edit keeps the backdrop still', (await ev(`document.querySelector('.scrim').className`)) === 'scrim swap');
+  await ev(`document.querySelector('[aria-label="Start later"]').click()`);
+  ok('sheets: a stepper redraw inside the sheet does not grow it again', (await ev(`getComputedStyle(document.querySelector('.scrim > *')).animationName`)) === 'none');
+  await clickText('Cancel', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent !== 'Edit event'`, 'details again');
+  await clickText('Close', '.sheet .act');
+
   // ---------- next up chip
   await open('/?view=home&now=2026-10-21T11:35:00-05:00');
   ok('home: 40 min before the Dentist a next-up chip comes first in the header and is not cut off', (await ev(`(() => { const c = document.querySelector('.hdr .chip'); const g = c.parentNode.getBoundingClientRect(); const r = c.getBoundingClientRect(); return c.classList.contains('next') && c.textContent === 'Dentistin 40 min' && r.right <= g.right && c.scrollWidth <= c.clientWidth; })()`)));
