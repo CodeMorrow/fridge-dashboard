@@ -73,12 +73,10 @@ export function list() {
 
   const doneRows = (items) => items.map((it) => row(it, true, 0, false));
   const doneLab = done.length ? h('div', { class: 'lab2', style: 'height:40px;display:flex;align-items:flex-end;padding-bottom:8px' }, 'Checked today') : null;
-  const doneBlock = done.length ? [doneLab, doneRows(done)] : null;
-
-  // "Checked today" sits under the open items: a pill in the header says how many and scrolls there (grouped and agenda; columns show theirs in each column)
-  let scroller = null;
-  const cue = done.length && layout !== 'columns' ? h('button', { class: 'btn pillb', type: 'button', 'aria-label': 'Show ' + done.length + (todo ? ' done today' : ' checked today'), onclick: () => { if (scroller) scroller.scrollTop = doneLab.offsetTop - scroller.offsetTop; } },
-    done.length + (todo ? ' done today' : ' checked today') + ' ↓') : null; // the heading it scrolls to says "Checked today" on both lists
+  // "Checked today" sits under the open items behind one row that opens it in place (grouped and agenda; columns show theirs in each column):
+  // a bare heading at the bottom of the list was cut off by the card's edge. Opened stays open until the list is opened again.
+  const doneBlock = !done.length ? null : N.params.showDone ? [doneLab, doneRows(done)]
+    : h('button', { class: 'btn showdone', type: 'button', onclick: () => { N.params.showDone = true; N.render(); } }, 'Show ' + done.length + (todo ? ' done today' : ' checked today') + ' ›');
   let main;
   if (layout === 'columns') {
     main = h('div', { class: 'cols' }, groups.map((g) => {
@@ -103,14 +101,14 @@ export function list() {
     const empty = total ? 'Nothing here' : 'All done';
     main = h('div', { class: 'hs', style: '--g:16px;align-items:stretch;flex:1 1 0;min-height:0' },
       h('div', { class: 'card grow', style: 'padding:4px 8px 12px 20px;display:flex;flex-direction:column;overflow:hidden' },
-        (scroller = h('div', { class: 'scroll js-scroll' },
+        h('div', { class: 'scroll js-scroll' },
           blocks.map((g) => [
             g.title !== null && h('div', { class: 'ghead' }, h('span', { class: 'lab store' }, g.title), h('span', { class: 'mu', style: 'margin-left:8px;font-size:16px' }, g.items.length || ''), h('div', { class: 'grow' }),
               g.add && h('button', { class: 'btn edit', type: 'button', 'aria-label': 'Add to ' + g.title, onclick: () => addTo(g.id) }, ico('plus', 26, 2.4))),
             g.items.length ? rows(g.items, false, g.noDue) : h('div', { class: 'sub-note' }, 'Nothing needed'),
           ]),
           !open.length && !secs.length && h('div', { class: 'empty' }, empty),
-          doneBlock))),
+          doneBlock)),
       panel());
   }
 
@@ -136,8 +134,7 @@ export function list() {
     h('div', { class: 'hdr' },
       pill('left', 'Back', () => go('home')),
       h('h1', { style: 'margin:0 12px 0 16px' }, title),
-      h('span', { class: 'mu', style: 'font-size:20px' }, total + (todo ? ' open' : ' left') + (cue || !done.length ? '' : ' · ' + done.length + (todo ? ' done today' : ' checked today'))),
-      cue,
+      h('span', { class: 'mu', style: 'font-size:20px' }, total + (todo ? ' open' : ' left') + (!done.length ? '' : ' · ' + done.length + (todo ? ' done today' : ' checked today'))),
       h('div', { class: 'grow' }),
       staleNote(),
       layout === 'columns' && pill('plus', todo ? 'Add to-do' : 'Add item', () => addTo(sec)),
