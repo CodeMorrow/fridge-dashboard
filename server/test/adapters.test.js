@@ -476,7 +476,8 @@ test('tz: Chicago midnight across DST changes', () => {
 });
 
 // Team schedule feeds: a named ICAL_URLS entry (e.g. Huskers=...) linked to a team by the display profile's "teams".
-const profile = (teams) => ({ gameDay: { husker: {}, packer: {} }, teams });
+const C = { light: '#123456', dark: '#ABCDEF' };
+const profile = (teams) => ({ accent: C, gameDay: { husker: C, packer: C }, teams });
 const HP = [{ id: 'packer', calendar: 'Packers', priority: 2 }, { id: 'husker', calendar: 'Huskers', priority: 1 }];
 
 test('teams: events from a team feed get the team id (name matched case-insensitively), other feeds get none', async () => {
