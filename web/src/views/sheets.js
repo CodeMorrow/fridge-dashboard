@@ -2,7 +2,7 @@ import { h, toast, fmtTime, evStartKey, evEndKey, evTime, longDate, monthDay, ke
 import { S, now, rename, setDue, setSection, remove, findOrGone, setDinner, saveEvent, removeEvent } from '../store.js';
 import { N, go, openSheet, closeSheet } from '../nav.js';
 import { ico, dueLabel } from './shared.js';
-import { games, isGame, gameTag, gameStyle, gameLogo, teamTint, people } from '../theme.js';
+import { games, isGame, gameTag, gameStyle, gameLogo, teamTint, people, pulse } from '../theme.js';
 
 const closeBtn = () => h('button', { class: 'btn act pri', type: 'button', style: 'width:100%', onclick: closeSheet }, 'Close');
 const kv = (k, v) => v && h('div', { class: 'kv' }, h('b', null, k), v);
@@ -63,8 +63,8 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
     if (!title) return toast('Type a name first');
     const body = Object.assign({ calendar: d.who, title }, d.allDay ? { allDay: true, start: d.day, end: addKey(d.day, d.len) }
       : { allDay: false, start: wallTime(d.day, d.s).toISOString(), end: wallTime(d.day, d.e).toISOString() });
-    if (!ev) { saveEvent('POST', body); return done(); }
-    const send = (scope) => { saveEvent('PATCH', Object.assign(body, { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, to: d.who, scope })); done(); };
+    if (!ev) { saveEvent('POST', body, arrays); return done(); }
+    const send = (scope) => { saveEvent('PATCH', Object.assign(body, { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, to: d.who, scope }), arrays, ev); done(); };
     if (!ev.rid) return send(null);
     const c = repeatChoices(ev, d.who !== personOf(ev.calendarName).calendar, d.day);
     if (!c.one && !c.all) return toast("A repeating event can't change its day and person at once");
@@ -133,7 +133,7 @@ export function daySheet(k, events) {
       dn ? h('span', { class: 'v' }, dn) : h('span', { class: 'mu' }, 'Nothing planned'),
       h('button', { class: 'btn pillb', type: 'button', onclick: () => dinnerSheet(k, events) }, dn ? 'Change' : '+ Add dinner')),
     h('div', { class: 'agenda sbody' }, evs.length
-      ? evs.map((e) => h('button', { class: 'btn nrow', type: 'button', style: 'width:100%', onclick: () => eventSheet(e, back, [events]) }, h('span', { class: 't' }, evTime(e)), tag(e), h('span', { class: 'n' }, e.title)))
+      ? evs.map((e) => h('button', { class: 'btn nrow' + pulse(e), type: 'button', style: 'width:100%', onclick: () => eventSheet(e, back, [events]) }, h('span', { class: 't' }, evTime(e)), tag(e), h('span', { class: 'n' }, e.title)))
       : h('div', { class: 'empty' }, 'Nothing scheduled')),
     people().length ? h('div', { class: 'hs', style: 'margin-top:16px' },
       h('button', { class: 'btn act sec', type: 'button', onclick: () => eventForm(k, null, null, back, back, [events]) }, ico('plus', 26, 2.4), 'Add event'),

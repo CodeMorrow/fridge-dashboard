@@ -20,7 +20,7 @@ const snap = (st) => {
 };
 
 // Adopt a state from the server: the page shows it, and it becomes the truth that failed saves are undone to.
-export function setState(st) { if (!st || typeof st.lists !== 'object' || !st.lists) throw new Error('state has no lists'); const srv = snap(st); S.st = st; S.srv = srv; } // snap first: a malformed state throws before anything changes
+export function setState(st) { if (!st || typeof st.lists !== 'object' || !st.lists) throw new Error('state has no lists'); const srv = snap(st); if (st.calendar && st.calendar.events) st.calendar.events = overlay(st.calendar.events); S.st = st; S.srv = srv; } // snap first: a malformed state throws before anything changes
 
 // The time to set the clock to. "now" is taken before the server's upstream fetches (up to ~10 s), so a live server's updatedAt,
 // stamped as the reply went out, is the better anchor. A pinned sample "now" sits far from updatedAt (real time): use the sample.
@@ -76,7 +76,7 @@ export function calendar(from, to) {
   if (!mc[k] || Date.now() - mc[k].t > 300000) {
     const keys = Object.keys(mc);
     if (keys.length >= 12) delete mc[keys[0]]; // months visited long ago are dropped
-    mc[k] = { t: Date.now(), p: get('/api/calendar?from=' + from + '&to=' + to).then((r) => r.events) };
+    mc[k] = { t: Date.now(), p: get('/api/calendar?from=' + from + '&to=' + to).then((r) => overlay(r.events)) };
     mc[k].p.catch(() => { delete mc[k]; });
   }
   return mc[k].p;
@@ -230,15 +230,49 @@ export function remove(list, id, ms = UNDO_MS) {
   });
 }
 
-// Calendar edits (/api/events). The screen catches up on the next refresh: sample data at once, Google's iCal feed can lag minutes.
-// shortcut: no optimistic overlay, so on live Google a save may take minutes to show and a deleted event may come back until the feed
-// catches up; add an overlay (hide/show until the feed agrees) if the measured lag confuses people.
+// Calendar edits (/api/events). A saved event shows at once (it pulses: see theme.js pulse) and stays on screen until the feed has
+// it (about 1 s on Google) or for 2 minutes; the event it replaces stays hidden as long. A failed save rolls back with a toast.
+// A new time for a whole series ("all") changes days that aren't drawn here: that one still waits for the feed.
 const evFail = (e, what) => toast(/503/.test(e.message) ? "Calendar edits aren't set up yet" : "Couldn't " + what);
 let calV = 0;
 export const calVersion = () => calV; // bumped after a calendar edit: the month view reads its events again
 const forgetMonths = () => { calV++; for (const k in mc) delete mc[k]; };
-export async function saveEvent(method, body) {
-  try { await write(() => req(method, '/api/events', body)); } catch (e) { evFail(e, 'save ' + body.title); return; }
+let pend = [];
+// b is the saved copy; a feed event folded from several calendars (data.js foldShared) lists them all in `calendars`
+const sameEv = (a, b) => a.title === b.title && (a.calendars || [a.calendarName]).indexOf(b.calendarName) >= 0 && !!a.allDay === !!b.allDay && Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
+const sameId = (a, b) => !!a.uid && a.uid === b.uid && a.calendarName === b.calendarName && (a.rid || null) === (b.rid || null);
+// Lays the saves still waiting for the feed over a list of events from the server.
+export function overlay(events) {
+  const t = Date.now();
+  pend = pend.filter((p) => t - p.at < 120000 && !events.some((e) => sameEv(e, p.ev)));
+  if (!pend.length) return events;
+  return events.filter((e) => !pend.some((p) => p.old && sameId(e, p.old))).concat(pend.map((p) => p.ev));
+}
+// `arrays` are the event lists on screen (as for removeEvent); `old` is the event being changed (none for an add).
+export async function saveEvent(method, body, arrays, old) {
+  let undo = null;
+  if (body.scope !== 'all') {
+    const ev = Object.assign({}, old, { title: body.title, allDay: body.allDay, start: body.start, end: body.end, saved: Date.now() });
+    ev.calendarName = old ? body.to || old.calendarName : body.calendar;
+    if (!old || ev.calendarName !== old.calendarName) delete ev.calendars; // a shared event moved to one person
+    const prev = old && pend.filter((x) => x.ev === old)[0]; // editing an edit still waiting for the feed: it replaces that one
+    const p = { ev, old: prev ? prev.old : old, at: Date.now() };
+    if (prev) pend = pend.filter((x) => x !== prev);
+    const lists = [S.st.calendar.events].concat(arrays || []).filter((a, i, all) => a && all.indexOf(a) === i);
+    const taken = [];
+    lists.forEach((a) => {
+      if (old) for (let i = a.length - 1; i >= 0; i--) if (sameId(a[i], old)) taken.push([a, a.splice(i, 1)[0]]);
+      a.push(ev); // the views sort by time
+    });
+    pend.push(p);
+    undo = () => {
+      pend = pend.filter((x) => x !== p).concat(prev ? [prev] : []);
+      lists.forEach((a) => { const i = a.indexOf(ev); if (i >= 0) a.splice(i, 1); });
+      taken.forEach((t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); });
+    };
+    emit('local');
+  }
+  try { await write(() => req(method, '/api/events', body)); } catch (e) { if (undo) { undo(); forgetMonths(); emit('local'); } evFail(e, 'save ' + body.title); return; } // a month read meanwhile holds the failed event
   forgetMonths();
   toast('Saved ' + body.title);
 }
@@ -250,7 +284,9 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
   const hit = (e) => e.calendarName === ev.calendarName && e.uid === ev.uid && (scope === 'all' || e.rid === ev.rid);
   const taken = [];
   arrays.filter((a, i) => a && arrays.indexOf(a) === i).forEach((a) => { for (let i = a.length - 1; i >= 0; i--) if (hit(a[i])) taken.push([a, a.splice(i, 1)[0]]); });
-  const restore = () => taken.forEach((t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); }); // the views sort by time
+  const dropped = pend.filter((p) => hit(p.ev)); // a saved event still waiting for the feed: the overlay would draw it again
+  pend = pend.filter((p) => !hit(p.ev));
+  const restore = () => { taken.forEach((t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); }); pend = pend.concat(dropped); }; // the views sort by time
   emit('local');
   busy++; wseq++; // a refresh during the wait would bring it back
   const release = () => { busy--; wseq++; };

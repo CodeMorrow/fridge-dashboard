@@ -41,7 +41,10 @@ export const gameNames = (ids) => ids.map(gameTag).join(' and ');
 export const people = () => (Array.isArray(S.profile.people) ? S.profile.people : []).filter((p) => p && typeof p.calendar === 'string' && p.light && p.dark);
 // An event on several people's calendars (server foldShared: `calendars`) gets one 4px stripe each, side by side 3px apart,
 // in "people" order (Family first): board SharedEvents, option A.
+// A just-saved event pulses once: only renders during its 600 ms animation get the class, so later redraws don't replay it.
+export const pulse = (e) => (e.saved && Date.now() - e.saved < 600 ? ' pulse' : '');
 export const personAttrs = (e, cls) => {
+  cls += pulse(e);
   const names = (e.calendars || [e.calendarName || '']).map((n) => String(n).toLowerCase());
   const ix = people().map((p, i) => (names.indexOf(p.calendar.toLowerCase()) >= 0 ? i : -1)).filter((i) => i >= 0);
   if (ix.length < 2) return ix.length ? { class: cls + ' pp', style: '--pc:var(--p' + ix[0] + ')' } : { class: cls };
