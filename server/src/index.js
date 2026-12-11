@@ -237,15 +237,17 @@ async function sendLogo(res, id) {
 // Read per request by /api/state only, so a malformed MOCK_NOW cannot break other API calls (health included).
 // Trash goes to the curb Tuesday night. Holiday shifts are not handled (shortcut: fixed weekday, add a date list if pickup moves).
 export const headsUpFor = (today) => (new Date(today + 'T00:00:00Z').getUTCDay() === 2 ? [{ label: 'Trash to the curb tonight' }] : []);
-// A source can make /api/state wait for its upstream (up to 10 s): with nothing cached after a restart, or right after a write reset
-// its cache. The frame gives up at 10 s, so past STATE_MS the reply goes out with that source's last answer (or empty, before the
-// first one), marked stale, as if it had failed. The fetch carries on and fills the cache for the next poll.
+// After a restart a source has nothing cached, so /api/state waits for its upstream (up to 10 s), and the frame gives up at 10 s.
+// Until a source's first answer, past STATE_MS the reply goes out with it empty and stale, and the fetch fills the cache for the next poll.
+// Later reads are not capped: a slow refetch after a write must bring the written data, not an older copy (the frame keeps its own until then).
 const STATE_MS = 6000;
-const lastState = {};
+const answered = new Set();
 export const capped = (key, p, empty, ms = STATE_MS) => {
+  const mine = p.then((r) => { answered.add(key); return r; });
+  if (answered.has(key)) return mine;
   let t;
-  const late = new Promise((r) => { t = setTimeout(() => r({ ...(lastState[key] || { value: empty, at: null }), stale: true }), ms); });
-  return Promise.race([p.then((r) => { lastState[key] = r; return r; }), late]).finally(() => clearTimeout(t));
+  const late = new Promise((r) => { t = setTimeout(r, ms, { value: empty, stale: true, at: null }); });
+  return Promise.race([mine, late]).finally(() => clearTimeout(t));
 };
 const emptyLists = () => Object.fromEntries(lists.names.map((n) => [n, { viewStyle: 'list', sections: [], items: [] }]));
 const clock = () => {
