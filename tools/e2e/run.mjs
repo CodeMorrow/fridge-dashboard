@@ -305,7 +305,7 @@ try {
   ok('night: "Coming up" ends above the bottom bar', coming.fits);
 
   await open('/?view=forecast&season=christmas');
-  ok('forecast: in a holiday theme the weather icons keep plain colors and the bars take the accent', (await ev(`(() => { const st = getComputedStyle(document.getElementById('stage')), ac = document.createElement('i'); ac.style.color = st.getPropertyValue('--ac'); document.body.appendChild(ac); const a = getComputedStyle(ac).color, mu = document.querySelector('.mu'); ac.remove(); const ic = getComputedStyle(document.querySelector('.frow .icp')).color, hr = getComputedStyle(document.querySelector('.hrow > span')).color, fill = getComputedStyle(document.querySelector('.fill')).backgroundColor; return ic === st.color && hr === st.color && fill === a && ic !== a; })()`)));
+  ok('forecast: in a holiday theme the weather icons keep plain colors and the bars take the accent', (await ev(`(() => { const st = getComputedStyle(document.getElementById('stage')), ac = document.createElement('i'); ac.style.color = st.getPropertyValue('--ac'); document.body.appendChild(ac); const a = getComputedStyle(ac).color; ac.remove(); const ic = getComputedStyle(document.querySelector('.frow .icp')).color, hr = getComputedStyle(document.querySelector('.hrow > span')).color, fill = getComputedStyle(document.querySelector('.fill')).backgroundColor; return ic === st.color && hr === st.color && fill === a && ic !== a; })()`)));
 
   // ---------- data the page doesn't expect: the state without any weather section must not blank a screen
   await patchState((body) => { delete body.weather; });
