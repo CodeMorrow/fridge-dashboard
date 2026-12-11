@@ -18,7 +18,7 @@ export function createMockEvents(calendar, names) {
     names,
     reset() { calendar.events = structuredClone(seed); seq = 1; },
     async add(v) { calendar.events.push({ id: 'new' + seq, uid: 'new' + seq++, location: '', ...fields(v) }); },
-    async update(ref, v) { Object.assign(find(ref), fields(v)); },
+    async update(ref, v) { const e = find(ref), was = { ...e }; Object.assign(e, fields(v)); return async () => { Object.assign(e, was); }; },
     async remove(ref) { calendar.events.splice(calendar.events.indexOf(find(ref)), 1); },
   };
 }
@@ -76,8 +76,31 @@ export function createGoogleEvents(g, ids, names, refresh = () => {}) {
       }
       if (one && v.calendar !== ref.calendar) throw refuse('one instance of a repeating event cannot move to another person');
       await g.patch(idOf(ref.calendar), ev.id, body);
+      // Puts back what this patch changed (and only that: sending a series' times resets its single-day edits). Used when another
+      // copy of a shared event fails, so the copies keep matching instead of showing twice (index.js eventsRoute).
+      const back = { summary: ev.summary };
+      if (body.start) for (const k of ['start', 'end']) back[k] = { date: null, dateTime: null, timeZone: null, ...ev[k] };
+      const undo = () => wrap(() => g.patch(idOf(ref.calendar), ev.id, back));
       if (v.calendar !== ref.calendar) await g.move(idOf(ref.calendar), ev.id, idOf(v.calendar)).catch((e) => { throw apiError(e.status, 'the change was saved but the event could not move to ' + v.calendar + ': ' + e.message); });
+      return undo;
     }),
     remove: (ref, scope) => wrap(async () => { const { ev } = await target(ref, scope); await g.remove(idOf(ref.calendar), ev.id); }),
   };
+}
+
+// Every copy of a shared event, as one change. Edits: if a copy fails, the copies already changed are put back (else they stop
+// matching and the event shows twice). Deletes: every copy is tried, then the first failure is reported (what is left still folds).
+export async function updateCopies(events, refs, v, scope) {
+  const undos = [];
+  try {
+    for (const r of refs) undos.push(await events.update(r, { ...v, calendar: r === refs[0] ? v.calendar : r.calendar }, scope));
+  } catch (e) {
+    for (const u of undos.reverse()) if (u) await u().catch(() => {}); // best effort: the error that matters is the first one
+    throw e;
+  }
+}
+export async function removeCopies(events, refs, scope) {
+  const r = await Promise.allSettled(refs.map((x) => events.remove(x, scope)));
+  const bad = r.find((x) => x.status === 'rejected');
+  if (bad) throw bad.reason;
 }

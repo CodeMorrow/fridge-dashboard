@@ -11,7 +11,7 @@ import { createData } from './data.js';
 import { createMockLists, createTodoistLists } from './lists.js';
 import { createTodoist } from './adapters/todoist.js';
 import { createGcal } from './adapters/gcal.js';
-import { createMockEvents, createGoogleEvents } from './events.js';
+import { createMockEvents, createGoogleEvents, updateCopies, removeCopies } from './events.js';
 import { keyOf, addKey } from './tz.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -150,8 +150,7 @@ async function eventsRoute(req, res) {
     }
   }
   if (req.method === 'DELETE') {
-    await events.remove(ref, scope);
-    for (const r of also) await events.remove(r, scope);
+    await removeCopies(events, [ref, ...also], scope);
     return sendJson(res, 200, { ok: true });
   }
   const v = { calendar: cal(b.to ?? b.calendar), title: cleanText(b.title), allDay: b.allDay, start: b.start, end: b.end };
@@ -163,14 +162,13 @@ async function eventsRoute(req, res) {
   if (!ok || days <= 0 || days > 366) return sendJson(res, 400, { error: 'bad start or end' }); // a timed event may not end where it starts: the page steps in 15 minutes
   if (req.method === 'POST') { await events.add(v); return sendJson(res, 201, { ok: true }); }
   if (v.calendar === ref.calendar) { // same person: every copy gets the change
-    await events.update(ref, v, scope);
-    for (const r of also) await events.update(r, { ...v, calendar: r.calendar }, scope);
+    await updateCopies(events, [ref, ...also], v, scope);
   } else if (scope === 'one') {
     return sendJson(res, 400, { error: 'one instance of a repeating event cannot move to another person' });
   } else { // another person: their copy (or the first, moved to them) is kept; the rest go, after the save so a failure loses nothing
     const keep = also.find((r) => r.calendar === v.calendar) || ref;
     await events.update(keep, v, scope);
-    for (const r of [ref, ...also]) if (r !== keep) await events.remove(r, scope);
+    await removeCopies(events, [ref, ...also].filter((r) => r !== keep), scope);
   }
   return sendJson(res, 200, { ok: true });
 }

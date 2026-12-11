@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGcal } from '../src/adapters/gcal.js';
-import { createGoogleEvents, createMockEvents } from '../src/events.js';
+import { createGoogleEvents, createMockEvents, updateCopies, removeCopies } from '../src/events.js';
 import { parseGoogle, googleCalendarId } from '../src/config.js';
 
 const SECRET = 'refresh_secret_9', CAL = 'family123@group.calendar.google.com';
@@ -157,4 +157,27 @@ test('config: Google sign-in is all or nothing; the calendar ID comes from a sec
   assert.equal(googleCalendarId('https://example.com/calendar/ical/x/private-a/basic.ics'), null);
   assert.equal(googleCalendarId('https://calendar.google.com/calendar/ical/bad%E0%A4%A/private-a/basic.ics'), null);
   assert.equal(googleCalendarId('https://www.huskers.com/calendar.ashx/calendar.ics?sport_id=1'), null);
+});
+
+test('shared copies: an edit whose second copy fails puts the first back, so they still match (Google)', async () => {
+  const { f, store } = setup();
+  f.events.push({ id: 'j1', cal: 'john@example.com', iCalUID: 'one@google.com', summary: 'Dentist', start: { dateTime: '2026-10-22T15:00:00Z' }, end: { dateTime: '2026-10-22T16:00:00Z' } });
+  const real = f.fetch;
+  f.fetch = (u, i) => (String(u).includes('john%40example.com') && i.method === 'PATCH' ? Promise.resolve(json(500, { error: { message: 'Backend Error' } })) : real(u, i));
+  const g = createGcal({ clientId: 'c', clientSecret: 's', refreshToken: SECRET, fetchFn: (u, i) => f.fetch(u, i) });
+  const s2 = createGoogleEvents(g, new Map([['Family', CAL], ['John', 'john@example.com']]), ['Family', 'John']);
+  const refs = [{ calendar: 'Family', uid: 'one@google.com', rid: null }, { calendar: 'John', uid: 'one@google.com', rid: null }];
+  await assert.rejects(updateCopies(s2, refs, timed('2026-10-22T17:00:00.000Z', '2026-10-22T18:00:00.000Z', { title: 'Dentist 2' })), /google/);
+  const fam = f.events.find((e) => e.id === 'one');
+  assert.equal(fam.summary, 'Dentist');
+  assert.equal(Date.parse(fam.start.dateTime), Date.parse('2026-10-22T15:00:00Z'));
+});
+
+test('shared copies: every copy is tried on delete, then the failure is reported (mock)', async () => {
+  const cal = { events: [{ id: 'a', title: 'X', calendarName: 'Family' }, { id: 'b', title: 'X', calendarName: 'John' }] };
+  const m = createMockEvents(cal, ['Family', 'John']);
+  await assert.rejects(removeCopies(m, [{ calendar: 'Family', uid: 'nope' }, { calendar: 'John', uid: 'b' }]), /no such event/);
+  assert.deepEqual(cal.events.map((e) => e.id), ['a']);
+  await assert.rejects(updateCopies(m, [{ calendar: 'Family', uid: 'a' }, { calendar: 'John', uid: 'nope' }], { calendar: 'Family', title: 'Y', allDay: true, start: '2026-10-22', end: '2026-10-23' }), /no such event/);
+  assert.equal(cal.events[0].title, 'X'); // put back
 });
