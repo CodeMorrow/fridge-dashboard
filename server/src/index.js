@@ -11,6 +11,7 @@ import { createData } from './data.js';
 import { createMockLists, createTodoistLists } from './lists.js';
 import { createTodoist } from './adapters/todoist.js';
 import { createGcal } from './adapters/gcal.js';
+import { EMPTY_WEATHER } from './adapters/weather.js';
 import { createMockEvents, createGoogleEvents } from './events.js';
 import { keyOf, addKey } from './tz.js';
 
@@ -236,6 +237,19 @@ async function sendLogo(res, id) {
 // Read per request by /api/state only, so a malformed MOCK_NOW cannot break other API calls (health included).
 // Trash goes to the curb Tuesday night. Holiday shifts are not handled (shortcut: fixed weekday, add a date list if pickup moves).
 export const headsUpFor = (today) => (new Date(today + 'T00:00:00Z').getUTCDay() === 2 ? [{ label: 'Trash to the curb tonight' }] : []);
+// After a restart a source has nothing cached, so /api/state waits for its upstream (up to 10 s), and the frame gives up at 10 s.
+// Until a source's first answer, past STATE_MS the reply goes out with it empty and stale, and the fetch fills the cache for the next poll.
+// Later reads are not capped: a slow refetch after a write must bring the written data, not an older copy (the frame keeps its own until then).
+const STATE_MS = 6000;
+const answered = new Set();
+export const capped = (key, p, empty, ms = STATE_MS) => {
+  const mine = p.then((r) => { if (r.at) answered.add(key); return r; }); // a failure (at: null) is not an answer: the next poll is capped again
+  if (answered.has(key)) return mine;
+  let t;
+  const late = new Promise((r) => { t = setTimeout(r, ms, { value: empty, stale: true, at: null }); });
+  return Promise.race([mine, late]).finally(() => clearTimeout(t));
+};
+const emptyLists = () => Object.fromEntries(lists.names.map((n) => [n, { viewStyle: 'list', sections: [], items: [] }]));
 const clock = () => {
   const now = MOCK_NOW === 'real' ? new Date().toISOString() : MOCK_NOW;
   return { now, today: keyOf(Date.parse(now)) };
@@ -259,7 +273,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     }
     if (req.method === 'GET' && pathname === '/api/state') {
       const { now, today } = clock();
-      const [w, c, l, dmap, far] = await Promise.all([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot(), dinners.all().catch((e) => { logProblem('dinners', e); return {}; }),
+      const [w, c, l, dmap, far] = await Promise.all([capped('weather', data.weather(), EMPTY_WEATHER), capped('calendar', data.events(today, addKey(today, 6)), []), capped('lists', lists.snapshot(), emptyLists()), dinners.all().catch((e) => { logProblem('dinners', e); return {}; }),
         // events 30 days out for #countdown entries; if it fails the chips are just the holidays
         // quiet (no health change); and the screen never waits more than 2 s for it, the next poll picks the entries up from the cache
         Promise.race([data.events(today, addKey(today, 30), true).then((r) => r.value, (e) => { logProblem('countdowns', e); return []; }), new Promise((r) => setTimeout(r, 2000, []).unref())])]); // an unreadable dinners file must not take the whole screen down
