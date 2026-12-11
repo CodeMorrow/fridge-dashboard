@@ -43,7 +43,7 @@ const hourText = (m) => { const hr = (m / 60) % 24; return (hr % 12 || 12) + (hr
 
 export function day() {
   const p = N.params, today = keyOf(now()), k = p.k || today;
-  if ((!p.events || Date.now() - p.at > 300000 || p.v !== calVersion()) && !p.loading) { // as the month view: its own fetch, read again after an edit
+  if ((!p.at || Date.now() - p.at > 300000 || p.v !== calVersion()) && !p.loading) { // p.at: the last try (a failure retries after 30 s, not at once) // as the month view: its own fetch, read again after an edit
     p.v = calVersion();
     p.loading = true;
     const done = (ev, failed) => { p.loading = false; p.at = failed ? Date.now() - 270000 : Date.now(); p.events = ev; p.failed = failed; if (N.params === p) N.render(); };
