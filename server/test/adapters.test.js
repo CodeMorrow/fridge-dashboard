@@ -227,7 +227,13 @@ test('floating times and unknown zone names are read in their own zone (or Chica
   assert.equal(new Date(wallToUtc(2027, 3, 14, 2, 30, 0, 'America/Chicago')).toISOString(), '2027-03-14T08:30:00.000Z'); // skipped hour: 3:30 AM CDT, as Google shows
   assert.equal(new Date(wallToUtc(2027, 3, 14, 1, 59, 0, 'America/Chicago')).toISOString(), '2027-03-14T07:59:00.000Z'); // just before: CST
   assert.equal(new Date(wallToUtc(2027, 3, 14, 3, 0, 0, 'America/Chicago')).toISOString(), '2027-03-14T08:00:00.000Z'); // just after: CDT
-  assert.equal(new Date(wallToUtc(2027, 3, 28, 2, 30, 0, 'Europe/London')).toISOString(), '2027-03-28T01:30:00.000Z'); // another zone's gap
+  const iso = (...a) => new Date(wallToUtc(...a)).toISOString().slice(0, 16);
+  assert.equal(iso(2027, 3, 28, 1, 30, 0, 'Europe/London'), '2027-03-28T01:30'); // east of UTC: gap 1-2 AM -> 2:30 BST
+  assert.equal(iso(2026, 10, 25, 1, 0, 0, 'Europe/London'), '2026-10-25T00:00'); // repeated hour: the first (BST) one
+  assert.equal(iso(2026, 10, 4, 2, 30, 0, 'Australia/Sydney'), '2026-10-03T16:30'); // southern spring gap -> 3:30 AEDT
+  assert.equal(iso(2027, 4, 4, 2, 30, 0, 'Australia/Sydney'), '2027-04-03T15:30'); // southern fall-back: first (AEDT)
+  assert.equal(iso(2027, 10, 3, 2, 15, 0, 'Australia/Lord_Howe'), '2027-10-02T15:45'); // a 30-minute change
+  assert.equal(iso(2026, 9, 6, 0, 30, 0, 'America/Santiago'), '2026-09-06T04:30'); // a gap at midnight
 });
 
 test('a cancelled single instance of a series is hidden; the rest of the series stays', () => {
