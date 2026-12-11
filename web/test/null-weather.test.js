@@ -31,6 +31,10 @@ test('views: null temperatures render as dashes, not "null" or a crash', () => {
 
 // Weather fetched before midnight still starts with yesterday; night must read today's high/low and the days after it by date.
 test('night: high/low and the 3-day strip are picked by date, not position', () => {
+  S.skew = Date.parse(NOW) - Date.now();
+  S.game = null;
+  S.profile = {};
+  S.st = { now: NOW, today: '2026-10-22', headsUp: [], countdowns: [], calendar: { events: [] }, dinner: { week: {}, tonight: null }, stale: {}, lists: { groceries: { items: [] }, todos: { items: [] } } };
   S.st.weather = {
     current: { temp: 50, code: 0, text: '', hi: 1, lo: 2 }, // yesterday's, as sent before midnight
     daily: ['21', '22', '23', '24', '25'].map((d) => ({ date: '2026-10-' + d, code: 0, hi: Number(d), lo: Number(d) - 10, sunrise: '2026-10-' + d + 'T07:31', sunset: '2026-10-' + d + 'T18:14' })),
