@@ -192,7 +192,7 @@ svg { flex: none; }
 .key.go { background: var(--ac); border-color: var(--ac); color: var(--on); font-size: 22px; font-weight: 700; }
 
 /* sheets */
-.scrim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(8, 14, 20, .6); display: flex; align-items: center; justify-content: center; z-index: 5; }
+.scrim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(8, 14, 20, .78); display: flex; align-items: center; justify-content: center; z-index: 5; }
 .sheet { width: 760px; max-height: 660px; box-sizing: border-box; padding: 28px 32px 32px; border-radius: 28px; background: var(--sf); border: 1px solid var(--ln); overflow: hidden; display: flex; flex-direction: column; }
 .sbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .sheet > * + * { margin-top: 16px; }
@@ -202,9 +202,10 @@ svg { flex: none; }
 .act.pri { background: var(--ac); color: var(--on); }
 .act.sec { background: var(--alt); color: var(--tx); }
 .act.dng { border: 2px solid var(--dg); color: var(--dg); }
+.act.dng.quiet { border-color: transparent; padding: 0 16px; } /* Delete/Remove on a sheet: red text, lighter than Edit and Close; the confirm sheet keeps the outline */
 .input { display: flex; align-items: center; height: 76px; padding: 0 24px; border-radius: 20px; border: 3px solid var(--ac); box-sizing: border-box; background: var(--bg); font-size: 32px; font-weight: 500; overflow: hidden; white-space: nowrap; }
 .kv { font-size: 22px; line-height: 1.35; }
-.kv b { display: block; font-size: 14px; font-weight: 500; color: var(--mu); margin-bottom: 4px; }
+.kv b { display: block; font-size: 16px; font-weight: 500; color: var(--mu); margin-bottom: 4px; }
 .agenda { overflow-y: auto; }
 .pillb { display: block; height: 56px; line-height: 56px; text-align: center; padding: 0 24px; border-radius: 28px; background: var(--soft); color: var(--ac); font-size: 18px; font-weight: 700; white-space: nowrap; flex: none; }
 .toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--tx); color: var(--bg); padding: 16px 32px; border-radius: 30px; font-size: 20px; font-weight: 700; z-index: 9; max-width: 900px; }
