@@ -175,7 +175,7 @@ async function boot() {
   window.addEventListener('resize', fit);
   ['touchstart', 'mousedown', 'click'].forEach((t) => document.addEventListener(t, (e) => {
     N.lastTouch = Date.now(); N.touching = t !== 'click';
-    const p = e.changedTouches ? e.changedTouches[0] : e; // the finger that just came down, not one already resting // where a sheet opened by this tap grows from
+    const p = e.changedTouches ? e.changedTouches[0] : e; // where a sheet opened by this tap grows from: the finger that just came down, not one already resting
     if (p && p.clientX != null && t !== 'click') { N.tapX = p.clientX; N.tapY = p.clientY; N.tapAt = Date.now(); }
   }, true));
   ['touchend', 'touchcancel', 'mouseup'].forEach((t) => document.addEventListener(t, () => { N.lastTouch = Date.now(); N.touching = false; }, true)); // a finger held down is "in use", however long
