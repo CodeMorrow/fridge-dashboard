@@ -295,7 +295,11 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
   pend = pend.filter((p) => !hit(p.ev));
   dropped.forEach((p) => { p.gone = true; });
   const restore = () => { // the views sort by time; a save that failed during the wait isn't drawn again
-    taken.forEach((t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); });
+    const back = (t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); };
+    taken.forEach((t) => { // a copy whose save failed meanwhile: the original goes back instead
+      const f = dropped.filter((p) => p.failed && p.ev === t[1])[0];
+      if (f) f.orig.filter((o) => o[0] === t[0]).forEach(back); else back(t);
+    });
     dropped.forEach((p) => { p.gone = false; });
     pend = pend.concat(dropped.filter((p) => !p.failed));
   };
