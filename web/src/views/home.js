@@ -2,7 +2,7 @@ import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime
 import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
-import { wico, clock, pill, roundBtn, box, openItems, sortedOpen, staleNote } from './shared.js';
+import { wico, clock, pill, roundBtn, box, openItems, sortedOpen, staleNote, attentionNote } from './shared.js';
 import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
 import { eventSheet, dinnerSheet } from './sheets.js';
 import { SEASON_ICONS } from '../season-icons.js';
@@ -99,7 +99,7 @@ export function home(dark) {
     h('div', { class: 'hdr' },
       h('h1', null, 'Next 7 days'),
       S.season && h('span', { class: 'ico season', html: SEASON_ICONS[S.season.id] }), // the holiday's picture, beside the title
-      h('div', { class: 'grow hs', style: 'overflow:hidden;margin-left:16px' }, chips(), staleNote()),
+      h('div', { class: 'grow hs', style: 'overflow:hidden;margin-left:16px' }, chips(), staleNote(), attentionNote()),
       pill('cal', 'Month', () => go('month')),
       pill('cloud', '10-day', () => go('forecast')),
       roundBtn(dark ? 'sun' : 'moon', dark ? 'Switch to light theme' : 'Night mode', () => N.toggleTheme()),
