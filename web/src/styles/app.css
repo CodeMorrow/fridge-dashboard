@@ -242,4 +242,10 @@ svg { flex: none; }
 
 /* a tap should look like something happened, even before the answer arrives */
 .btn:active { opacity: .65; }
-@media (prefers-reduced-motion: reduce) { .caret { animation: none; } #stage, .card { transition: none; } }
+/* sheets grow from the tap (nav.js openSheet sets the origin) while the backdrop fades in; 250 ms ease-out */
+.scrim { animation: fadein .2s ease-out; }
+.scrim.swap { animation: none; }
+.scrim > * { animation: grow .25s ease-out; }
+@keyframes fadein { from { opacity: 0; } }
+@keyframes grow { from { transform: scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } #stage, .card { transition: none; } .scrim, .scrim > * { animation: none; } }
