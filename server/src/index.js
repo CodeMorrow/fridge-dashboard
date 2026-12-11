@@ -3,6 +3,7 @@ import { countdownsFor } from './holidays.js';
 import { createDinners, recentDinners } from './dinners.js';
 import { logProblem } from './log.js';
 import { readFile } from 'node:fs/promises';
+import { statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, normalize, extname, sep } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -53,7 +54,17 @@ const events = !config.ical.length ? createMockEvents(mock.calendar, [...new Set
   : gcal ? createGoogleEvents(gcal, gcalIds, [...gcalIds.keys()], data.refresh) : null;
 if (gcal) { gcal.check(); setInterval(gcal.check, 6 * 36e5).unref(); }
 // Problems a person has to fix, shown on the frame (there are no other alerts, by choice: nothing leaves the house).
-export const attention = () => (gcal && gcal.signedIn() === 'expired' ? ['Google sign-in failed: calendar edits are off'] : []);
+// deploy/backup.sh touches this after every good nightly run (03:30); older than 26 h means last night's run failed or never ran.
+// shortcut: no stamp at all (fresh install, laptop, tests) shows nothing, so a backup timer that never once ran stays silent; add a "never ran" check if that ever happens.
+const BACKUP_STAMP = process.env.BACKUP_STAMP || (process.env.NODE_ENV === 'test' ? '' : here('../data/last-backup'));
+function backupNote() {
+  let age;
+  try { age = Date.now() - statSync(BACKUP_STAMP).mtimeMs; } catch { return null; }
+  if (age <= 26 * 36e5) return null;
+  const days = Math.floor(age / 864e5);
+  return `Nightly backup failed: last good one ${days} day${days === 1 ? '' : 's'} ago`;
+}
+export const attention = () => [gcal && gcal.signedIn() === 'expired' ? 'Google sign-in failed: calendar edits are off' : null, backupNote()].filter(Boolean);
 export const resetEvents = () => events && events.reset && events.reset();
 
 const sendJson = (res, status, body) => {

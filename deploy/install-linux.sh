@@ -143,7 +143,8 @@ ExecStart=$APP_DIR/deploy/backup.sh
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=$BACKUP_DIR
+# server/data: the last-backup stamp the frame's "backup failed" note reads.
+ReadWritePaths=$BACKUP_DIR $APP_DIR/server/data
 UNIT
 cat > "/etc/systemd/system/$SVC-backup.timer" <<UNIT
 [Unit]
