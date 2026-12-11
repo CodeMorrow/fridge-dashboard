@@ -224,6 +224,10 @@ test('floating times and unknown zone names are read in their own zone (or Chica
   const weekly = run('tz-unknown', '2026-10-30', '2026-11-13').filter((e) => e.title === 'Floating weekly 8am').map((e) => e.start);
   assert.deepEqual(weekly, ['2026-10-30T13:00:00.000Z', '2026-11-06T14:00:00.000Z', '2026-11-13T14:00:00.000Z']); // DST applied to wall-clock series
   assert.equal(new Date(wallToUtc(2026, 11, 1, 1, 30, 0, 'America/Chicago')).toISOString().slice(0, 13), '2026-11-01T06'); // ambiguous hour: resolves, does not throw
+  assert.equal(new Date(wallToUtc(2027, 3, 14, 2, 30, 0, 'America/Chicago')).toISOString(), '2027-03-14T08:30:00.000Z'); // skipped hour: 3:30 AM CDT, as Google shows
+  assert.equal(new Date(wallToUtc(2027, 3, 14, 1, 59, 0, 'America/Chicago')).toISOString(), '2027-03-14T07:59:00.000Z'); // just before: CST
+  assert.equal(new Date(wallToUtc(2027, 3, 14, 3, 0, 0, 'America/Chicago')).toISOString(), '2027-03-14T08:00:00.000Z'); // just after: CDT
+  assert.equal(new Date(wallToUtc(2027, 3, 28, 2, 30, 0, 'Europe/London')).toISOString(), '2027-03-28T01:30:00.000Z'); // another zone's gap
 });
 
 test('a cancelled single instance of a series is hidden; the rest of the series stays', () => {
