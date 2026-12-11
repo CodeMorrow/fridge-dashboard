@@ -18,7 +18,7 @@ const rnd = (x) => (x == null ? null : Math.round(x)); // a missing value stays 
 export const EMPTY_WEATHER = { current: { temp: null, code: 0, text: '', hi: null, lo: null }, daily: [], hourly: [] };
 
 export function weatherUrl({ lat, lon }) {
-  return 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
+  return 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(2) + '&longitude=' + lon.toFixed(2) + // about 1 km: the forecast is no sharper, and the house's exact spot stays home
     '&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code' +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset' +
     '&temperature_unit=fahrenheit&timezone=America%2FChicago&forecast_days=10';

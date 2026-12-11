@@ -641,7 +641,7 @@ test('nws: the fetch path looks the grid up once, only follows NWS URLs, and loo
     resetNws();
     const a = await fetchNws({ lat: 41.2565, lon: -95.9345 });
     await fetchNws({ lat: 41.2565, lon: -95.9345 });
-    assert.equal(calls.filter((u) => u.includes('/points/41.2565,-95.9345')).length, 1); // 4 decimals, looked up once
+    assert.equal(calls.filter((u) => u.includes('/points/41.26,-95.93')).length, 1); // 2 decimals (about 1 km), looked up once
     assert.deepEqual(a.daily['2026-11-24'], { lo: 26, nIcon: 'moon', pop: 0 }); // night only: no hi, no day icon; frost reads as a clear night
     assert.equal(a.daily['2026-11-25'].icon, 'sun');
     mode = 'fail';
@@ -666,4 +666,9 @@ test('foldShared: one event on two or three people\'s calendars shows once and l
   assert.deepEqual(out[0].also, [{ calendar: 'John', uid: undefined, rid: null }, { calendar: 'Mary', uid: undefined, rid: null }]); // the other copies, for edits
   const [m] = foldShared([ev('a', 'Family', { notes: 'Bring forms' }), ev('b', 'John', { location: 'Example Dental', notes: '#countdown' })]);
   assert.deepEqual([m.location, m.notes], ['Example Dental', 'Bring forms\n\n#countdown']); // nothing from the second copy is lost
+});
+
+test('weather: Open-Meteo gets the coordinates to 2 decimals (about 1 km), not the house\'s exact spot', async () => {
+  const { weatherUrl } = await import('../src/adapters/weather.js');
+  assert.match(weatherUrl({ lat: 41.256537, lon: -95.934502 }), /latitude=41\.26&longitude=-95\.93&/);
 });
