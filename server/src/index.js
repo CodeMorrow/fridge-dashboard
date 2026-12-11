@@ -243,7 +243,7 @@ export const headsUpFor = (today) => (new Date(today + 'T00:00:00Z').getUTCDay()
 const STATE_MS = 6000;
 const answered = new Set();
 export const capped = (key, p, empty, ms = STATE_MS) => {
-  const mine = p.then((r) => { answered.add(key); return r; });
+  const mine = p.then((r) => { if (r.at) answered.add(key); return r; }); // a failure (at: null) is not an answer: the next poll is capped again
   if (answered.has(key)) return mine;
   let t;
   const late = new Promise((r) => { t = setTimeout(r, ms, { value: empty, stale: true, at: null }); });
