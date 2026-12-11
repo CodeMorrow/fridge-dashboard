@@ -67,14 +67,17 @@ test('"all" on a series is not drawn ahead: it waits for the feed', async () => 
   assert.deepEqual(sent, ['PATCH Dentist']);
 });
 
-test('a save the feed never shows stops being drawn after 2 minutes; the pulse lasts only its 600 ms', async () => {
+test('a save the feed never shows stops being drawn after 6 minutes (past the server\'s 5 min feed cache); the pulse lasts only its 600 ms', async () => {
   await saveEvent('POST', Object.assign({}, add), []);
   const ev = S.st.calendar.events.find((e) => e.title === 'Piano');
   const real = Date.now;
   try {
     Date.now = () => real() + 1001;
     assert.equal(pulse(ev), '');
-    Date.now = () => real() + 120001;
+    Date.now = () => real() + 5 * 60000; // still held while the server may serve a feed from before the save
+    await refresh();
+    assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15', 'Piano 16:00']);
+    Date.now = () => real() + 6 * 60000 + 1;
     await refresh();
     assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15']);
   } finally { Date.now = real; }
@@ -228,4 +231,13 @@ test('calendar writes wait 90 s, not the usual 25 s: a slow Google save that suc
   await new Promise((r) => setTimeout(r, 20)); // the Undo wait, then the DELETE
   assert.equal(globalThis.XMLHttpRequest.last.method, 'DELETE');
   assert.equal(globalThis.XMLHttpRequest.last.timeout, 90000);
+});
+
+test('a delete stays hidden while a lagging feed still has the event, until the feed drops it', async () => {
+  await removeEvent(S.st.calendar.events[0], null, [S.st.calendar.events], 0);
+  await refresh(); // the feed still has Dentist
+  assert.deepEqual(titles(S.st.calendar.events), []);
+  feed = []; await refresh(); // the feed caught up: nothing left to hide
+  feed = [dentist]; await refresh(); // the same event back in the feed later (say, restored in Google) shows again
+  assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15']);
 });

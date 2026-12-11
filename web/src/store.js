@@ -231,7 +231,8 @@ export function remove(list, id, ms = UNDO_MS) {
 }
 
 // Calendar edits (/api/events). A saved event shows at once (it pulses: see theme.js pulse) and stays on screen until the feed has
-// it (about 1 s on Google) or for 2 minutes; the event it replaces stays hidden as long. A failed save rolls back with a toast.
+// it (about 1 s on Google, but its iCal feed can lag) or for HOLD_MS; the event it replaces stays hidden as long. A deleted event stays
+// hidden the same way. HOLD_MS outlasts the server's 5 min feed cache, so a lagging feed can't flip a change back meanwhile. A failed save rolls back with a toast.
 // A new time for a whole series ("all") changes days that aren't drawn here: that one still waits for the feed.
 // One edit is several Google calls in a row (up to 10 s each, per copy of a shared event): the page waits up to 90 s, not the
 // usual 25 s, so a slow save that then succeeds is not rolled back with "Couldn't save" (a retry would add a duplicate). The event is already on screen meanwhile.
@@ -240,7 +241,8 @@ const evFail = (e, what) => toast(/503/.test(e.message) ? "Calendar edits aren't
 let calV = 0;
 export const calVersion = () => calV; // bumped after a calendar edit: the month view reads its events again
 const forgetMonths = () => { calV++; for (const k in mc) delete mc[k]; };
-let pend = [];
+const HOLD_MS = 6 * 60000;
+let pend = [], hidden = []; // hidden: deletes the feed may still show ({ hit, at })
 // b is the saved copy; a feed event folded from several calendars (data.js foldShared) lists them all in `calendars`
 const sameEv = (a, b) => a.title === b.title && (a.calendars || [a.calendarName]).indexOf(b.calendarName) >= 0 && !!a.allDay === !!b.allDay && Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
 const sameId = (a, b) => !!a.uid && a.uid === b.uid && a.calendarName === b.calendarName && (a.rid || null) === (b.rid || null);
@@ -249,9 +251,10 @@ export function overlay(events) {
   const t = Date.now();
   // a shared event moved to one person is done only when the feed no longer shows it shared (the old copies are deleted)
   const done = (e, p) => sameEv(e, p.ev) && !(p.old && p.old.calendars && !p.ev.calendars && e.calendars);
-  pend = pend.filter((p) => t - p.at < 120000 && !events.some((e) => done(e, p)));
-  if (!pend.length) return events;
-  return events.filter((e) => !pend.some((p) => p.old && sameId(e, p.old))).concat(pend.map((p) => p.ev));
+  pend = pend.filter((p) => t - p.at < HOLD_MS && !events.some((e) => done(e, p)));
+  hidden = hidden.filter((d) => t - d.at < HOLD_MS && events.some(d.hit)); // gone from the feed: nothing left to hide
+  if (!pend.length && !hidden.length) return events;
+  return events.filter((e) => !pend.some((p) => p.old && sameId(e, p.old)) && !hidden.some((d) => d.hit(e))).concat(pend.map((p) => p.ev));
 }
 // `arrays` are the event lists on screen (as for removeEvent); `old` is the event being changed (none for an add).
 export async function saveEvent(method, body, arrays, old) {
@@ -290,7 +293,7 @@ export async function saveEvent(method, body, arrays, old) {
     emit('local');
   }
   try { await write(() => req(method, '/api/events', body, EVENT_MS)); } catch (e) { if (undo) { undo(); forgetMonths(); emit('local'); } evFail(e, 'save ' + body.title); return; } // a month read meanwhile holds the failed event
-  if (held) held.at = Date.now(); // the 2 min wait for the feed starts once Google has the change, however slow the save was
+  if (held) held.at = Date.now(); // the wait for the feed (HOLD_MS) starts once Google has the change, however slow the save was
   forgetMonths();
   toast('Saved ' + body.title);
 }
@@ -325,7 +328,7 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
       clearTimeout(timer);
       if (bar) bar.close();
       release();
-      try { await write(() => req('DELETE', '/api/events', body, EVENT_MS)); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title); emit('local'); }
+      try { await write(() => req('DELETE', '/api/events', body, EVENT_MS)); hidden.push({ hit, at: Date.now() }); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title); emit('local'); }
       resolve();
     };
     if (!ms) return commit();
