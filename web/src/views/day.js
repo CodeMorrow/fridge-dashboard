@@ -51,7 +51,7 @@ export function day() {
     const done = (ev, failed) => { p.loading = false; p.at = failed ? Date.now() - 270000 : Date.now(); p.events = ev; p.failed = failed; if (N.params === p) N.render(); };
     calendar(k, k).then((ev) => done(ev, false), () => done(p.events, true)); // a failed first read keeps the home's events
   }
-  const events = p.events || (p.from && p.from.events) || S.st.calendar.events; // the month's or home's events until the day's own arrive
+  const events = p.events || (p.from && !p.from.failed && p.from.events) || S.st.calendar.events; // the month's (if it loaded) or home's events until the day's own arrive
   const { boxes, allDay, h0, h1 } = dayLayout(events, k);
   const pct = (m) => ((m - h0) / (h1 - h0)) * 100 + '%';
   const nowMin = k === today ? minutesOf(now()) : k < today ? 1440 : -1;
@@ -62,12 +62,12 @@ export function day() {
   const arrays = [events, p.from && p.from.events]; // an edit shows at once here and on the month it came from
   const open = (e) => () => eventSheet(e, null, arrays);
   const step = (n) => () => go('day', { k: addKey(k, n), from: p.from });
-  // as the day sheet did: holiday picture and team logos after the date; game tags in team colors, or the holiday tint for today on a holiday
+  // holiday picture and team logos after the date; a game's tag in team colors, or the holiday tint for today on a holiday (as on the week card)
   const g = games(events)[k] || [], tint = teamTint(g, k === today), hol = holidayIdFor(k);
   return h('div', { class: 'screen' },
     h('div', { class: 'hdr' },
       roundBtn('left', 'Previous day', step(-1)),
-      h('h1', null, longDate(k)),
+      h('h1', { style: 'min-width:0;overflow:hidden;text-overflow:ellipsis' }, longDate(k)), // the one thing that gives way when the row is full (a long date, logos and the load warning)
       hol && h('span', { class: 'ico dhol', html: SEASON_ICONS[hol] }),
       g.map((id) => gameLogo(id, 'hl')),
       k === today ? h('span', { class: 'chip soft' }, 'Today') : pill(null, 'Today', () => go('day', { k: keyOf(now()), from: p.from })), // read the clock at the tap
@@ -84,7 +84,7 @@ export function day() {
             const when = fmtTime(new Date(x.e.start)) + ' – ' + fmtTime(new Date(x.e.end));
             return h('button', { class: pa.class, type: 'button', onclick: open(x.e), 'aria-label': (isGame(x.e) ? gameTag(x.e.team) + ', ' : '') + x.e.title + ', ' + when,
               style: (pa.style ? pa.style + ';' : '') + 'top:' + pct(x.top) + ';height:' + ((x.v - x.top) / (h1 - h0)) * 100 + '%;left:' + (x.col / x.cols) * 100 + '%;width:' + 100 / x.cols + '%' },
-              isGame(x.e) && h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.e.team]) : null }, gameTag(x.e.team)),
+              isGame(x.e) && g.indexOf(x.e.team) >= 0 && h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.e.team]) : null }, gameTag(x.e.team)),
               h('b', null, x.e.title), h('span', { class: 'mu' }, when)); }),
           nowMin >= h0 && nowMin <= h1 && k === today && h('div', { class: 'nowl', style: 'top:' + pct(nowMin) }))),
       h('div', { class: 'vs', style: 'width:300px;flex:none;--g:12px' },
