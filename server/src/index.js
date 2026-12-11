@@ -38,7 +38,7 @@ export function lastGood(load, log = console.error) {
 const profiles = lastGood(() => loadJson('../displays.json'));
 const mock = await loadJson('../mock/state.json');
 // Team feeds are read once at start (a bad "teams" list stops the server with a clear message); changing them needs a restart.
-const data = createData({ ...config, teams: teamFeeds(await profiles()) }, mock);
+const data = createData({ ...config, teams: teamFeeds(await profiles().catch((e) => { console.error(e.message); process.exit(1); })) }, mock); // one line, no stack trace
 // Sample data pins "now" to the sample week; with any live source (or MOCK_NOW=real) the real clock is used.
 const MOCK_NOW = process.env.MOCK_NOW ?? (data.live || config.todoist ? 'real' : '2026-10-21T07:42:00-05:00');
 // Lists: Todoist when configured, otherwise in-memory sample lists (shared by every display, reset on restart).
