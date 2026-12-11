@@ -102,11 +102,10 @@ try {
   // ---------- groceries list: grouped by store, instant response, keyboard, edit sheet
   await open('/?view=list&list=groceries');
   ok('list: one header per store', (await ev(`[...document.querySelectorAll('.ghead .lab')].map((x) => x.textContent).join('|')`)) === "Hy-Vee|Costco|Trader Joe's");
-  ok('list: no "checked today" pill while the first checked item is in view', (await ev(`document.querySelector('.donecue').style.display`)) === 'none');
+  ok('list: the header shows the count left and a "checked today" pill, not a pill over the list', (await ev(`(() => { const p = document.querySelector('.hdr .pillb'); return !!p && p.textContent === '3 checked today ↓' && !document.querySelector('.hdr .mu').textContent.includes('·') && !document.querySelector('.card .pillb'); })()`)));
   await ev(`(() => { const sc = document.querySelector('.js-scroll'); sc.style.flex = 'none'; sc.style.height = '300px'; sc.dispatchEvent(new Event('scroll')); })()`); // a longer list: the checked items drop out of view
-  ok('list: with the checked items out of view, a pill at the bottom says so', (await ev(`(() => { const c = document.querySelector('.donecue'); return c.offsetParent !== null && c.textContent === '3 checked today ↓'; })()`)));
-  await ev(`document.querySelector('.donecue').click()`); await wait(`document.querySelector('.donecue').style.display === 'none'`, 'cue gone after the scroll');
-  ok('list: the pill scrolls to the checked items and then hides', (await ev(`(() => { const sc = document.querySelector('.js-scroll'), r = sc.getBoundingClientRect(), d = [...sc.querySelectorAll('.lrow')].find((x) => x.querySelector('.name.done')).getBoundingClientRect(); return sc.scrollTop > 0 && d.top >= r.top && d.bottom <= r.bottom + 1; })()`)));
+  await ev(`document.querySelector('.hdr .pillb').click()`); await wait(`document.querySelector('.js-scroll').scrollTop > 0`, 'list scrolled');
+  ok('list: the header pill scrolls to the checked items', (await ev(`(() => { const sc = document.querySelector('.js-scroll'), r = sc.getBoundingClientRect(), d = [...sc.querySelectorAll('.lrow')].find((x) => x.querySelector('.name.done')).getBoundingClientRect(); return sc.scrollTop > 0 && d.top >= r.top && d.bottom <= r.bottom + 1; })()`)));
   ok('list: store names keep their capitalisation', (await ev(`getComputedStyle(document.querySelector('.ghead .lab')).textTransform`)) === 'none');
   const t = await ev(`(async () => { const row = [...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')); const t0 = performance.now(); row.click(); while (performance.now() - t0 < 1000) { if ([...document.querySelectorAll('.done')].some((x) => x.textContent === 'Eggs')) return performance.now() - t0; await new Promise((r) => setTimeout(r, 10)); } return -1; })()`);
   ok('list: a tap shows on screen within 300 ms', t >= 0 && t < 300, Math.round(t) + ' ms');
@@ -144,6 +143,7 @@ try {
   ok('columns layout: one column per store', (await ev(`document.querySelectorAll('.col').length`)) === 3);
   await open('/?view=list&list=todos&layout=agenda');
   ok('agenda layout groups to-dos by due date', (await ev(`[...document.querySelectorAll('.ghead .lab')].map((x) => x.textContent).slice(0, 2).join('|')`)) === 'Today|Tomorrow');
+  ok('agenda: no due chip under Today and Tomorrow (the heading says it), later dated sections keep theirs', (await ev(`(() => { const out = {}; let lab = null; for (const el of document.querySelectorAll('.js-scroll > *')) { if (el.classList.contains('ghead')) lab = el.querySelector('.lab').textContent; else if (el.classList.contains('lrow') && !el.querySelector('.name.done')) (out[lab] = out[lab] || []).push(!!el.querySelector('.due')); } return !out.Today.some(Boolean) && !out.Tomorrow.some(Boolean) && Object.keys(out).filter((l) => l !== 'Today' && l !== 'Tomorrow' && l !== 'No date').every((l) => out[l].every(Boolean)); })()`)));
 
   // ---------- long lists scroll and keep their place
   for (let i = 1; i <= 30; i++) await fetch(base + '/api/lists/todos/items', { method: 'POST', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ content: 'Extra to-do ' + i }) });
