@@ -357,7 +357,9 @@ try {
   await clickText('Done', '.key'); await wait(`(document.querySelector('.sheet .input') || {}).textContent === 'Yoga'`, 'add sheet again');
   await clickText('John', '.sheet .chip2');
   await ev(`document.querySelector('[aria-label="Start later"]').click()`); await ev(`document.querySelector('[aria-label="End later"]').click()`);
+  await ev(`window.__pulsed = false; new MutationObserver(() => { if (document.querySelector('.nrow.pulse')) window.__pulsed = true; }).observe(document.body, { subtree: true, childList: true, attributes: true })`);
   await clickText('Save', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Thursday, October 22'`, 'back on the day sheet');
+  ok('calendar: the new event is on the day sheet at once and pulses', (await ev(`window.__pulsed && [...document.querySelectorAll('.sheet .nrow')].some((r) => r.textContent.includes('Yoga'))`)));
   const yoga = await until(() => find22('Yoga'), 10000, 'Yoga on the server');
   ok('calendar: Save adds the event on John\'s calendar, 9:15 to 10:30 CDT', yoga.calendarName === 'John' && !yoga.allDay && Date.parse(yoga.start) === Date.parse('2026-10-22T09:15:00-05:00') && Date.parse(yoga.end) === Date.parse('2026-10-22T10:30:00-05:00'), JSON.stringify(yoga));
   await openThu();
