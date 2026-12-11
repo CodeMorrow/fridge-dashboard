@@ -145,3 +145,32 @@ test('an add that the feed folds into a shared event (listed under another calen
   await refresh();
   assert.deepEqual(who(S.st.calendar.events), ['Dentist 12:15 Family', 'Piano 16:00 Family']);
 });
+
+// Two quick edits whose answers come back in the given order: `results` is [first ok?, second ok?].
+async function twoEdits(order, results) {
+  const real = globalThis.fetch, wait = [];
+  globalThis.fetch = (url, init = {}) => (init.method === 'PATCH' ? new Promise((r) => wait.push(r)) : real(url, init));
+  const answer = (i) => wait[i](new Response(results[i] ? '{"ok":true}' : '{"error":"nope"}', { status: results[i] ? 200 : 500 }));
+  const a = saveEvent('PATCH', edit({ start: T('14:00'), end: T('15:00') }), [], dentist);
+  const b = saveEvent('PATCH', edit({ start: T('15:00'), end: T('16:00') }), [], S.st.calendar.events[0]);
+  for (const i of order) { answer(i); await (i ? b : a); }
+  globalThis.fetch = real;
+  return titles(S.st.calendar.events);
+}
+
+test('out of order: the first edit fails after the second saved: the second stays, the original does not come back', async () => {
+  assert.deepEqual(await twoEdits([1, 0], [false, true]), ['Dentist 15:00']);
+  feed = [Object.assign({}, dentist, { start: T('15:00'), end: T('16:00') })];
+  await refresh(); // the feed catches up: nothing left waiting for the next test
+});
+test('out of order: both fail, the first one last: the original is back', async () => {
+  assert.deepEqual(await twoEdits([1, 0], [false, false]), ['Dentist 12:15']);
+});
+test('in order: the first fails, then the second fails too: the original is back, not the first edit', async () => {
+  assert.deepEqual(await twoEdits([0, 1], [false, false]), ['Dentist 12:15']);
+});
+test('in order: the first saved, the second fails: the first edit shows', async () => {
+  assert.deepEqual(await twoEdits([0, 1], [true, false]), ['Dentist 14:00']);
+  feed = [Object.assign({}, dentist, { start: T('14:00'), end: T('15:00') })];
+  await refresh();
+});

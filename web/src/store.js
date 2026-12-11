@@ -256,19 +256,25 @@ export async function saveEvent(method, body, arrays, old) {
     ev.calendarName = old ? body.to || old.calendarName : body.calendar;
     if (!old || ev.calendarName !== old.calendarName) delete ev.calendars; // a shared event moved to one person
     const prev = old && pend.filter((x) => x.ev === old)[0]; // editing an edit still waiting for the feed: it replaces that one
-    const p = { ev, old: prev ? prev.old : old, at: Date.now() };
-    if (prev) pend = pend.filter((x) => x !== prev);
+    const p = { ev, old: prev ? prev.old : old, prev, at: Date.now() };
+    if (prev) { prev.next = p; pend = pend.filter((x) => x !== prev); }
     const lists = [S.st.calendar.events].concat(arrays || []).filter((a, i, all) => a && all.indexOf(a) === i);
     const taken = [];
     lists.forEach((a) => {
       if (old) for (let i = a.length - 1; i >= 0; i--) if (sameId(a[i], old)) taken.push([a, a.splice(i, 1)[0]]);
       a.push(ev); // the views sort by time
     });
+    p.orig = prev ? prev.orig : taken; // the copies as the feed had them, before any of these edits
     pend.push(p);
     undo = () => {
-      pend = pend.filter((x) => x !== p).concat(prev ? [prev] : []);
+      // a later edit already replaced this one (each sends the whole event): nothing on screen to take back
+      if (p.next) { p.failed = true; return; }
+      let q = prev;
+      while (q && q.failed) q = q.prev; // back to the last edit that didn't fail, else the feed's own copy
+      pend = pend.filter((x) => x !== p).concat(q ? [q] : []);
       lists.forEach((a) => { const i = a.indexOf(ev); if (i >= 0) a.splice(i, 1); });
-      taken.forEach((t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); });
+      if (q) q.next = null;
+      (q ? lists.map((a) => [a, q.ev]) : p.orig).forEach((t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); });
     };
     emit('local');
   }
