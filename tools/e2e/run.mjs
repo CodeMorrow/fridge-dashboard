@@ -331,6 +331,11 @@ try {
   ok('an event sheet closes itself after the idle time', (await ev(`!document.querySelector('.scrim')`)));
 
   // ---------- typing is not thrown away after the normal idle time
+  await open('/?view=keyboard&list=groceries&text=Mom');
+  for (const k of ["'", 's']) await clickText(k, '.key');
+  await ev(`document.querySelector('.key[aria-label="Space"]').click()`);
+  for (const k of ['r', 'e', '-', 'o']) await clickText(k, '.key');
+  ok("keyboard: apostrophe and hyphen on the letters layer", (await ev(`document.querySelector('.field .txt').textContent`)) === "Mom's re-o");
   await open('/?idle=2&view=keyboard&list=groceries&text=Mil');
   await sleep(3500); // past the 2 s idle limit of other views, inside the keyboard's 3x
   ok('keyboard: a typed draft survives the normal idle time', (await ev(`!!document.querySelector('.kbd') && document.querySelector('.field .txt').textContent === 'Mil'`)));

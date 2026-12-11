@@ -3,7 +3,7 @@ import { S, addItem } from '../store.js';
 import { N, go } from '../nav.js';
 import { ico, clock, pill, openItems } from './shared.js';
 
-const LETTERS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+const LETTERS = ['qwertyuiop', "asdfghjkl'", 'zxcvbnm']; // ' after L as on a phone, so "Mom's" needs no layer switch
 const SYMBOLS = ['1234567890', '-/:;()$&@"', ".,?!'"];
 
 // Built-in on-screen keyboard: the Android keyboard may not appear on the frame (verified in Phase 5).
@@ -65,7 +65,7 @@ export function keyboard() {
     h('div', { class: 'grow' }),
     h('div', { class: 'kbd none' },
       mk(rows[0]),
-      mk(rows[1], sym ? 0 : 60),
+      mk(rows[1], sym ? 0 : 30),
       h('div', { class: 'krow' },
         h('button', { class: 'btn key alt' + (shift && !sym ? ' on' : ''), type: 'button', style: 'flex:1.5 1 0', 'aria-label': 'Shift', onclick: () => { P.shift = !shift; N.render(); } }, ico('shift', 30, 2.2)),
         rows[2].split('').map(key),
@@ -73,6 +73,7 @@ export function keyboard() {
       h('div', { class: 'krow' },
         h('button', { class: 'btn key alt', type: 'button', style: 'flex:1.5 1 0', onclick: () => { P.sym = !sym; N.render(); } }, sym ? 'ABC' : '123'),
         h('button', { class: 'btn key', type: 'button', style: 'flex:6 1 0', 'aria-label': 'Space', onclick: () => text && text.slice(-1) !== ' ' && type(' ') }),
+        !sym && h('button', { class: 'btn key alt', type: 'button', style: 'flex:1 1 0', onclick: () => type('-') }, '-'), // the 123 layer has its own
         h('button', { class: 'btn key alt', type: 'button', style: 'flex:1 1 0', onclick: () => type('.') }, '.'),
         h('button', { class: 'btn key go', type: 'button', style: 'flex:2.5 1 0', onclick: submit }, P.goLabel || 'Add'))));
 }
