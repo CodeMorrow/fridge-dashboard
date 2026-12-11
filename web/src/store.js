@@ -72,7 +72,7 @@ export async function refresh() {
   emit('bg');
 }
 // after any write settles, re-read the server's truth (a repeating task, a failed save and so on)
-function refreshSoon() {
+export function refreshSoon() {
   if (rt) clearTimeout(rt);
   rt = setTimeout(() => { rt = null; if (refreshing) again = true; else refresh(); }, 900);
   if (rt && rt.unref) rt.unref(); // Node (tests): don't keep the process alive

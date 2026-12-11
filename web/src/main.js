@@ -5,7 +5,7 @@ import './styles/app.css';
 import { h, keyOf, clockParts, parts } from './util.js';
 import { shouldReload, healthRetryMs, idleLimitMs } from './reload.js';
 import { req } from './api.js';
-import { S, now, init, refresh, subscribe } from './store.js';
+import { S, now, init, refresh, refreshSoon, subscribe } from './store.js';
 import { N, go, closeSheet } from './nav.js';
 import { wantDark, applyTheme, games } from './theme.js';
 import { seasonFor, SEASONS } from './season.js';
@@ -128,8 +128,9 @@ function tick() {
     applyTheme(stage, dark);
     if (N.view === 'home' || N.view === 'night') render();
     // and read the new day's data now, not at the next minute's poll: the week's 7th day, countdowns, the trash chip, tonight's
-    // dinner; its redraw also moves the Today mark on the Day and Month views (softRender, never while typing)
-    refresh().catch((e) => console.error('refresh failed', e));
+    // dinner; its redraw also moves the Today mark on the Day and Month views (softRender, never while typing). refreshSoon: a poll
+    // already in flight (it may predate midnight) is read again after it, not skipped
+    refreshSoon();
   }
   if (Q.get('view') && !Q.get('idle')) return; // demo mode: stay put
   if (N.sheetEl && idleFor() > IDLE_MS) closeSheet(); // a forgotten detail sheet must not sit over the dashboard
