@@ -113,7 +113,7 @@ test('deleting an edit still waiting for the feed: it stays gone; Undo brings th
   const p = removeEvent(pending, null, [S.st.calendar.events], 50);
   assert.deepEqual(titles(S.st.calendar.events), []);
   await p;
-  feed = [];
+  feed = []; // the feed has the delete: the pending 14:00 copy is not drawn again (a lagging feed shows the 12:15 original, as any delete does)
   await refresh();
   assert.deepEqual(titles(S.st.calendar.events), []);
   // Undo path: the toast's button
@@ -137,4 +137,11 @@ test('a failed save also drops the month cache (a month read during the write ho
   const v = calVersion();
   await saveEvent('POST', Object.assign({}, add), []);
   assert.equal(calVersion(), v + 1);
+});
+
+test('an add that the feed folds into a shared event (listed under another calendar) ends its overlay: no second copy', async () => {
+  await saveEvent('POST', Object.assign({}, add, { calendar: 'John' }), []);
+  feed = [dentist, Object.assign({ calendarName: 'Family', calendars: ['Family', 'John'], uid: 'u9', rid: null }, add)];
+  await refresh();
+  assert.deepEqual(who(S.st.calendar.events), ['Dentist 12:15 Family', 'Piano 16:00 Family']);
 });

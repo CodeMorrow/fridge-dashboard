@@ -238,7 +238,8 @@ let calV = 0;
 export const calVersion = () => calV; // bumped after a calendar edit: the month view reads its events again
 const forgetMonths = () => { calV++; for (const k in mc) delete mc[k]; };
 let pend = [];
-const sameEv = (a, b) => a.title === b.title && a.calendarName === b.calendarName && !!a.allDay === !!b.allDay && Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
+// b is the saved copy; a feed event folded from several calendars (data.js foldShared) lists them all in `calendars`
+const sameEv = (a, b) => a.title === b.title && (a.calendars || [a.calendarName]).indexOf(b.calendarName) >= 0 && !!a.allDay === !!b.allDay && Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
 const sameId = (a, b) => !!a.uid && a.uid === b.uid && a.calendarName === b.calendarName && (a.rid || null) === (b.rid || null);
 // Lays the saves still waiting for the feed over a list of events from the server.
 export function overlay(events) {
