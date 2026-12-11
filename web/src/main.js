@@ -127,6 +127,9 @@ function tick() {
     S.season = seasonToday();
     applyTheme(stage, dark);
     if (N.view === 'home' || N.view === 'night') render();
+    // and read the new day's data now, not at the next minute's poll: the week's 7th day, countdowns, the trash chip, tonight's
+    // dinner; its redraw also moves the Today mark on the Day and Month views (softRender, never while typing)
+    refresh().catch((e) => console.error('refresh failed', e));
   }
   if (Q.get('view') && !Q.get('idle')) return; // demo mode: stay put
   if (N.sheetEl && idleFor() > IDLE_MS) closeSheet(); // a forgotten detail sheet must not sit over the dashboard
