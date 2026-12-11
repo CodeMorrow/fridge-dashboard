@@ -11,6 +11,7 @@ import { createData } from './data.js';
 import { createMockLists, createTodoistLists } from './lists.js';
 import { createTodoist } from './adapters/todoist.js';
 import { createGcal } from './adapters/gcal.js';
+import { EMPTY_WEATHER } from './adapters/weather.js';
 import { createMockEvents, createGoogleEvents, updateCopies, removeCopies } from './events.js';
 import { keyOf, addKey } from './tz.js';
 
@@ -47,8 +48,12 @@ export const resetLists = () => lists.reset && lists.reset();
 // Google with a live one, if signed in (each person's Google calendar ID comes from their secret iCal address); otherwise none.
 const peopleNames = [...new Set(Object.values(await profiles()).flatMap((p) => (Array.isArray(p.people) ? p.people : []).map((x) => (x && typeof x.calendar === 'string' ? x.calendar.trim().toLowerCase() : null)).filter(Boolean)))];
 const gcalIds = new Map(config.ical.filter((c) => peopleNames.includes(c.name.toLowerCase())).map((c) => [c.name, googleCalendarId(c.url)]).filter(([, id]) => id));
+const gcal = config.ical.length && config.google ? createGcal(config.google) : null;
 const events = !config.ical.length ? createMockEvents(mock.calendar, [...new Set(mock.calendar.events.map((e) => e.calendarName))].filter((n) => peopleNames.includes(n.toLowerCase())))
-  : config.google ? createGoogleEvents(createGcal(config.google), gcalIds, [...gcalIds.keys()], data.refresh) : null;
+  : gcal ? createGoogleEvents(gcal, gcalIds, [...gcalIds.keys()], data.refresh) : null;
+if (gcal) { gcal.check(); setInterval(gcal.check, 6 * 36e5).unref(); }
+// Problems a person has to fix, shown on the frame (there are no other alerts, by choice: nothing leaves the house).
+export const attention = () => (gcal && gcal.signedIn() === 'expired' ? ['Google sign-in failed: calendar edits are off'] : []);
 export const resetEvents = () => events && events.reset && events.reset();
 
 const sendJson = (res, status, body) => {
@@ -234,6 +239,19 @@ async function sendLogo(res, id) {
 // Read per request by /api/state only, so a malformed MOCK_NOW cannot break other API calls (health included).
 // Trash goes to the curb Tuesday night. Holiday shifts are not handled (shortcut: fixed weekday, add a date list if pickup moves).
 export const headsUpFor = (today) => (new Date(today + 'T00:00:00Z').getUTCDay() === 2 ? [{ label: 'Trash to the curb tonight' }] : []);
+// After a restart a source has nothing cached, so /api/state waits for its upstream (up to 10 s), and the frame gives up at 10 s.
+// Until a source's first answer, past STATE_MS the reply goes out with it empty and stale, and the fetch fills the cache for the next poll.
+// Later reads are not capped: a slow refetch after a write must bring the written data, not an older copy (the frame keeps its own until then).
+const STATE_MS = 6000;
+const answered = new Set();
+export const capped = (key, p, empty, ms = STATE_MS) => {
+  const mine = p.then((r) => { if (r.at) answered.add(key); return r; }); // a failure (at: null) is not an answer: the next poll is capped again
+  if (answered.has(key)) return mine;
+  let t;
+  const late = new Promise((r) => { t = setTimeout(r, ms, { value: empty, stale: true, at: null }); });
+  return Promise.race([mine, late]).finally(() => clearTimeout(t));
+};
+const emptyLists = () => Object.fromEntries(lists.names.map((n) => [n, { viewStyle: 'list', sections: [], items: [] }]));
 const clock = () => {
   const now = MOCK_NOW === 'real' ? new Date().toISOString() : MOCK_NOW;
   return { now, today: keyOf(Date.parse(now)) };
@@ -253,17 +271,17 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
       // The statuses are set when a source is read, so read each one (cached, so cheap): right after a restart they would otherwise say "down" until a display polls.
       // Capped at 3 s: the page's own health check (before the 3 AM reload) gives up at 5 s, and a slow upstream must not look like a dead server.
       await Promise.race([Promise.allSettled([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot()]), new Promise((r) => setTimeout(r, 3000).unref())]);
-      return sendJson(res, 200, { ok: true, upstream: { ...data.status, lists: lists.status() } });
+      return sendJson(res, 200, { ok: true, upstream: { ...data.status, lists: lists.status(), google: gcal ? gcal.signedIn() : 'off' }, attention: attention() });
     }
     if (req.method === 'GET' && pathname === '/api/state') {
       const { now, today } = clock();
-      const [w, c, l, dmap, far] = await Promise.all([data.weather(), data.events(today, addKey(today, 6)), lists.snapshot(), dinners.all().catch((e) => { logProblem('dinners', e); return {}; }),
+      const [w, c, l, dmap, far] = await Promise.all([capped('weather', data.weather(), EMPTY_WEATHER), capped('calendar', data.events(today, addKey(today, 6)), []), capped('lists', lists.snapshot(), emptyLists()), dinners.all().catch((e) => { logProblem('dinners', e); return {}; }),
         // events 30 days out for #countdown entries; if it fails the chips are just the holidays
         // quiet (no health change); and the screen never waits more than 2 s for it, the next poll picks the entries up from the cache
         Promise.race([data.events(today, addKey(today, 30), true).then((r) => r.value, (e) => { logProblem('countdowns', e); return []; }), new Promise((r) => setTimeout(r, 2000, []).unref())])]); // an unreadable dinners file must not take the whole screen down
       return sendJson(res, 200, {
         now, weather: w.value, calendar: { events: c.value }, lists: l.value,
-        dinner: { tonight: dmap[today] ?? null, week: dmap, recent: recentDinners(dmap) }, countdowns: countdownsFor(today, far), headsUp: headsUpFor(today),
+        dinner: { tonight: dmap[today] ?? null, week: dmap, recent: recentDinners(dmap) }, countdowns: countdownsFor(today, far), headsUp: headsUpFor(today), attention: attention(),
         stale: { weather: w.stale, calendar: c.stale, lists: l.stale },
         partial: { calendar: !!c.partial }, // a calendar series was dropped (too slow to expand), so some events may be missing
         // when each source's data was really fetched (null: never) so an out-of-date note can show its true age

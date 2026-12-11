@@ -195,3 +195,15 @@ test('shared copies: a copy whose patch errors but took effect is put back too',
   await assert.rejects(updateCopies(s2, refs, timed('2026-10-22T17:00:00.000Z', '2026-10-22T18:00:00.000Z', { title: 'Dentist 2' })), /google/);
   for (const id of ['one', 'j1']) assert.equal(f.events.find((e) => e.id === id).summary, 'Dentist', id);
 });
+
+test('gcal: check() finds a failed sign-in without waiting for an edit; a later good one clears it; offline changes nothing', async () => {
+  const f = fakeGoogle();
+  let down = false;
+  const g = createGcal({ clientId: 'c', clientSecret: 's', refreshToken: SECRET, fetchFn: (u, i) => (down ? Promise.reject(new Error('offline')) : f.fetch(u, i)) });
+  assert.equal(g.signedIn(), 'unknown');
+  await g.check(); assert.equal(g.signedIn(), 'ok');
+  down = true; await g.check(); assert.equal(g.signedIn(), 'ok'); // unreachable is not expired
+  down = false; f.grant = false; await g.check(); assert.equal(g.signedIn(), 'expired'); // check() never throws
+  down = true; await g.check(); assert.equal(g.signedIn(), 'expired');
+  down = false; f.grant = true; await g.check(); assert.equal(g.signedIn(), 'ok');
+});

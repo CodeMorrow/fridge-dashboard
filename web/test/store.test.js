@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { S, setState, init, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue, find as resolve, findOrGone } from '../src/store.js';
 
 // A small fake of the dashboard server, with delays and failures we control.
-let db, log, fail, failOnce, delay, stateDelay, repeating, n, stateNow, stateUpdatedAt, hang, releaseHang, stateGets, completedDueNull;
+let db, log, extra, fail, failOnce, delay, stateDelay, repeating, n, stateNow, stateUpdatedAt, hang, releaseHang, stateGets, completedDueNull;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 beforeEach(() => {
   db = [{ id: 'a', content: 'Milk', checked: false, sectionId: null }, { id: 'b', content: 'Eggs', checked: false, sectionId: null }];
-  log = []; fail = null; failOnce = null; stateNow = null; stateUpdatedAt = null; hang = false; stateGets = 0; completedDueNull = false; delay = {}; stateDelay = 0; repeating = false; n = 0;
+  log = []; extra = {}; fail = null; failOnce = null; stateNow = null; stateUpdatedAt = null; hang = false; stateGets = 0; completedDueNull = false; delay = {}; stateDelay = 0; repeating = false; n = 0;
   setState({ lists: { groceries: { items: JSON.parse(JSON.stringify(db)) } } });
   toasts.length = 0;
 });
@@ -19,7 +19,7 @@ globalThis.fetch = async (url, init = {}) => {
   const ok = (body, status = 200) => new Response(JSON.stringify(body), { status });
   if (method === 'GET') {
     if (path === '/api/display/fridge') return new Response('{"id":"fridge"}');
-    const snapshot = JSON.stringify({ now: stateNow || new Date().toISOString(), updatedAt: stateUpdatedAt || undefined, lists: { groceries: { items: db } } });
+    const snapshot = JSON.stringify({ now: stateNow || new Date().toISOString(), updatedAt: stateUpdatedAt || undefined, lists: { groceries: { items: db } }, ...extra });
     if (path === '/api/state') stateGets++;
     if (hang) await new Promise((r) => { releaseHang = r; }); // holds the answer until the test lets go
     if (stateDelay) await sleep(stateDelay);
@@ -399,4 +399,16 @@ test('boot refuses a server "now" that gives no clock, and ignores an unreadable
   await init('fridge', 'garbage');
   assert.equal(S.fixedClock, false);
   assert.ok(Math.abs(now().getTime() - Date.now()) < 2000);
+});
+
+test('a section the restarted server has not loaded yet (stale, no asOf) keeps what the page already shows', async () => {
+  await refresh();
+  const had = S.st.lists;
+  extra = { lists: { groceries: { items: [] } }, stale: { lists: true }, asOf: { lists: null } };
+  await refresh();
+  assert.equal(S.st.lists, had);
+  assert.equal(items().length, 2);
+  extra = { lists: { groceries: { items: [] } }, stale: { lists: false }, asOf: { lists: new Date().toISOString() } }; // a real, empty answer is shown
+  await refresh();
+  assert.equal(items().length, 0);
 });

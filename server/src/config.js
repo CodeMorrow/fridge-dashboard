@@ -48,10 +48,19 @@ export function parseTeams(profile, where) {
   return list.map((t) => ({ id: t.id, calendar: t.calendar.trim(), priority: t.priority })).sort((a, b) => a.priority - b.priority);
 }
 
-// Lower-cased calendar name -> team id, from every display profile (the calendar feeds are shared by all displays).
+// The frame's theme reads these colors with no fallback (applyTheme): a missing or non-#rrggbb one would throw on every boot.
+const HEX = /^#[0-9a-f]{6}$/i;
+export function checkColors(profile, where) {
+  const ok = (v) => typeof v === 'string' && HEX.test(v);
+  const pair = (c, what) => { if (!c || !ok(c.light) || !ok(c.dark)) throw new Error(`displays.json "${where}": ${what} needs "light" and "dark" as #rrggbb colors`); };
+  pair(profile.accent, 'accent');
+  for (const id in profile.gameDay || {}) pair(profile.gameDay[id], `gameDay.${id}`);
+}
+
+// Lower-cased calendar name -> team id, from every display profile (the calendar feeds are shared by all displays). Also checks each profile's colors.
 export function teamFeeds(displays) {
   const m = new Map();
-  for (const [where, p] of Object.entries(displays)) for (const t of parseTeams(p, where)) {
+  for (const [where, p] of Object.entries(displays)) for (const t of (checkColors(p, where), parseTeams(p, where))) {
     const k = t.calendar.toLowerCase();
     if (m.has(k) && m.get(k) !== t.id) throw new Error(`displays.json "${where}": teams links one calendar to two different teams across displays`);
     m.set(k, t.id);

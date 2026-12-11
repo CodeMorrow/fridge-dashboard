@@ -575,3 +575,17 @@ test('config: Todoist is all or nothing', () => {
   assert.throws(() => parseTodoist({ TODOIST_TOKEN: 'tok', TODOIST_GROCERIES_ID: '1' }), /together/);
   assert.throws(() => parseTodoist({ TODOIST_TOKEN: 'tok', TODOIST_GROCERIES_ID: 'a b', TODOIST_TODOS_ID: '2' }), /look wrong/);
 });
+
+test('lists: one list failing still dates the snapshot by the lists that loaded (the frame keeps only a never-loaded section)', async () => {
+  resetProblemLog();
+  const f = fakeTodoist();
+  const { lists } = setup(f);
+  const real = f.fetch;
+  f.fetch = (u, i) => (String(u).includes('pg') ? Promise.resolve(new Response('{}', { status: 500 })) : real(u, i));
+  const log = mock.method(console, 'error', () => {});
+  let r;
+  try { r = await lists.snapshot(); } finally { log.mock.restore(); }
+  assert.equal(r.stale, true);
+  assert.ok(r.at > 0, 'at: ' + r.at);
+  assert.deepEqual(r.value.groceries.items, []);
+});

@@ -78,3 +78,10 @@ test('nextUp: a running event over 4 hours is skipped; up to 4 hours it shows; b
   assert.equal(nextUp([longer], new Date('2026-10-21T14:00:00-05:00')), null);
   assert.deepEqual(nextUp([work, party], new Date('2026-10-21T14:00:00-05:00')), { title: 'Party', when: 'now · until 5:00' }); // the long one doesn't hide it
 });
+
+test('attention: a problem from the server shows as a note; none, nothing', async () => {
+  const { attentionNote } = await import('../src/views/shared.js');
+  S.st = { attention: [] }; assert.equal(attentionNote(), null);
+  S.st = {}; assert.equal(attentionNote(), null); // an older server sends none
+  S.st = { attention: ['Google sign-in failed: calendar edits are off'] }; assert.equal(attentionNote().textContent, 'Google sign-in failed: calendar edits are off');
+});
