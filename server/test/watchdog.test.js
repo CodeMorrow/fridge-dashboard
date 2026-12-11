@@ -50,6 +50,7 @@ test('watchdog: a stopped service is not its business', () => {
 
 test('watchdog: checks where the process really listens (wildcard on the loopback, IPv6 in brackets), not the .env', () => {
   assert.deepEqual(run({ answers: [true], listen: '0.0.0.0:9000' }).urls, ['http://127.0.0.1:9000/api/health']);
+  assert.deepEqual(run({ answers: [true], listen: '*:9000' }).urls, ['http://127.0.0.1:9000/api/health']);
   assert.deepEqual(run({ answers: [true], listen: '[::]:9000' }).urls, ['http://127.0.0.1:9000/api/health']);
   assert.deepEqual(run({ answers: [true], listen: '[fd00::5]:8080' }).urls, ['http://[fd00::5]:8080/api/health']);
 });

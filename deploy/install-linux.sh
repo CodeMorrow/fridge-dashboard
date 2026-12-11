@@ -171,6 +171,7 @@ Description=Fridge dashboard hang watchdog
 
 [Timer]
 OnBootSec=2min
+OnActiveSec=2min
 OnUnitActiveSec=5min
 
 [Install]
