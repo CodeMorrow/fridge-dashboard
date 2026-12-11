@@ -59,6 +59,8 @@ test('nextUp: one about to start beats one going on; midnight does not cut the w
   const late = ev('Late show', '2026-10-21T23:00:00-05:00', '2026-10-22T01:00:00-05:00');
   assert.deepEqual(nextUp([late], new Date('2026-10-22T00:30:00-05:00')), { title: 'Late show', when: 'now · until 1:00' });
   assert.deepEqual(nextUp([late], new Date('2026-10-21T21:30:00-05:00')), { title: 'Late show', when: 'in 1 h 30 min' });
+  const toMidnight = ev('Movie', '2026-10-21T22:00:00-05:00', '2026-10-22T00:00:00-05:00'); // end is exclusive: it ends on the 21st
+  assert.deepEqual(nextUp([toMidnight], new Date('2026-10-21T22:30:00-05:00')), { title: 'Movie', when: 'now · until 12:00' });
   const trip = ev('Trip', '2026-10-21T15:00:00-05:00', '2026-10-23T15:00:00-05:00');
   assert.equal(nextUp([trip], new Date('2026-10-22T10:00:00-05:00')), null);
   assert.deepEqual(nextUp([trip], new Date('2026-10-23T10:00:00-05:00')), { title: 'Trip', when: 'now · until 3:00' });

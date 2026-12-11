@@ -1,4 +1,4 @@
-import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, clockParts, cardTimes, gameStarts, dayEntries, cardLines } from '../util.js';
+import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, clockParts, cardTimes, evEndKey, gameStarts, dayEntries, cardLines } from '../util.js';
 import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
@@ -13,7 +13,7 @@ export function nextUp(events, d) {
   const t = d.getTime(), today = keyOf(d), by = (f) => (a, b) => f(a) - f(b);
   const timed = events.filter((x) => !x.allDay && !isGame(x));
   const e = timed.filter((x) => Date.parse(x.start) > t && Date.parse(x.start) - t <= 2 * 36e5).sort(by((x) => Date.parse(x.start)))[0]
-    || timed.filter((x) => Date.parse(x.start) <= t && Date.parse(x.end) > t && keyOf(new Date(x.end)) === today).sort(by((x) => -Date.parse(x.start)))[0];
+    || timed.filter((x) => Date.parse(x.start) <= t && Date.parse(x.end) > t && evEndKey(x) === today).sort(by((x) => -Date.parse(x.start)))[0];
   if (!e) return null;
   const m = Math.ceil((Date.parse(e.start) - t) / 6e4);
   const when = m <= 0 ? 'now · until ' + clockParts(new Date(e.end)).t : 'in ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''));
