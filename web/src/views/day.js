@@ -67,7 +67,7 @@ export function day() {
   return h('div', { class: 'screen' },
     h('div', { class: 'hdr' },
       roundBtn('left', 'Previous day', step(-1)),
-      h('h1', { style: 'min-width:0;overflow:hidden;text-overflow:ellipsis' }, longDate(k)), // the one thing that gives way when the row is full (a long date, logos and the load warning)
+      h('h1', { class: 'cut' }, longDate(k)),
       hol && h('span', { class: 'ico dhol', html: SEASON_ICONS[hol] }),
       g.map((id) => gameLogo(id, 'hl')),
       k === today ? h('span', { class: 'chip soft' }, 'Today') : pill(null, 'Today', () => go('day', { k: keyOf(now()), from: p.from })), // read the clock at the tap

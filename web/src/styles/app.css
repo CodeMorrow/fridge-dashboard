@@ -21,6 +21,7 @@ body { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user
 .hdr { height: 60px; flex: none; display: flex; align-items: center; }
 .hdr > * + * { margin-left: 12px; }
 h1 { margin: 0; font-size: 38px; font-weight: 500; white-space: nowrap; }
+h1.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the Day view's date gives way when the header is full (a long date, logos and the load warning) */
 .clock { font-size: 38px; font-weight: 500; white-space: nowrap; }
 .clock small { font-size: 20px; color: var(--mu); margin-left: 8px; font-weight: 500; }
 
