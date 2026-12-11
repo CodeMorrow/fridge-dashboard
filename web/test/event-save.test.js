@@ -220,3 +220,8 @@ test('a shared event: edit and delete send its other copies (also); once moved t
   assert.equal(moved.calendars, undefined);
   globalThis.fetch = real;
 });
+
+test('calendar writes wait 90 s, not the usual 25 s: a slow Google save that succeeds is not rolled back', async () => {
+  await saveEvent('POST', Object.assign({}, add), []);
+  assert.equal(globalThis.XMLHttpRequest.last.timeout, 90000);
+});
