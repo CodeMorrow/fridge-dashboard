@@ -15,8 +15,9 @@ import { night } from './views/night.js';
 import { month } from './views/month.js';
 import { forecast } from './views/forecast.js';
 import { list } from './views/list.js';
+import { day } from './views/day.js';
 import { keyboard } from './views/keyboard.js';
-import { eventSheet, daySheet, editSheet, dinnerSheet } from './views/sheets.js';
+import { eventSheet, editSheet, dinnerSheet } from './views/sheets.js';
 
 // Dev/demo flags: ?layout=grouped|columns|agenda  ?display=id  ?now=ISO  ?theme=light|dark  ?game=husker|packer  ?season=christmas|newyear|thanksgiving|valentines|easter|mothers|memorial|fathers|july4|labor|halloween  ?view=home|night|month|forecast|list  ?list=groceries|todos
 const Q = new URLSearchParams(location.search);
@@ -45,7 +46,7 @@ function fatal(text, afterMs) {
   setTimeout(() => location.reload(), afterMs);
 }
 
-const VIEWS = { home: () => home(dark), night, month, forecast, list, keyboard };
+const VIEWS = { home: () => home(dark), night, month, forecast, list, keyboard, day };
 let shown = { view: null, params: null };
 function render() {
   let el;
@@ -166,9 +167,8 @@ async function boot() {
     dayKey = keyOf(now());
     fit();
     render();
-    const sh = Q.get('sheet'); // demo: ?sheet=event|day|edit|dinner
+    const sh = Q.get('sheet'); // demo: ?sheet=event|edit|dinner
     if (sh === 'event') eventSheet(S.st.calendar.events.filter((e) => e.id === 'e41')[0]);
-    if (sh === 'day') daySheet('2026-10-22', S.st.calendar.events);
     if (sh === 'dinner') dinnerSheet('2026-10-22', S.st.calendar.events);
     if (sh === 'edit') editSheet(lname, S.st.lists[lname].items[2].id);
   } catch (e) { console.error('boot failed', e); fatal('Something went wrong. Reloading…', 15000); return; }

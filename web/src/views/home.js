@@ -4,7 +4,7 @@ import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
 import { wico, clock, pill, roundBtn, box, openItems, sortedOpen, staleNote } from './shared.js';
 import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
-import { eventSheet, daySheet, dinnerSheet } from './sheets.js';
+import { eventSheet, dinnerSheet } from './sheets.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
 // The next timed event within 2 hours, else one going on now that ends today (a trip ending Sunday would say "until 3:00" on Friday).
@@ -38,7 +38,7 @@ export function chips() {
 
 function dayCard(k, i, w, events, g, evs, kick) {
   // a game shows as its team tag with its kickoff time, in time order with the day's events (the feed's titles are long and carry scores);
-  // the day sheet behind the tag lists it in full
+  // the day view behind the tag lists it in full
   const { shown, hidden } = cardLines(dayEntries(k, evs, g, kick));
   const times = cardTimes(shown.map((x) => (x.game ? x.start && fmtTime(new Date(x.start)) : evTime(x.ev))));
   const d = S.st.dinner;
@@ -53,12 +53,12 @@ function dayCard(k, i, w, events, g, evs, kick) {
         : h('div', { class: 'icp' }, h('div', { class: 'tp' }, '–'))),
     h('div', { class: 'evs' },
       shown.map((x, j) => x.game
-        ? h('button', { class: 'btn evb gtags', type: 'button', 'aria-label': longDate(k) + ', ' + gameNames([x.game]) + (x.start ? ' at ' + fmtTime(new Date(x.start)) : ''), onclick: () => daySheet(k, events) },
+        ? h('button', { class: 'btn evb gtags', type: 'button', 'aria-label': longDate(k) + ', ' + gameNames([x.game]) + (x.start ? ' at ' + fmtTime(new Date(x.start)) : ''), onclick: () => go('day', { k }) },
           x.start && h('div', { class: 't' }, times[j]),
           h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, gameTag(x.game)))
         : h('button', { ...personAttrs(x.ev, 'btn evb'), type: 'button', onclick: () => eventSheet(x.ev) }, h('div', { class: 't' }, times[j]), h('div', { class: 'n' }, x.ev.title))),
-      h('button', { class: 'btn moreln', type: 'button', 'data-n': hidden, style: hidden ? null : 'display:none', onclick: () => daySheet(k, events) }, '+' + hidden + ' more'), // fitCards may show it
-      h('button', { class: 'btn evfill', type: 'button', 'aria-label': longDate(k) + ' details', onclick: () => daySheet(k, events) })), // the empty part of the card opens the day too
+      h('button', { class: 'btn moreln', type: 'button', 'data-n': hidden, style: hidden ? null : 'display:none', onclick: () => go('day', { k }) }, '+' + hidden + ' more'), // fitCards may show it
+      h('button', { class: 'btn evfill', type: 'button', 'aria-label': longDate(k) + ' details', onclick: () => go('day', { k }) })), // the empty part of the card opens the day too
     dinner ? h('div', { class: 'dinner' }, h('div', { class: 'lab' }, 'Dinner'), h('div', null, dinner))
       : i === 0 && h('button', { class: 'btn dinner add', type: 'button', onclick: () => dinnerSheet(k, events, null, closeSheet) }, '+ Add dinner')); // Save/Cancel close it, back to the week // today only: same spot and height as the dinner strip it becomes
 }
