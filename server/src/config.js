@@ -51,7 +51,8 @@ export function parseTeams(profile, where) {
 // The frame's theme reads these colors with no fallback (applyTheme): a missing or non-#rrggbb one would throw on every boot.
 const HEX = /^#[0-9a-f]{6}$/i;
 export function checkColors(profile, where) {
-  const pair = (c, what) => { if (!c || !HEX.test(c.light) || !HEX.test(c.dark)) throw new Error(`displays.json "${where}": ${what} needs "light" and "dark" as #rrggbb colors`); };
+  const ok = (v) => typeof v === 'string' && HEX.test(v);
+  const pair = (c, what) => { if (!c || !ok(c.light) || !ok(c.dark)) throw new Error(`displays.json "${where}": ${what} needs "light" and "dark" as #rrggbb colors`); };
   pair(profile.accent, 'accent');
   for (const id in profile.gameDay || {}) pair(profile.gameDay[id], `gameDay.${id}`);
 }

@@ -165,7 +165,8 @@ test('a displays.json that stops validating keeps serving the last good copy', a
   file = 'junk'; assert.equal(await read(), good);
   file = { fridge: { gameDay: { husker: C }, teams: good.fridge.teams } }; assert.equal(await read(), good); // no accent: the frame's theme would throw on boot
   file = { fridge: { accent: C, gameDay: { husker: { light: 'red', dark: '#000000' } } } }; assert.equal(await read(), good); // the theme mixes #rrggbb only
-  assert.equal(logs.length, 4); // each new problem once, not on every poll
+  file = { fridge: { accent: { light: ['#123456'], dark: '#000000' } } }; assert.equal(await read(), good); // a list is not a color, though it reads as one
+  assert.equal(logs.length, 5); // each new problem once, not on every poll
   const next = { fridge: { accent: C, gameDay: {} } };
   file = next; assert.equal(await read(), next); // a fixed file is picked up again
   await assert.rejects(lastGood(async () => bad, () => {})()); // nothing good yet: fail loudly
