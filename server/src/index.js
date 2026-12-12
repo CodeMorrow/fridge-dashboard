@@ -62,11 +62,9 @@ const BACKUP_STAMP = process.env.BACKUP_STAMP || (process.env.NODE_ENV === 'test
 function backupNote() {
   let age;
   try { age = Date.now() - statSync(BACKUP_STAMP).mtimeMs; } catch { return null; }
-  if (age <= 26 * 36e5) return null;
-  const days = Math.floor(age / 864e5);
-  return `Nightly backup failed: last good one ${days} day${days === 1 ? '' : 's'} ago`;
+  return age > 26 * 36e5 ? "The nightly backup didn't run" : null;
 }
-export const attention = () => [gcal && gcal.signedIn() === 'expired' ? 'Google sign-in failed: calendar edits are off' : null, lists.signedOut && lists.signedOut() ? "Lists can't reach Todoist: they may be behind your phone" : null, backupNote()].filter(Boolean);
+export const attention = () => [gcal && gcal.signedIn() === 'expired' ? "Can't add or change events here" : null, lists.signedOut && lists.signedOut() ? 'Lists may be behind your phone' : null, backupNote()].filter(Boolean);
 // A 502 carries Google's or Todoist's own text (it can quote a calendar id, derived from the secret iCal address): journal only, fixed text to the LAN.
 export const publicError = (err) => { if (err.status !== 502) return err.message; logProblem('upstream', err); return "Google or Todoist didn't answer"; };
 export const resetEvents = () => events && events.reset && events.reset();

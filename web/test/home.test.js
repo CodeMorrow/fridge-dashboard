@@ -84,7 +84,7 @@ test('problems: stale data first, then every attention note from the server; non
   S.offline = false;
   S.st = { stale: {}, attention: [] }; assert.deepEqual(problems(), []); assert.deepEqual(attentionNotes(), []);
   S.st = { stale: {} }; assert.deepEqual(problems(), []); // an older server sends no attention
-  const two = ['Google sign-in failed: calendar edits are off', 'Nightly backup failed: last good one 2 days ago'];
+  const two = ["Can't add or change events here", "The nightly backup didn't run"];
   S.st = { stale: {}, attention: two }; assert.deepEqual(problems(), two); assert.deepEqual(attentionNotes().map((x) => x.textContent), two);
   S.st = { stale: {}, partial: { calendar: true }, attention: two.slice(1) }; assert.deepEqual(problems(), ['Some events missing', two[1]]);
 });

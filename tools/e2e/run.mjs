@@ -373,13 +373,13 @@ try {
   ok('keyboard: an abandoned draft is dropped after a longer idle time', (await ev(`!document.querySelector('.kbd') && !!document.querySelector('.week')`)));
 
   // ---------- problems: every note in one red pill on home, listed in a sheet, and all under the date at night
-  await patchState((body) => { body.attention = ['Google sign-in failed: calendar edits are off', 'Nightly backup failed: last good one 2 days ago']; });
+  await patchState((body) => { body.attention = ["Can't add or change events here", "The nightly backup didn't run"]; });
   await open('/?view=home');
   ok('problems: two notes make one "2 problems ›" pill in the home header, inside the screen', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'); if (!p) return false; const r = p.getBoundingClientRect(); return p.textContent === '2 problems ›' && r.right <= 1280 && r.height >= 55.5 && !document.querySelector('.hdr .stale'); })()`)));
   await ev(`document.querySelector('.hdr .warnp').click()`); await wait(`!!document.querySelector('.sheet .prob')`, 'problems sheet');
-  ok('problems: the pill opens a sheet with each note and what to do', (await ev(`(() => { const r = [...document.querySelectorAll('.sheet .prob')]; return document.querySelector('.sheet h2').textContent === '2 things need fixing' && r.length === 2 && /events is paused/.test(r[0].textContent) && /Tell John/.test(r[1].textContent); })()`)));
+  ok('problems: the pill opens a sheet with each note and what to do', (await ev(`(() => { const r = [...document.querySelectorAll('.sheet .prob')]; return document.querySelector('.sheet h2').textContent === '2 things need fixing' && r.length === 2 && /calendar app on your phone/.test(r[0].textContent) && /Tell John/.test(r[1].textContent); })()`)));
   await open('/?view=night&theme=dark');
-  ok('problems: night shows every note under the date', (await ev(`[...document.querySelectorAll('.notes .stale')].map((x) => x.textContent).join('|')`)) === 'Google sign-in failed: calendar edits are off|Nightly backup failed: last good one 2 days ago');
+  ok('problems: night shows every note under the date', (await ev(`[...document.querySelectorAll('.notes .stale')].map((x) => x.textContent).join('|')`)) === "Can't add or change events here|The nightly backup didn't run");
   await unpatch();
   // ---------- data too old: home and night fade and say since when
   await patchState((body) => { body.stale = Object.assign({}, body.stale, { calendar: true }); body.asOf = Object.assign({}, body.asOf, { calendar: new Date(Date.parse(body.now) - 7 * 36e5).toISOString() }); }); // 7 h before the server's own (pinned) clock
