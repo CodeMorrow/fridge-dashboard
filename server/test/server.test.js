@@ -183,6 +183,12 @@ test('a displays.json that stops validating keeps serving the last good copy', a
   assert.ok(log2.every((m) => !m.includes('secret')), log2.join());
 });
 
+test('an event time on a day that does not exist is refused, not moved to the next month', async () => {
+  const add = { calendar: 'Family', title: 'Nope', allDay: false, start: '2026-02-31T10:00:00Z', end: '2026-02-31T11:00:00Z' };
+  assert.equal((await call('POST', '/api/events', add)).status, 400);
+  assert.equal((await call('POST', '/api/events', { ...add, start: '2026-02-28T10:00:00-06:00', end: '2026-02-28T11:00:00-06:00' })).status, 201);
+});
+
 test('trash chip shows on Tuesday only', () => {
   assert.deepEqual(headsUpFor('2026-11-24'), [{ label: 'Trash to the curb tonight' }]); // a Tuesday
   assert.deepEqual(headsUpFor('2026-11-25'), []);
