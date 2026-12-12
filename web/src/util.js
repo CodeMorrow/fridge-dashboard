@@ -138,10 +138,11 @@ export function cardLines(entries) {
 
 // How many event lines a month cell shows. A cell has a few lines of room (about 105 px of height in a 5-row month on the 1280x720 stage; a 6-row month
 // only 86): game tags come first, and "+N more" counts as a line, so it is never cut off. When tags fill the cell there is no room for either.
+// A 6-row month with no tag is the exception: "+N more" sits beside the day number (month.js), so its one line shows the first event.
 // shortcut: sized for the 720 px stage; taller screens just leave blank space. Measure the real height if the frame's stage is ever taller.
 export function monthLines(rows, tags, events) {
   const room = Math.max(0, (rows <= 4 ? 3 : rows === 5 ? 2 : 1) - tags);
-  const shown = events > room ? Math.max(0, room - 1) : events;
+  const shown = events > room ? (rows > 5 && !tags ? room : Math.max(0, room - 1)) : events;
   return { shown, more: room > 0 ? events - shown : 0 };
 }
 

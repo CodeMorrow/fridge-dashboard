@@ -53,7 +53,7 @@ export function month() {
       lines.map((x) => x.game
         ? h('span', { class: 'ev gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, (x.start ? fmtTime(new Date(x.start)).replace(/ [AP]M/, '') + ' ' : '') + gameTag(x.game))
         : h('span', personAttrs(x.ev, 'ev'), short(x.ev))),
-      more > 0 && h('span', { class: 'more' }, '+' + more + ' more'))));
+      more > 0 && h('span', { class: 'more' + (rows > 5 ? ' up' : '') }, '+' + more + ' more'))));
   }
   const go2 = (n) => () => go('month', { ym: shiftMonth(ym, n) });
   return h('div', { class: 'screen' },

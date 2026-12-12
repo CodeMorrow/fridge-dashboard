@@ -114,7 +114,8 @@ test('monthLines: "+N more" takes a line of its own and is never cut off', () =>
   assert.deepEqual(monthLines(5, 1, 2), { shown: 0, more: 2 }); // tag + "+2 more"
   assert.deepEqual(monthLines(5, 2, 3), { shown: 0, more: 0 }); // two tags fill the cell: neither fits
   assert.deepEqual(monthLines(6, 0, 1), { shown: 1, more: 0 }); // a 6-row month has one line
-  assert.deepEqual(monthLines(6, 0, 2), { shown: 0, more: 2 });
+  assert.deepEqual(monthLines(6, 0, 2), { shown: 1, more: 1 }); // "+1 more" goes beside the day number, the line shows the first event
+  assert.deepEqual(monthLines(6, 0, 5), { shown: 1, more: 4 });
   assert.deepEqual(monthLines(6, 1, 1), { shown: 0, more: 0 });
   assert.deepEqual(monthLines(4, 0, 4), { shown: 2, more: 2 }); // 4 rows: three lines
   assert.deepEqual(monthLines(5, 0, 0), { shown: 0, more: 0 });
