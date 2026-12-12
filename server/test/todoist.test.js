@@ -575,6 +575,18 @@ test('lists: one list failing still dates the snapshot by the lists that loaded 
   assert.deepEqual(r.value.groceries.items, []);
 });
 
+test('adapter: a create is never retried on 429, even without a deadline (a retry could add a duplicate); other writes are', async () => {
+  const f = fakeTodoist();
+  const { td } = setup(f);
+  f.rate429 = 1;
+  await assert.rejects(td.add('Eggs', 'pg'), (e) => e.status === 429);
+  assert.equal(f.tasks.filter((t) => t.content === 'Eggs').length, 0);
+  const t = await td.add('Eggs', 'pg');
+  f.rate429 = 1;
+  await td.close(t.id); // waited out once
+  assert.equal(f.tasks.some((x) => x.id === t.id), false);
+});
+
 test('lists: a refused token (401/403) is reported as signed out; an outage or a good read is not', async () => {
   const quiet = mock.method(console, 'error', () => {});
   try {

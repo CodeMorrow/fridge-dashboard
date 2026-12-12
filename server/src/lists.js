@@ -130,12 +130,12 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
     add: (name, content, sectionId) => wrap(async () => {
       const deadline = AbortSignal.timeout(limits.addMs - limits.recoverMs);
       let known = null;
-      try { known = new Set((await td.activeTasks(projects[name], { signal: AbortSignal.any([deadline, AbortSignal.timeout(limits.baselineMs)]), retry: false })).map((t) => t.id)); } catch { /* no baseline: no recovery */ }
+      try { known = new Set((await td.activeTasks(projects[name], { signal: AbortSignal.any([deadline, AbortSignal.timeout(limits.baselineMs)]) })).map((t) => t.id)); } catch { /* no baseline: no recovery */ }
       let t;
-      try { t = await td.add(content, projects[name], sectionId, { signal: deadline, retry: false }); } catch (e) {
+      try { t = await td.add(content, projects[name], sectionId, { signal: deadline }); } catch (e) {
         if ((e.status >= 400 && e.status < 500) || !known) throw e;
         let mine = [];
-        try { mine = (await td.activeTasks(projects[name], { signal: AbortSignal.timeout(limits.recoverMs), retry: false })).filter((x) => x.content === content && (x.section_id || null) === (sectionId || null) && !known.has(x.id)); } catch { /* still unreachable */ }
+        try { mine = (await td.activeTasks(projects[name], { signal: AbortSignal.timeout(limits.recoverMs) })).filter((x) => x.content === content && (x.section_id || null) === (sectionId || null) && !known.has(x.id)); } catch { /* still unreachable */ }
         if (mine.length !== 1) throw e;
         t = { id: mine[0].id, content: mine[0].content };
       } finally { caches[name].reset(); }
