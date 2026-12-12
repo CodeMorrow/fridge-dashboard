@@ -42,7 +42,8 @@ export function night() {
   const dinLabel = p.h >= 17 ? 'Dinner tomorrow' : p.h < 6 ? 'Dinner today' : 'Dinner tonight';
   const dinner = (st.dinner.week && st.dinner.week[dinKey]) || (dinKey === today && st.dinner.tonight); // none: the box is left out
   const left = openItems('groceries').length, todo = openItems('todos').length;
-  const week = [1, 2, 3].map((i) => daily[i]).filter(Boolean);
+  // By date, not position: weather fetched before midnight still starts with yesterday until the next refresh.
+  const td = daily.find((x) => x.date === today) || {}, week = daily.filter((x) => x.date > today).slice(0, 3);
   return h('div', { class: 'screen', style: 'padding:28px 36px', onclick: () => go('home') },
     h('div', { class: 'night' },
       h('div', { class: 'grow vs', style: '--g:16px' },
@@ -62,7 +63,7 @@ export function night() {
           h('div', { class: 'lab', style: 'font-size:16px' }, 'Right now'),
           h('div', { class: 'hs grow', style: '--g:16px' }, wico(cur.icon || wxNight(cur.code), 84), h('div', { style: 'font-size:104px;font-weight:700;line-height:1' }, cur.temp == null ? '–' : Math.round(cur.temp) + '°')),
           h('div', { style: 'font-size:28px;font-weight:700' }, cur.temp == null ? '' : cur.icon ? labelOf(cur.icon) : clear ? 'Clear' : wx(cur.code)[1]),
-          h('div', { style: 'font-size:20px;color:var(--mu)' }, cur.hi == null && cur.lo == null ? '' : 'High ' + deg(cur.hi) + ' · Low ' + deg(cur.lo))),
+          h('div', { style: 'font-size:20px;color:var(--mu)' }, td.hi == null && td.lo == null ? '' : 'High ' + deg(td.hi) + ' · Low ' + deg(td.lo))),
         h('div', { class: 'strip' }, week.map((w) => h('div', { class: 'card' },
           h('div', { style: 'font-size:18px;font-weight:700' }, DAYS[dow(w.date)]),
           h('div', { style: 'margin:8px 0;display:flex;justify-content:center' }, h('div', { class: 'icp' }, wico(dayIcon(w), 32), wico(nightIcon(w), 32))),
