@@ -1,5 +1,5 @@
 import { h, toast, fmtTime, evStartKey, evEndKey, longDate, monthDay, keyOf, addKey, minutesOf, wallTime, parts, DAYS, dow } from '../util.js';
-import { S, now, rename, setDue, setSection, remove, findOrGone, setDinner, saveEvent, removeEvent } from '../store.js';
+import { S, now, rename, setDue, setSection, remove, find, findOrGone, setDinner, saveEvent, removeEvent } from '../store.js';
 import { N, go, openSheet, closeSheet } from '../nav.js';
 import { ico, dueLabel } from './shared.js';
 import { isGame, people } from '../theme.js';
@@ -21,7 +21,7 @@ export const timeKey = (d) => (d.allDay ? 'day' + d.len : d.s + '-' + d.e);
 
 // What to do about each problem (home's red pill). The notes come from staleText() and the server's attention(); matched by how they start.
 // Written for the family, not the owner: no mini, server or file names (the owner's fix steps are in the README and deploy/CHECKLIST.md).
-const FIXES = [[/^(Offline|Out of date)/, "The screen shows the last good data and catches up on its own. If it's still like this tomorrow, tell John."],
+const FIXES = [[/^Offline|out of date ·/i, "The screen shows the last good data and catches up on its own. If it's still like this tomorrow, tell John."],
   [/^Some events missing/, 'A calendar did not answer; everything else is up to date. It usually fixes itself.'],
   [/^Google sign-in/, 'Adding and changing events is paused. Tell John.'],
   [/^Lists can't reach Todoist/, 'The lists here may be behind your phone. Tell John.'],
@@ -201,7 +201,8 @@ export function editSheet(list, id, draft) {
         secs.length > 0 && h('div', { class: 'lab2' }, 'Store'),
         secs.length > 0 && h('div', { class: 'wrap' }, secs.concat([{ id: null, name: 'Other' }]).map((s) => h('button', { class: 'btn chip2' + (s.id === d.sectionId ? ' sel' : ''), type: 'button', onclick: () => { d.sectionId = s.id; redraw(); } }, s.name)))),
       h('div', { class: 'hs', style: 'margin-top:16px' },
-        h('button', { class: 'btn act dng quiet', type: 'button', onclick: () => { remove(list, id); closeSheet(); } }, ico('trash', 26, 2), 'Delete'), // no confirm: the Undo toast catches a mis-tap
+        h('button', { class: 'btn act dng quiet', type: 'button', onclick: () => askSheet('Delete \u201c' + d.base.name + '\u201d?', 'From ' + (todo ? 'To do' : 'Groceries') + '.',
+          [['Delete', 'dng', () => { remove(list, id); closeSheet(); }]], () => { if (!find(list, id)) closeSheet(); editSheet(list, id, d); }) }, ico('trash', 26, 2), 'Delete'), // asks first, like events; Cancel keeps the draft (gone meanwhile: a toast, no sheet)
 
         h('div', { class: 'grow' }),
         h('button', { class: 'btn act sec', type: 'button', onclick: closeSheet }, 'Cancel'),

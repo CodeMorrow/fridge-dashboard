@@ -143,13 +143,21 @@ try {
   await clickText('Save', '.act'); await until(async () => (await byName('Bread')).sectionId === 's3', 10000, 'Bread moved on server');
   ok('edit sheet: moving an item to another store saves', (await byName('Bread')).sectionId === 's3');
   await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await wait(`!!document.querySelector('.sheet')`, 'edit sheet');
-  await clickText('Delete', '.act'); await wait(`!!document.querySelector('.toast.undo')`, 'undo toast');
+  await clickText('Costco', '.sheet .chip2'); await wait(`[...document.querySelectorAll('.sheet .chip2.sel')].some((x) => x.textContent.trim() === 'Costco')`, 'Costco selected (unsaved)');
+  await clickText('Delete', '.act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Delete \u201cBread\u201d?'`, 'delete confirm');
+  ok('delete: asks first, nothing removed yet', !!(await ev(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`)) && !!(await byName('Bread')));
+  await clickText('Cancel', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit item'`, 'back to edit sheet');
+  ok('delete: Cancel returns to the edit sheet with the unsaved draft, Bread kept', !!(await byName('Bread')) && (await byName('Bread')).sectionId === 's3' && !(await ev(`!!document.querySelector('.toast.undo')`))
+    && (await ev(`[...document.querySelectorAll('.sheet .chip2.sel')].map((x) => x.textContent.trim()).join()`)) === 'Costco');
+  await clickText('Delete', '.act'); await wait(`!!document.querySelector('.sheet h2') && document.querySelector('.sheet h2').textContent.startsWith('Delete')`, 'delete confirm');
+  await clickText('Delete', '.sheet .act'); await wait(`!!document.querySelector('.toast.undo')`, 'undo toast');
   ok('the Undo toast is a polite live region, so it is read out', await ev(`(() => { const t = document.querySelector('.toast.undo'); return t.getAttribute('role') === 'status' && t.getAttribute('aria-live') === 'polite'; })()`));
   ok('delete: the row leaves at once, an Undo toast shows, the server is not called yet', !(await ev(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`)) && (await ev(`!!document.querySelector('.toast.undo')`)) && !!(await byName('Bread')));
   await clickText('Undo', '.toast button'); await wait(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`, 'Bread row back');
   ok('delete: Undo brings the row back and it was never deleted', !!(await byName('Bread')) && !!(await ev(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`)));
   await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await wait(`!!document.querySelector('.sheet')`, 'edit sheet');
-  await clickText('Delete', '.act'); await until(async () => !(await byName('Bread')), 9000, 'Bread deleted after the 6 s Undo window');
+  await clickText('Delete', '.act'); await wait(`!!document.querySelector('.sheet h2') && document.querySelector('.sheet h2').textContent.startsWith('Delete')`, 'delete confirm');
+  await clickText('Delete', '.sheet .act'); await until(async () => !(await byName('Bread')), 9000, 'Bread deleted after the 6 s Undo window');
   ok('delete: left alone, it is deleted on the server when the toast ends', !(await byName('Bread')));
   await clickText('Add item', 'button'); await wait(`!!document.querySelector('.kbd')`, 'keyboard');
   ok('keyboard: opens with a store row', (await ev(`!!document.querySelector('.kbd') && [...document.querySelectorAll('.lab2')].some((x) => x.textContent === 'Store')`)));
@@ -378,6 +386,11 @@ try {
   ok('too old: a calendar 7 h stale fades home and says since when, over the week', (await ev(`(() => { const m = document.querySelector('.screen.old > .oldmsg'); if (!m) return false; const r = m.getBoundingClientRect(); return /^Not updated since /.test(m.textContent) && getComputedStyle(document.querySelector('.week')).opacity === '0.3' && getComputedStyle(document.querySelector('.hdr')).opacity === '1' && r.left > 0 && r.right < 1280; })()`)));
   await open('/?view=night&theme=dark');
   ok('too old: night says it too', (await ev(`!!document.querySelector('.screen.old > .oldmsg')`)));
+  await unpatch();
+  await patchState((body) => { body.stale = Object.assign({}, body.stale, { weather: true }); body.asOf = Object.assign({}, body.asOf, { weather: new Date(Date.parse(body.now) - 9 * 36e5).toISOString() }); });
+  await open('/?view=home');
+  ok('weather only, 9 h old: the pill names it, only the temperatures fade, events and lists stay', (await ev(`(() => { const t = document.querySelector('.hdr .warnp .t'); return !!t && /^Weather out of date · updated /.test(t.textContent) && !document.querySelector('.oldmsg') && !!document.querySelector('.screen.wold')
+    && getComputedStyle(document.querySelector('.icp')).opacity === '0.35' && getComputedStyle(document.querySelector('.week')).opacity === '1'; })()`)));
   await unpatch();
   await open('/?view=home');
   ok('too old: fresh data, no fade', (await ev(`!!document.querySelector('.week') && !document.querySelector('.screen.old')`)));
