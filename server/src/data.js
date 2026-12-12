@@ -62,9 +62,10 @@ export function createData(cfg, mock) {
         const team = cfg.teams && cfg.teams.get(e.calendarName.toLowerCase());
         return team ? { ...e, team } : e;
       })).sort((a, b) => (a.allDay === b.allDay ? Date.parse(a.start) - Date.parse(b.start) : a.allDay ? -1 : 1));
-      // the data is as old as its oldest source; none loaded at all means unknown (null)
-      const ats = ok.map((r) => r.at).filter(Boolean);
-      return { value, stale, partial: ok.some((r) => r.partial), at: ats.length ? Math.min(...ats) : null };
+      // the data is as old as its oldest source (a failed one: when it last served events); none loaded at all means unknown (null)
+      const ats = results.map((r, i) => (r.status === 'fulfilled' ? r.value.at : sources[i].lastAt())).filter(Boolean);
+      // down: no calendar answered, so an empty day means "not loading", not "free"
+      return { value, stale, partial: ok.some((r) => r.partial), down: ok.length === 0, at: ats.length ? Math.min(...ats) : null };
     },
   };
 }

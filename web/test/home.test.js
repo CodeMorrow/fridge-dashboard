@@ -1,7 +1,7 @@
 import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { S } from '../src/store.js';
+import { S, now } from '../src/store.js';
 import { chips, nextUp } from '../src/views/home.js';
 
 const text = (e) => (e.kids || []).map((k) => k.text ?? '').join('');
@@ -87,6 +87,24 @@ test('problems: stale data first, then every attention note from the server; non
   const two = ['Google sign-in failed: calendar edits are off', 'Nightly backup failed: last good one 2 days ago'];
   S.st = { stale: {}, attention: two }; assert.deepEqual(problems(), two); assert.deepEqual(attentionNotes().map((x) => x.textContent), two);
   S.st = { stale: {}, partial: { calendar: true }, attention: two.slice(1) }; assert.deepEqual(problems(), ['Some events missing', two[1]]);
+});
+
+test('calendar not loading: its own note with since when (or none known), not also "out of date"; offline keeps the usual note', async () => {
+  const { problems, calDown } = await import('../src/views/shared.js');
+  const { ageText } = await import('../src/util.js');
+  const at = new Date(Date.now() - 30 * 36e5).toISOString();
+  S.offline = false;
+  S.st = { stale: { calendar: true }, down: { calendar: true }, asOf: { calendar: at } };
+  assert.deepEqual(problems(), ['Calendar not loading since ' + ageText(at, now())]);
+  assert.equal(calDown(), true);
+  const { oldSince } = await import('../src/views/shared.js');
+  assert.equal(oldSince(), null); // no events shown, so nothing fades: the empty days say "Calendar not loading"
+  S.st = { stale: { calendar: true, lists: true }, down: { calendar: true }, asOf: { calendar: null, lists: at } };
+  assert.deepEqual(problems(), ['Calendar not loading', 'Lists out of date · updated ' + ageText(at, now())]);
+  S.offline = true;
+  assert.equal(calDown(), false);
+  assert.match(problems()[0], /^Offline/);
+  S.offline = false;
 });
 
 test('too old: a stale source (or offline) older than 6 h fades the screen with one message; fresher or no data yet, nothing', async () => {
