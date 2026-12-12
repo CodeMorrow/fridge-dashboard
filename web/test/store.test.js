@@ -117,6 +117,17 @@ test('Try again: a failed delete sends again at once, with no second Undo wait',
   assert.ok(!db.some((x) => x.id === 'a'));
 });
 
+test('Try again after a newer edit saved sends nothing: the old value never comes back', async () => {
+  fail = 'PATCH';
+  await rename('groceries', 'a', 'Oat milk');
+  fail = null;
+  await rename('groceries', 'a', 'Soy milk');
+  toastEls[toastEls.length - 1].kids[1].on.click();
+  await sleep(50);
+  assert.equal(find('a').content, 'Soy milk');
+  assert.equal(db[0].content, 'Soy milk');
+});
+
 test('a refusal (4xx) gets no Try again: the same request would be refused again', async () => {
   fail = 'PATCH'; code = 400;
   await rename('groceries', 'a', 'Oat milk');
