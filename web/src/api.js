@@ -25,14 +25,14 @@ export function req(method, url, body, ms) {
 }
 export const get = (url) => req('GET', url);
 
-// A page error goes to the server log (journalctl): nobody reads the frame's console. Each distinct message once per load, so a
+// A page error goes to the server log (journalctl): nobody reads the frame's console. Each distinct message once per load (5 at most), so a
 // broken view redrawing every minute sends it once. Only the error's own text and where it was thrown, never event or list text.
 // A page that can't reach the server can't report; the 3 AM reload and the "Something went wrong" screen still cover that.
 const sent = new Set();
 export function report(where, e) {
   console.error(where, e);
   const msg = ((where ? where + ': ' : '') + String((e && e.message) || e)).slice(0, 160);
-  if (sent.has(msg)) return;
+  if (sent.has(msg) || sent.size >= 5) return; // at most 5 per load: an error whose text changes each time must not use up the write budget the lists need
   sent.add(msg);
   const at = String((e && e.stack) || '').match(/([^/\s(]+\.js):(\d+:\d+)/); // the top frame: file and line:column (the build is one line)
   req('POST', '/api/clientlog', { msg, src: at ? at[1] : '', line: at ? at[2] : '', view: N.view }).catch(() => {});
