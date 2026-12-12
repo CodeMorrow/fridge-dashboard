@@ -207,3 +207,9 @@ test('gcal: check() finds a failed sign-in without waiting for an edit; a later 
   down = true; await g.check(); assert.equal(g.signedIn(), 'expired');
   down = false; f.grant = true; await g.check(); assert.equal(g.signedIn(), 'ok');
 });
+
+test('calls that need a token at the same moment share one token request', async () => {
+  const { f, store } = setup();
+  await Promise.all([store.add(timed('2026-10-22T14:00:00.000Z', '2026-10-22T14:30:00.000Z')), store.add(timed('2026-10-23T14:00:00.000Z', '2026-10-23T14:30:00.000Z'))]);
+  assert.equal(f.calls.filter((c) => c === 'TOKEN').length, 1);
+});

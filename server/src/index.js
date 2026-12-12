@@ -3,6 +3,7 @@ import { countdownsFor } from './holidays.js';
 import { createDinners, recentDinners } from './dinners.js';
 import { logProblem } from './log.js';
 import { readFile } from 'node:fs/promises';
+import { statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, normalize, extname, sep } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -28,8 +29,8 @@ export function lastGood(load, log = console.error) {
   let good = null, said = '';
   return async () => {
     try { const p = await load(); teamFeeds(p); good = p; said = ''; } catch (e) {
-      if (!good) throw e;
       const why = e instanceof SyntaxError ? 'not valid JSON' : e.message; // a JSON error message quotes the file's text
+      if (!good) throw new Error('cannot start: displays.json: ' + why); // the first line of a crash-looping service's log
       if (why !== said) { said = why; log('displays.json ignored, serving the last good copy: ' + why); }
     }
     return good;
@@ -38,7 +39,7 @@ export function lastGood(load, log = console.error) {
 const profiles = lastGood(() => loadJson('../displays.json'));
 const mock = await loadJson('../mock/state.json');
 // Team feeds are read once at start (a bad "teams" list stops the server with a clear message); changing them needs a restart.
-const data = createData({ ...config, teams: teamFeeds(await profiles()) }, mock);
+const data = createData({ ...config, teams: teamFeeds(await profiles().catch((e) => { console.error(e.message); process.exit(1); })) }, mock); // one line, no stack trace
 // Sample data pins "now" to the sample week; with any live source (or MOCK_NOW=real) the real clock is used.
 const MOCK_NOW = process.env.MOCK_NOW ?? (data.live || config.todoist ? 'real' : '2026-10-21T07:42:00-05:00');
 // Lists: Todoist when configured, otherwise in-memory sample lists (shared by every display, reset on restart).
@@ -53,7 +54,17 @@ const events = !config.ical.length ? createMockEvents(mock.calendar, [...new Set
   : gcal ? createGoogleEvents(gcal, gcalIds, [...gcalIds.keys()], data.refresh) : null;
 if (gcal) { gcal.check(); setInterval(gcal.check, 6 * 36e5).unref(); }
 // Problems a person has to fix, shown on the frame (there are no other alerts, by choice: nothing leaves the house).
-export const attention = () => (gcal && gcal.signedIn() === 'expired' ? ['Google sign-in failed: calendar edits are off'] : []);
+// deploy/backup.sh touches this after every good nightly run (03:30); older than 26 h means last night's run failed or never ran.
+// shortcut: no stamp at all (fresh install, laptop, tests) shows nothing, so a backup timer that never once ran stays silent; add a "never ran" check if that ever happens.
+const BACKUP_STAMP = process.env.BACKUP_STAMP || (process.env.NODE_ENV === 'test' ? '' : here('../data/last-backup'));
+function backupNote() {
+  let age;
+  try { age = Date.now() - statSync(BACKUP_STAMP).mtimeMs; } catch { return null; }
+  if (age <= 26 * 36e5) return null;
+  const days = Math.floor(age / 864e5);
+  return `Nightly backup failed: last good one ${days} day${days === 1 ? '' : 's'} ago`;
+}
+export const attention = () => [gcal && gcal.signedIn() === 'expired' ? 'Google sign-in failed: calendar edits are off' : null, backupNote()].filter(Boolean);
 export const resetEvents = () => events && events.reset && events.reset();
 
 const sendJson = (res, status, body) => {
@@ -98,20 +109,22 @@ const cleanText = (v) => (typeof v === 'string' && v.trim().length >= 1 && v.tri
 const isDate = (v) => v === null || validKey(v); // a real calendar date (2026-02-31 is not)
 
 // Anyone on the LAN can change the lists (no login, by design). A cheap brake: at most config.writeLimit changes a minute per client.
-const writes = new Map();
-export function writeAllowed(ip) {
+// ranges: the same brake, counted apart and twice as loose, on /api/calendar windows (each new one costs a worker thread and a feed
+// parse; the Day view fetches one per day, so flipping through days quickly must not hit it).
+const writes = new Map(), ranges = new Map();
+export function writeAllowed(ip, m = writes, limit = config.writeLimit) {
   const t = performance.now(); // monotonic: a wall clock stepped back (NTP, DST fix) must not lock clients out
   // Map order is the order of each client's latest write, so idle clients sit at the front: drop them from there and stop at the first active one.
-  for (const [k, v] of writes) { if (t - v[v.length - 1] < 60_000) break; writes.delete(k); }
-  const recent = (writes.get(ip) || []).filter((x) => t - x < 60_000);
-  if (recent.length >= config.writeLimit) { writes.set(ip, recent); return false; } // latest write unchanged: keeps its place
+  for (const [k, v] of m) { if (t - v[v.length - 1] < 60_000) break; m.delete(k); }
+  const recent = (m.get(ip) || []).filter((x) => t - x < 60_000);
+  if (recent.length >= limit) { m.set(ip, recent); return false; } // latest write unchanged: keeps its place
   recent.push(t);
-  writes.delete(ip); // re-insert at the end
-  writes.set(ip, recent);
+  m.delete(ip); // re-insert at the end
+  m.set(ip, recent);
   return true;
 }
 
-export const resetWriteBudget = () => writes.clear(); // tests only
+export const resetWriteBudget = () => { writes.clear(); ranges.clear(); }; // tests only
 export const writeBudgetSize = () => writes.size; // tests only
 
 // PUT /api/dinner/<date> { name }: set that day's dinner; an empty or missing name clears it.
@@ -130,7 +143,7 @@ async function dinnerRoute(req, res, date) {
 // PATCH may give "to", another person's calendar to move the event to. A shared event also lists its other copies in "also"
 // ([{ calendar, uid, rid }]): an edit or delete reaches every copy, and a move to one person leaves only that person's copy.
 // Deletes are not undone here: the page waits out its Undo toast first.
-const instantOk = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d\d:?\d\d)$/i.test(v) && !Number.isNaN(Date.parse(v)); // with a zone: a bare time would be read in the server's own
+const instantOk = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d\d:?\d\d)$/i.test(v) && !Number.isNaN(Date.parse(v)) && validKey(v.slice(0, 10)); // a real date: V8 reads Feb 31 as Mar 3. With a zone: a bare time would be read in the server's own
 async function eventsRoute(req, res) {
   if (!['POST', 'PATCH', 'DELETE'].includes(req.method)) return sendJson(res, 405, { error: 'method not allowed' });
   if (!events) return sendJson(res, 503, { error: 'calendar edits are not set up' });
@@ -212,7 +225,10 @@ async function sendStatic(res, pathname) {
   if (file !== DIST && !file.startsWith(DIST + sep)) return sendJson(res, 403, { error: 'forbidden' });
   try {
     const body = await readFile(file);
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
+    // Vite's assets/ names carry a content hash, so they never change: cache them for good; anything else (index.html) is checked each load.
+    // No framing (another page on the LAN could overlay the frame's buttons) and no type sniffing.
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': rel.startsWith(sep + 'assets' + sep) ? 'max-age=31536000, immutable' : 'no-cache',
+      'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'content-security-policy': "frame-ancestors 'none'" });
     res.end(body);
   } catch {
     sendJson(res, 404, { error: 'not found' });
@@ -292,6 +308,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     if (req.method === 'GET' && pathname === '/api/calendar') {
       const [from, to] = [url.searchParams.get('from'), url.searchParams.get('to')];
       if (!validKey(from) || !validKey(to) || to < from || (Date.parse(to) - Date.parse(from)) / 864e5 > 41) return sendJson(res, 400, { error: 'bad range' }); // at most 42 days
+      if (!writeAllowed(req.socket.remoteAddress, ranges, 2 * config.writeLimit)) return sendJson(res, 429, { error: 'Too many calendar requests, wait a moment' });
       return sendJson(res, 200, { events: (await data.events(from, to)).value });
     }
     const d = pathname.match(/^\/api\/display\/([\w-]+)$/);
@@ -325,5 +342,7 @@ server.requestTimeout = 15_000;
 server.maxConnections = 200;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  // A HOST this machine does not (yet) have, or a taken port: one clear line, then systemd retries with a growing wait.
+  server.once('error', (e) => { console.error(`cannot start: listen on ${config.host}:${config.port} failed (${e.code}): ${e.code === 'EADDRNOTAVAIL' ? "HOST is not one of this machine's addresses (yet); check HOST in server/.env and the router's DHCP reservation" : e.code === 'EADDRINUSE' ? 'something else is using this port' : e.message}`); process.exit(1); });
   server.listen(config.port, config.host, () => console.log(`fridge-dashboard on http://${config.host}:${config.port}`));
 }

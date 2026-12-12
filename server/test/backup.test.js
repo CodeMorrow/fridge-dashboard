@@ -164,3 +164,16 @@ test('restore: links are refused, and a logo name with a space is fine', () => {
     assert.equal(existsSync(join(fresh2, 'server', '.env')), false);
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });
+
+test('a good run stamps server/data/last-backup for the frame; a refused run does not', () => {
+  const t = setup();
+  const stamp = join(t.root, 'app', 'server', 'data', 'last-backup');
+  try {
+    mkdirSync(join(t.root, 'app', 'server', 'data'));
+    assert.notEqual(t.run({ KEEP: '0' }).status, 0);
+    assert.ok(!existsSync(stamp));
+    const r = t.run();
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(Date.now() - statSync(stamp).mtimeMs < 60e3);
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});

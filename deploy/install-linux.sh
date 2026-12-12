@@ -58,18 +58,21 @@ node -v
 say "service user and code in $APP_DIR"
 id fridge >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin fridge
 mkdir -p "$APP_DIR"
-# Stop first so the live service never runs on a half-replaced tree; a failure below leaves it stopped, with the error shown.
-systemctl stop "$SVC" 2>/dev/null || true
-# Never copy secrets, dumps, backups, git history or build output from the checkout. Keep the target's own .env and
-# team logos (git-ignored, the owner's own files): the P rule stops --delete from removing them. server/data (the dinners) is excluded outright:
-# a checkout's own copy must never overwrite the live one. Code ends up root-owned.
-rsync -a --delete --chown=root:root --filter='P /server/team-logos/' --exclude /server/data \
+# Build in a scratch copy while the old version keeps serving: a failed install or build leaves it running untouched.
+# Never copy secrets, dumps, backups, git history or build output from the checkout.
+stage="$(mktemp -d)"; trap 'rm -rf "$stage" "${tmp:-}"' EXIT
+rsync -a --exclude /server/data --exclude /server/team-logos \
   --exclude /.git --exclude /node_modules --exclude .env --exclude /backups --exclude /design --exclude /web/dist \
-  --exclude /tools/frame/backups --exclude '*.dump' --exclude '*.img' --exclude '*.bin' "$SRC/" "$APP_DIR/"
+  --exclude /tools/frame/backups --exclude '*.dump' --exclude '*.img' --exclude '*.bin' "$SRC/" "$stage/"
+# --ignore-scripts: no package's install script runs as root (esbuild's only checks its binary, which comes from @esbuild/linux-x64).
+(cd "$stage" && npm ci --ignore-scripts --no-audit --no-fund && npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund)
+# Stop only to swap, so the live service never runs on a half-replaced tree; a failure below leaves it stopped, with the error shown.
+systemctl stop "$SVC" 2>/dev/null || true
+# Keep the target's own .env, dinners (server/data) and team logos (git-ignored, the owner's own files): excluded and protected
+# from --delete. Code ends up root-owned.
+rsync -a --delete --chown=root:root --filter='P /server/team-logos/' --exclude /server/data --exclude .env --exclude /backups \
+  --exclude /tools/frame/backups "$stage/" "$APP_DIR/"
 cd "$APP_DIR"
-npm ci --no-audit --no-fund
-npm run build
-npm prune --omit=dev --no-audit --no-fund
 
 if [ ! -f server/.env ]; then
   install -m 600 -o fridge -g fridge server/.env.example server/.env
@@ -97,6 +100,9 @@ Environment=NODE_ENV=production
 ExecStart=/usr/local/bin/node server/src/index.js
 Restart=always
 RestartSec=5
+# A start that keeps failing (HOST not assigned yet, bad displays.json) waits longer each time, up to 5 min, instead of a line every 5 s.
+RestartSteps=6
+RestartMaxDelaySec=300
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=$APP_DIR/server/data
@@ -143,7 +149,8 @@ ExecStart=$APP_DIR/deploy/backup.sh
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=$BACKUP_DIR
+# server/data: the last-backup stamp the frame's "backup failed" note reads.
+ReadWritePaths=$BACKUP_DIR $APP_DIR/server/data
 UNIT
 cat > "/etc/systemd/system/$SVC-backup.timer" <<UNIT
 [Unit]

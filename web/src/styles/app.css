@@ -1,12 +1,16 @@
 /* Spacing (margins, paddings, gaps) is a multiple of 4px; exceptions are 1-2px optical nudges and border offsets (7px = 8px less a 1px border).
-   Text sizes: 14 16 18 20 22 28 32 38, plus the night clocks. */
+   Text sizes: 14 16 18 20 22 28 32 38, plus the night clocks. Secondary text read across the kitchen (event times, labels, rain chance) is 18px at least. */
 /* Chrome 61 floor: no flex gap, no inset, no min()/clamp(). Spacing between flex children uses .hs / .vs. */
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0E1519; }
 body { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: manipulation; font-family: 'DM Sans', system-ui, sans-serif; }
-#stage { --dim: .6; position: absolute; left: 0; top: 0; width: 1280px; transform-origin: 0 0; background: var(--bg); color: var(--tx); overflow: hidden; transition: background-color 1s, color 1s, filter 1s; }
-#stage.dim { filter: brightness(var(--dim)); } /* night layout only; the frame's backlight is already low */
+#stage { position: absolute; left: 0; top: 0; width: 1280px; transform-origin: 0 0; background: var(--bg); color: var(--tx); overflow: hidden; transition: background-color 1s, color 1s; }
 .t-light { --bg: #EEF1F6; --sf: #FFFFFF; --alt: #E3E9F3; --ln: #D2D9E5; --tx: #141C2A; --mu: #4C586C; --dg: #B3261E; --ua: #82ADFF; --uo: #0B1B3F; }
 .t-dark { --bg: #0E1519; --sf: #18222A; --alt: #202C35; --ln: #2C3A45; --tx: #E9F0F4; --mu: #A5B3BD; --dg: #FF8F86; --ua: #1D5FD6; --uo: #FFFFFF; }
+/* the night layout (theme.js applyTheme, night): a darker palette instead of a brightness filter on the whole stage, which repainted it
+   every clock tick and took muted text to 3.4:1. Text 7.8:1, muted 5.0:1, red notes 5.0:1 on a card (season.test.js checks). */
+.t-dark.dim { --bg: #06090B; --sf: #0A0F13; --alt: #10171C; --ln: #1A242B; --tx: #9EA6AB; --mu: #7A848A; --dg: #BF6B64; }
+.dim .wi { --sunc: #957019; --rainc: #2E658A; --boltc: #957019; } /* the icons' own colors at about 60%, like the filter did */
+.dim .ico.season { opacity: .6; }
 .hs { display: flex; align-items: center; }
 .hs > * + * { margin-left: var(--g, 12px); }
 .vs { display: flex; flex-direction: column; }
@@ -31,7 +35,7 @@ h1.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the Day v
 .round { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 28px; background: var(--sf); border: 2px solid var(--ln); color: var(--tx); flex: none; }
 .card { background: var(--sf); border: 1px solid var(--ln); border-radius: 20px; box-sizing: border-box; transition: background-color 1s, border-color 1s; }
 .lab { font-size: 16px; font-weight: 500; color: var(--ac); }
-.lab2 { font-size: 16px; font-weight: 500; color: var(--mu); }
+.lab2 { font-size: 18px; font-weight: 500; color: var(--mu); }
 .chip { background: var(--ac); color: var(--on); border-radius: 20px; padding: 8px 16px; font-size: 16px; font-weight: 700; white-space: nowrap; }
 .chip.soft { background: var(--soft); color: var(--ac); }
 .chip.next { display: flex; max-width: 420px; } /* a long title is cut, the time never is */
@@ -50,7 +54,7 @@ svg { flex: none; }
 .ico { display: flex; }
 .wi { fill: currentColor; stroke: none; --sunc: #f0b429; --rainc: #4aa3df; --boltc: #f0b429; }
 /* headers on an accent or team color, and the theme toggle, keep the text color: yellow or blue could vanish there */
-.hd.today .wi, .hd.game .wi, .round .wi { --sunc: currentColor; --rainc: currentColor; --boltc: currentColor; }
+.hd.today .wi, .round .wi { --sunc: currentColor; --rainc: currentColor; --boltc: currentColor; }
 .hd .ico { justify-content: center; margin: 8px 0 4px; }
 .icp { display: flex; justify-content: center; } .icp > * + * { margin-left: 4px; } /* no flex gap: Chrome 61 ignores it */
 .hd .icp { margin-top: 4px; align-items: center; height: 28px; } .hd .icp .ico { margin: 0; } .hd .icp > * + * { margin-left: 2px; } /* 28px icons and 2px gaps keep -12° -20° on one line */
@@ -63,8 +67,8 @@ svg { flex: none; }
 .evfill { flex: 1 1 0; min-height: 0; width: 100%; } /* the empty rest of a day card: a tap opens the day */
 .evs > * + * { margin-top: 0; }
 .evb { display: flex; flex-direction: column; justify-content: center; width: 100%; min-height: 56px; }
-.evb .t { font-size: 16px; color: var(--mu); }
-.evb .n { font-size: 18px; font-weight: 500; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word; } /* a long title is cut after two lines instead of pushing the next event out of the card */
+.evb .t { font-size: 18px; color: var(--mu); }
+.evb .n { font-size: 20px; font-weight: 500; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word; } /* a long title is cut after two lines instead of pushing the next event out of the card */
 .moreln { font-size: 18px; font-weight: 700; color: var(--ac); display: flex; align-items: center; min-height: 56px; }
 .dinner { border-top: 1px solid var(--ln); padding: 8px 12px; min-height: 64px; box-sizing: border-box; overflow: hidden; } /* a long name must not spill out of the unclipped card */
 .dinner.add { display: block; width: 100%; font-size: 16px; font-weight: 700; color: var(--ac); }
@@ -75,7 +79,7 @@ svg { flex: none; }
 .lists > * + * { margin-left: 16px; }
 .lcard { flex: 1 1 0; min-width: 0; padding: 4px 20px 8px; box-sizing: border-box; overflow: hidden; }
 .lhead { display: flex; justify-content: space-between; align-items: center; width: 100%; height: 56px; }
-.lhead span + span { font-size: 16px; font-weight: 700; color: var(--ac); }
+.lhead span + span { font-size: 18px; font-weight: 700; color: var(--ac); }
 .lhead .lab { font-size: 20px; font-weight: 700; color: var(--tx); } /* "Groceries", "To do" on home: as big as the items under them */
 .mini { display: flex; flex-wrap: wrap; }
 .mini .btn { width: 50%; box-sizing: border-box; display: flex; align-items: center; min-height: 56px; }
@@ -125,6 +129,9 @@ svg { flex: none; }
 .day.game, .cell.game { border: 2px solid transparent; background: linear-gradient(135deg, var(--gs) 50%, var(--gs2) 50%) padding-box, linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) border-box; }
 .cell.game { padding: 7px; }
 .hd.game { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%); color: var(--gon); }
+/* only Today's header is solid: another game day's header stays neutral with a team stripe on top (the tinted card and the sticker say "game"),
+   so a red holiday Today never looks like the Husker header and the dark Packer yellow is no longer the brightest block on screen */
+.hd.game:not(.today) { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) top / 100% 8px no-repeat, var(--alt); color: var(--tx); }
 /* dark theme: white text would sit on the yellow half, so the split header keeps its neutral color with a split stripe on top */
 .t-dark .hd.split { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) top / 100% 8px no-repeat, var(--alt); color: var(--tx); padding-top: 11px; } /* 11px like every game header; the text still clears the 8px stripe */
 .glogo { object-fit: contain; flex: none; }
@@ -192,7 +199,7 @@ svg { flex: none; }
 .key.go { background: var(--ac); border-color: var(--ac); color: var(--on); font-size: 22px; font-weight: 700; }
 
 /* sheets */
-.scrim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(8, 14, 20, .6); display: flex; align-items: center; justify-content: center; z-index: 5; }
+.scrim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(8, 14, 20, .78); display: flex; align-items: center; justify-content: center; z-index: 5; }
 .sheet { width: 760px; max-height: 660px; box-sizing: border-box; padding: 28px 32px 32px; border-radius: 28px; background: var(--sf); border: 1px solid var(--ln); overflow: hidden; display: flex; flex-direction: column; }
 .sbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .sheet > * + * { margin-top: 16px; }
@@ -202,9 +209,10 @@ svg { flex: none; }
 .act.pri { background: var(--ac); color: var(--on); }
 .act.sec { background: var(--alt); color: var(--tx); }
 .act.dng { border: 2px solid var(--dg); color: var(--dg); }
+.act.dng.quiet { border-color: transparent; padding: 0 16px; } /* Delete/Remove on a sheet: red text, lighter than Edit and Close; the confirm sheet keeps the outline */
 .input { display: flex; align-items: center; height: 76px; padding: 0 24px; border-radius: 20px; border: 3px solid var(--ac); box-sizing: border-box; background: var(--bg); font-size: 32px; font-weight: 500; overflow: hidden; white-space: nowrap; }
 .kv { font-size: 22px; line-height: 1.35; }
-.kv b { display: block; font-size: 14px; font-weight: 500; color: var(--mu); margin-bottom: 4px; }
+.kv b { display: block; font-size: 16px; font-weight: 500; color: var(--mu); margin-bottom: 4px; }
 .agenda { overflow-y: auto; }
 .pillb { display: block; height: 56px; line-height: 56px; text-align: center; padding: 0 24px; border-radius: 28px; background: var(--soft); color: var(--ac); font-size: 18px; font-weight: 700; white-space: nowrap; flex: none; }
 .toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--tx); color: var(--bg); padding: 16px 32px; border-radius: 30px; font-size: 20px; font-weight: 700; z-index: 9; max-width: 900px; }
@@ -229,6 +237,7 @@ svg { flex: none; }
 
 /* sections: grouped list, columns, sub-tasks */
 .ghead { display: flex; align-items: center; height: 56px; padding-top: 8px; box-sizing: border-box; }
+.showdone { display: flex; align-items: center; width: 100%; min-height: 56px; font-size: 20px; font-weight: 700; color: var(--ac); } /* list: opens Checked today in place */
 .ghead .lab.store { font-size: 28px; } /* section headings match their items: 28px rows here, 22px in columns */
 .lrow.sub { padding-left: 52px; }
 .lrow.sub .name { font-size: 22px; }
