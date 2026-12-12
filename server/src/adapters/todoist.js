@@ -1,4 +1,5 @@
 // Todoist API v1 over raw fetch (REST v2 and Sync v9 are shut down). The token is a credential: never log it or put it in an error.
+import { FETCH_MS } from '../http-util.js';
 export const apiError = (status, message) => Object.assign(new Error(message), { status });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -11,7 +12,7 @@ export function createTodoist({ token, base = 'https://api.todoist.com/api/v1', 
         method,
         headers: { authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) },
         body: body ? JSON.stringify(body) : undefined,
-        signal: opts.signal ? AbortSignal.any([AbortSignal.timeout(10_000), opts.signal]) : AbortSignal.timeout(10_000),
+        signal: opts.signal ? AbortSignal.any([AbortSignal.timeout(FETCH_MS), opts.signal]) : AbortSignal.timeout(FETCH_MS),
       });
     } catch { throw apiError(0, 'todoist unreachable'); }
     if (res.status === 204) return null;

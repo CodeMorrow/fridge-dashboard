@@ -3,7 +3,7 @@ import ICAL from 'ical.js';
 import { Worker } from 'node:worker_threads';
 import { addKey, dayStart, wallToUtc, zoneFor, knownZone } from '../tz.js';
 import { cached } from '../cache.js';
-import { readCapped } from '../http-util.js';
+import { getText } from '../http-util.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const dateStr = (t) => `${t.year}-${pad(t.month)}-${pad(t.day)}`;
@@ -218,10 +218,7 @@ export async function expandBounded(text, fromKey, toKey, calName, { timeoutMs =
 const GOOD_MAX_MS = 24 * 3600e3;
 export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs, failMs = 30_000 }) {
   const feed = cached(5 * 60_000, async () => {
-    let res;
-    try { res = await fetch(url, { signal: AbortSignal.timeout(10_000) }); } catch { throw new Error('calendar fetch failed'); }
-    if (!res.ok) throw new Error('calendar HTTP ' + res.status);
-    const text = (await readCapped(res, maxBytes, 'calendar feed')).replace(/^\uFEFF/, '');
+    const text = (await getText(url, 'calendar', maxBytes)).replace(/^\uFEFF/, '');
     // a web page here means the wrong link was copied (e.g. the "add calendar" link instead of the secret iCal address)
     if (!text.trimStart().startsWith('BEGIN:VCALENDAR')) throw new Error(`calendar "${name}" did not return iCal data (is ICAL_URLS the "Secret address in iCal format", ending in basic.ics?)`);
     parseIcs(text); // reject an unreadable feed here, so the last good copy is served; expansion re-parses it in the worker

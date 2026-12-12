@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { readCapped } from '../src/http-util.js';
+import { readCapped, getText } from '../src/http-util.js';
 import { createTodoist } from '../src/adapters/todoist.js';
 import { parseIcs, expand } from '../src/adapters/calendar-ics.js';
 import { server } from '../src/index.js';
@@ -130,4 +130,18 @@ test('a HOST this machine does not have stops the server with one clear line, no
   const r = spawnSync(process.execPath, [fileURLToPath(new URL('../src/index.js', import.meta.url))], { env: { ...process.env, NODE_ENV: 'test', PORT: '28441', HOST: '192.0.2.1' }, encoding: 'utf8', timeout: 10_000 });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^cannot start: listen on 192\.0\.2\.1:28441 failed \(EADDRNOTAVAIL\): HOST is not one of this machine's addresses/);
+});
+
+test('getText: a failed fetch, a non-2xx and an oversized body are errors named after the source, never the URL', async () => {
+  const real = globalThis.fetch;
+  try {
+    globalThis.fetch = async (u) => { throw new Error('connect failed ' + u); };
+    await assert.rejects(getText('https://secret.example/abc', 'calendar', 100), (e) => e.message === 'calendar fetch failed');
+    globalThis.fetch = async () => new Response('x', { status: 404 });
+    await assert.rejects(getText('https://secret.example/abc', 'calendar', 100), /^Error: calendar HTTP 404$/);
+    globalThis.fetch = async () => new Response('x'.repeat(200));
+    await assert.rejects(getText('https://secret.example/abc', 'calendar', 100), /calendar too large/);
+    globalThis.fetch = async () => new Response('ok');
+    assert.equal(await getText('https://secret.example/abc', 'calendar', 100), 'ok');
+  } finally { globalThis.fetch = real; }
 });

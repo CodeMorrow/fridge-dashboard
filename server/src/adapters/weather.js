@@ -1,4 +1,4 @@
-import { readCapped } from '../http-util.js';
+import { getText } from '../http-util.js';
 import { fetchNws, overlay } from './nws.js';
 import { logProblem } from '../log.js';
 
@@ -49,9 +49,7 @@ export function normalize(j) {
 }
 
 export async function fetchWeather(cfg) {
-  const res = await fetch(weatherUrl(cfg), { signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) throw new Error('weather HTTP ' + res.status);
-  const w = normalize(JSON.parse(await readCapped(res, 1_000_000, 'weather response')));
+  const w = normalize(JSON.parse(await getText(weatherUrl(cfg), 'weather', 1_000_000)));
   // NWS (US only) has better sky words and temperatures; if it is down or the place is outside the US, Open-Meteo alone is shown
   try { return overlay(w, await fetchNws(cfg)); } catch (err) { logProblem('weather nws', err); return w; }
 }
