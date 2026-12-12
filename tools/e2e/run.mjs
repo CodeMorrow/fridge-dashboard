@@ -20,7 +20,8 @@ const ok = (name, cond, extra = '') => { console.log((cond ? 'PASS ' : 'FAIL ') 
 let died = ''; // set when the server or Chrome exits early, so waits fail fast
 async function until(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (died) throw new Error(died); try { const v = await fn(); if (v) return v; } catch {} await sleep(100); } throw new Error('timed out waiting for ' + what); }
 
-procs.push(spawn('node', ['server/src/index.js'], { env: { ...process.env, NODE_ENV: 'test', PORT: String(SERVER_PORT), WRITE_LIMIT: '1000' } /* one fast scripted client makes far more changes a minute than a person */, stdio: 'ignore' }));
+procs.push(spawn('node', ['server/src/index.js'], { env: { ...process.env, NODE_ENV: 'test', PORT: String(SERVER_PORT), WRITE_LIMIT: '1000' } /* one fast scripted client makes far more changes a minute than a person */, stdio: ['ignore', 'ignore', 'pipe'] }));
+let serverLog = ''; procs[0].stderr.on('data', (c) => { serverLog += c; }); // logProblem lines: page errors must reach them
 // CHROME_ARGS adds flags (CI uses --no-sandbox, which Chrome needs when it can't create its sandbox).
 const extra = (process.env.CHROME_ARGS || '').split(' ').filter(Boolean);
 procs.push(spawn(CHROME, ['--headless=new', '--disable-gpu', ...extra, `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profile}`, '--window-size=1280,720', 'about:blank'], { stdio: 'ignore' }));
@@ -501,6 +502,9 @@ try {
   await unpatch();
   await open('/?view=list&list=groceries'); await ev(`document.querySelector('.showdone').click()`); await wait(`!!document.querySelector('.name.done')`, 'checked rows'); await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')).click()`); // put Eggs back (it is behind "Show N checked today")
   await until(async () => !(await byName('Eggs')).checked, 5000, 'Eggs unchecked again');
+  await ev(`setTimeout(() => { throw new Error('e2e uncaught ' + 'boom'); }), 1`);
+  const logged = await until(() => serverLog.split('\n').find((l) => l.includes('e2e uncaught boom')), 5000, 'the page error in the server log').catch(() => '');
+  ok('an uncaught page error reaches the server log, with its view', /^page: \[list [^\]]*\] e2e uncaught boom$/.test(logged), logged);
   await open('/?view=list&list=nope');
   ok('a view that cannot be built shows a message, not a blank screen', (await ev(`document.body.textContent.includes('Something went wrong')`)));
   await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });

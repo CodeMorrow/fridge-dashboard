@@ -1,4 +1,4 @@
-import { get, req } from './api.js';
+import { get, req, report } from './api.js';
 import { toast, undoToast, keyOf } from './util.js';
 
 export const S = { st: null, profile: null, skew: 0, offline: false, game: null, season: null, srv: null, fixedClock: false, lastNow: null, reads: 0 }; // reads: server states taken in (the e2e waits for one to be drawn)
@@ -6,7 +6,7 @@ export const S = { st: null, profile: null, skew: 0, offline: false, game: null,
 // Subscribers hear 'local' (the user just changed something: redraw at once) or 'bg' (a background refresh: redraw when no finger is down).
 const subs = [];
 export const subscribe = (f) => subs.push(f);
-const emit = (kind) => subs.forEach((f) => { try { f(kind); } catch (e) { console.error(e); } }); // one broken view must not stop the store
+const emit = (kind) => subs.forEach((f) => { try { f(kind); } catch (e) { report('view', e); } }); // one broken view must not stop the store
 // The weather section with every part present, so a screen never has to ask whether it exists (the server sends an empty one when Open-Meteo is down).
 export const weatherOf = (st) => ({ current: { temp: null, code: 0, text: '', hi: null, lo: null }, daily: [], hourly: [], ...((st && st.weather) || {}) });
 export const now = () => new Date(Date.now() + S.skew);
@@ -54,7 +54,7 @@ export async function refresh() {
     if (busy || wseq !== mine) return;
     // bad payload (no lists, or a "now" that gives a NaN clock): keep the old state, not "offline"; redraw so a stale offline badge clears
     const prev = S.st, prevSrv = S.srv;
-    try { if (!Number.isFinite(anchor(st))) throw new Error('state has no usable now'); setState(st); } catch (e) { console.error('Ignoring a malformed state', e); emit('bg'); return; }
+    try { if (!Number.isFinite(anchor(st))) throw new Error('state has no usable now'); setState(st); } catch (e) { report('malformed state', e); emit('bg'); return; }
     // A source the server has not loaded since it restarted comes back empty (stale, asOf null): keep what this page already shows, with its real age.
     if (prev && st.stale && st.asOf) ['weather', 'calendar', 'lists'].forEach((k) => {
       if (!st.stale[k] || st.asOf[k] || !prev[k]) return;

@@ -317,6 +317,14 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
       const profile = Object.hasOwn(all, d[1]) ? all[d[1]] : undefined; // own keys only: "constructor" must 404
       return profile ? sendJson(res, 200, { ...profile, teams: parseTeams(profile, d[1]).map(({ id, priority }) => ({ id, priority })) }) : sendJson(res, 404, { error: 'unknown display' });
     }
+    // POST /api/clientlog { msg, src, line, view }: an error on a page, into the server log (journalctl); the frame's console is unread.
+    // A write (header, JSON, write budget); logProblem cuts it to 160 characters and drops repeats within the hour.
+    if (req.method === 'POST' && pathname === '/api/clientlog') {
+      const b = await readBody(req);
+      const s = (v, n) => String(v ?? '').replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, n); // LAN input: no control characters in the log
+      logProblem('page', { message: `[${s(b.view, 20)} ${s(b.src, 60)}:${s(b.line, 12)}] ${s(b.msg, 160)}` });
+      return sendJson(res, 200, { ok: true });
+    }
     if (pathname === '/api/events') return await eventsRoute(req, res);
     const dn = pathname.match(/^\/api\/dinner\/(\d{4}-\d{2}-\d{2})$/);
     if (dn) return await dinnerRoute(req, res, dn[1]);

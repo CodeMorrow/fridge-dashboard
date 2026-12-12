@@ -1,9 +1,10 @@
-import { test, before, after, beforeEach } from 'node:test';
+import { test, before, after, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { server, resetLists, resetEvents, resetWriteBudget, logoType, lastGood, headsUpFor, capped } from '../src/index.js';
+import { resetProblemLog } from '../src/log.js';
 
 let base;
 before(() => new Promise((r) => server.listen(0, '127.0.0.1', () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
@@ -282,4 +283,18 @@ test('a source too slow for /api/state is sent empty and stale, until its first 
   assert.deepEqual(await capped('t1', Promise.resolve({ value: [1], stale: false, at: 5 }), [], 20), { value: [1], stale: false, at: 5 });
   // e.g. a write reset the cache and the refetch is slow: wait for it, never an older or empty copy
   assert.deepEqual(await capped('t1', slow({ value: [2], stale: false, at: 6 }, 60), [], 20), { value: [2], stale: false, at: 6 });
+});
+
+test('clientlog: a page error lands in the server log once, cleaned, and needs the write header', async () => {
+  resetProblemLog();
+  const log = mock.method(console, 'error', () => {});
+  try {
+    const body = { msg: 'render failed: x is undefined\n\x1b[31mred', src: 'index-abc.js', line: '1:2345', view: 'home' };
+    assert.equal((await call('POST', '/api/clientlog', body)).status, 200);
+    assert.equal((await call('POST', '/api/clientlog', body)).status, 200); // the same message again within the hour: not logged twice
+    assert.deepEqual(log.mock.calls.map((c) => c.arguments.join(' ')), ['page: [home index-abc.js:1:2345] render failed: x is undefined [31mred']);
+    assert.equal((await fetch(`${base}/api/clientlog`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 403);
+    assert.equal((await call('POST', '/api/clientlog', { msg: 'y'.repeat(5000) })).status, 200);
+    assert.ok(log.mock.calls.at(-1).arguments.join(' ').length <= 'page: '.length + 160, 'cut short');
+  } finally { log.mock.restore(); }
 });
