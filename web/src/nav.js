@@ -14,10 +14,10 @@ export function go(view, params) {
 export function openSheet(el) {
   const swap = !!N.sheetEl;
   closeSheet();
-  const scrim = h('div', { class: 'scrim' + (swap ? ' swap' : ''), onclick: (e) => { if (e.target === scrim) closeSheet(); } }, el);
+  // role on the scrim: form sheets redraw by replacing the .sheet inside it. No aria-modal: it would hide the toasts (outside the scrim) from a screen reader.
+  const scrim = h('div', { class: 'scrim' + (swap ? ' swap' : ''), role: 'dialog', onclick: (e) => { if (e.target === scrim) closeSheet(); } }, el);
   const stage = document.getElementById('stage');
   el.classList.add('in');
-  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); // a screen reader stays inside the sheet
   stage.appendChild(scrim);
   if (Date.now() - (N.tapAt || 0) < 1000) { // no recent tap (a sheet opened by code): it grows from its middle
     const r = stage.getBoundingClientRect(), k = r.width / stage.offsetWidth || 1; // the stage is scaled to the screen; offsets ignore the grow animation's transform
