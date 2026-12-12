@@ -256,11 +256,11 @@ test('dinner: set, shown in state with recent names, cleared; bad input refused'
 });
 
 test('dinner: only the last ~400 days and the future are sent; the file keeps older ones', async () => {
-  for (const k of ['2025-09-01', '2025-09-16', '2025-09-17', '2025-09-30', '2026-10-21', '2027-01-01']) await call('PUT', `/api/dinner/${k}`, { name: 'Soup' }); // sample today is 2026-10-21; 400 days back is 2025-09-17
+  for (const k of ['2025-09-01', '2025-09-15', '2025-09-16', '2025-09-30', '2026-10-21', '2027-01-01']) await call('PUT', `/api/dinner/${k}`, { name: 'Soup' }); // sample today is 2026-10-21; 400 days back is 2025-09-16
   const d = (await (await fetch(`${base}/api/state`)).json()).dinner;
-  assert.deepEqual(Object.keys(d.week).sort(), ['2025-09-17', '2025-09-30', '2026-10-21', '2027-01-01']); // the cutoff day itself is kept
+  assert.deepEqual(Object.keys(d.week).sort(), ['2025-09-16', '2025-09-30', '2026-10-21', '2027-01-01']); // the cutoff day itself is kept
   assert.ok(Object.hasOwn(JSON.parse(readFileSync(process.env.DINNERS_FILE || join(tmpdir(), 'fridge-dinners-' + process.pid + '.json'), 'utf8')), '2025-09-01'));
-  for (const k of ['2025-09-01', '2025-09-16', '2025-09-17', '2025-09-30', '2026-10-21', '2027-01-01']) await call('PUT', `/api/dinner/${k}`, { name: '' });
+  for (const k of ['2025-09-01', '2025-09-15', '2025-09-16', '2025-09-30', '2026-10-21', '2027-01-01']) await call('PUT', `/api/dinner/${k}`, { name: '' });
 });
 
 test('calendar edits on the sample week: add, edit and move, delete; team games and bad input refused', async () => {
