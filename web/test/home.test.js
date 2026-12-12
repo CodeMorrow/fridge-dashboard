@@ -85,3 +85,16 @@ test('attention: a problem from the server shows as a note; none, nothing', asyn
   S.st = {}; assert.equal(attentionNote(), null); // an older server sends none
   S.st = { attention: ['Google sign-in failed: calendar edits are off'] }; assert.equal(attentionNote().textContent, 'Google sign-in failed: calendar edits are off');
 });
+
+test('too old: a stale source (or offline) older than 6 h fades the screen with one message; fresher or no data yet, nothing', async () => {
+  const { oldSince, oldNote } = await import('../src/views/shared.js');
+  const ago = (h) => new Date(Date.now() - h * 36e5).toISOString();
+  S.offline = false;
+  S.st = { stale: {}, asOf: { weather: ago(9), calendar: ago(9), lists: ago(9) } }; assert.equal(oldSince(), null); // old but not stale: a quiet source
+  S.st = { stale: { calendar: true }, asOf: { weather: ago(9), calendar: ago(5), lists: ago(9) } }; assert.equal(oldSince(), null); // stale for 5 h only
+  S.st = { stale: { calendar: true }, asOf: { weather: ago(1), calendar: ago(7), lists: ago(1) } }; assert.equal(oldSince(), S.st.asOf.calendar);
+  assert.ok(/^Not updated since .*may be wrong/.test(oldNote().textContent));
+  S.offline = true; S.st = { stale: {}, asOf: { weather: ago(2), calendar: ago(8), lists: ago(2) } }; assert.equal(oldSince(), S.st.asOf.calendar); // offline: the oldest of all
+  S.st = { stale: {}, asOf: {} }; assert.equal(oldSince(), null); // no data yet
+  S.offline = false;
+});

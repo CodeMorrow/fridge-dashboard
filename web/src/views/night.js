@@ -2,7 +2,7 @@ import { h, keyOf, addKey, deg, parts, bucketByDay, evTime, longDate, monthDay, 
 import { wx, wxNight, dayIcon, nightIcon, labelOf } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
-import { wico, openItems, staleNote, attentionNote } from './shared.js';
+import { wico, openItems, staleNote, attentionNote, oldNote } from './shared.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
 // Simple, dark idle layout. Next up = what's left today, else "Coming up": the next three days grouped by date,
@@ -43,7 +43,8 @@ export function night() {
   const dinner = (st.dinner.week && st.dinner.week[dinKey]) || (dinKey === today && st.dinner.tonight); // none: the box is left out
   const left = openItems('groceries').length, todo = openItems('todos').length;
   const week = [1, 2, 3].map((i) => daily[i]).filter(Boolean);
-  return h('div', { class: 'screen', style: 'padding:28px 36px', onclick: () => go('home') },
+  const old = oldNote();
+  return h('div', { class: 'screen' + (old ? ' old' : ''), style: 'padding:28px 36px', onclick: () => go('home') },
     h('div', { class: 'night' },
       h('div', { class: 'grow vs', style: '--g:16px' },
         h('div', { class: 'none', style: 'position:relative' },
@@ -71,5 +72,6 @@ export function night() {
     h('div', { class: 'bottom' },
       dinner && stat(dinLabel, dinner, 1.3),
       stat('Groceries', left + (left === 1 ? ' item left' : ' items left')),
-      stat('To do', todo + ' open')));
+      stat('To do', todo + ' open')),
+    old);
 }

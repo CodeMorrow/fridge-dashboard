@@ -337,6 +337,16 @@ try {
   await sleep(4500); // beyond 3x: someone really left
   ok('keyboard: an abandoned draft is dropped after a longer idle time', (await ev(`!document.querySelector('.kbd') && !!document.querySelector('.week')`)));
 
+  // ---------- data too old: home and night fade and say since when
+  await patchState((body) => { body.stale = Object.assign({}, body.stale, { calendar: true }); body.asOf = Object.assign({}, body.asOf, { calendar: new Date(Date.parse(body.now) - 7 * 36e5).toISOString() }); }); // 7 h before the server's own (pinned) clock
+  await open('/?view=home');
+  ok('too old: a calendar 7 h stale fades home and says since when, over the week', (await ev(`(() => { const m = document.querySelector('.screen.old > .oldmsg'); if (!m) return false; const r = m.getBoundingClientRect(); return /^Not updated since /.test(m.textContent) && getComputedStyle(document.querySelector('.week')).opacity === '0.3' && r.left > 0 && r.right < 1280; })()`)));
+  await open('/?view=night&theme=dark');
+  ok('too old: night says it too', (await ev(`!!document.querySelector('.screen.old > .oldmsg')`)));
+  await unpatch();
+  await open('/?view=home');
+  ok('too old: fresh data, no fade', (await ev(`!!document.querySelector('.week') && !document.querySelector('.screen.old')`)));
+
   // ---------- night: the holiday picture sits right of the clock, clear of its widest time
   await open('/?theme=dark&view=night&season=christmas&now=2026-10-21T12:59');
   await wait(`!!document.querySelector('.js-t') && document.querySelector('.js-t').textContent.length > 0`, 'night clock');
