@@ -3,7 +3,8 @@ export const apiError = (status, message) => Object.assign(new Error(message), {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function createTodoist({ token, base = 'https://api.todoist.com/api/v1', fetchFn = fetch }) {
-  // opts.signal: an extra deadline from the caller; opts.retry === false: fail on a 429 instead of waiting it out
+  // opts.signal: an extra deadline from the caller. A 429 is waited out once, except for a create (a retry could add a duplicate)
+  // or a call with its own deadline (the wait would eat its budget): those fail at once instead.
   async function call(method, path, body, opts = {}, retried) {
     let res;
     try {
@@ -18,7 +19,7 @@ export function createTodoist({ token, base = 'https://api.todoist.com/api/v1', 
     const text = await res.text();
     let json = null;
     try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON error body */ }
-    if (res.status === 429 && !retried && opts.retry !== false) { // shortcut: one short retry; the docs don't specify the 429 shape for REST yet
+    if (res.status === 429 && !retried && !opts.signal && !(method === 'POST' && path === '/tasks')) { // shortcut: one short retry; the docs don't specify the 429 shape for REST yet
       await sleep(Math.min(((json && json.error_extra && json.error_extra.retry_after) || 1) * 1000, 3000)); // short enough to finish inside the page's own timeout
       return call(method, path, body, opts, true);
     }
