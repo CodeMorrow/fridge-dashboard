@@ -16,6 +16,8 @@ say() { echo "==> $*"; }
 
 [ -f "$archive" ] || die "usage: restore.sh <fridge-backup-*.tar.gz>"
 [ -d "$APP_DIR/server" ] || die "$APP_DIR/server not found; install first (deploy/install-linux.sh) or set APP_DIR"
+APP_DIR=$(cd "$APP_DIR" && pwd)   # the copies below run from the temp folder
+[ ! -L "$APP_DIR/server/data" ] || die "$APP_DIR/server/data is a link; the installer makes it a folder"
 # Only what backup.sh writes, as plain files and folders: anything else (../, absolute paths, code, links, devices) is refused before a byte is written.
 listing=$(tar -tzf "$archive") || die "the archive does not read"
 bad=$(grep -vE '^server/(\.env|displays\.json|(team-logos|data)(/[^/]+)*/?)$' <<<"$listing" || true)
@@ -42,7 +44,7 @@ chown "$OWNER:$OWNER" .env && chmod 600 .env   # the service must read it; nobod
 if [ -d data ]; then
   mkdir merged
   [ ! -d "$APP_DIR/server/data" ] || cp -RPp "$APP_DIR/server/data/." merged/
-  find merged -type l -delete
+  find merged ! -type d ! -type f -delete   # links, and FIFOs (copying a file onto one would hang)
   cp -Rp data/. merged/
   chown -R "$OWNER:$OWNER" merged && chmod 700 merged && find merged -type f -exec chmod 600 {} +
 fi
