@@ -18,7 +18,7 @@ globalThis.fetch = async (url, init = {}) => {
   const key = method + ' ' + path.replace(/\/[ab]\//, '/ID/').replace(/\/tmp\d+/, '/TMP');
   const ok = (body, status = 200) => new Response(JSON.stringify(body), { status });
   if (method === 'GET') {
-    if (path === '/api/display/fridge') return new Response('{"id":"fridge"}');
+    if (path === '/api/display/fridge') return new Response('{}');
     const snapshot = JSON.stringify({ now: stateNow || new Date().toISOString(), updatedAt: stateUpdatedAt || undefined, lists: { groceries: { items: db } }, ...extra });
     if (path === '/api/state') stateGets++;
     if (hang) await new Promise((r) => { releaseHang = r; }); // holds the answer until the test lets go
