@@ -114,8 +114,7 @@ test('monthLines: "+N more" takes a line of its own and is never cut off', () =>
   assert.deepEqual(monthLines(5, 1, 2), { shown: 0, more: 2 }); // tag + "+2 more"
   assert.deepEqual(monthLines(5, 2, 3), { shown: 0, more: 0 }); // two tags fill the cell: neither fits
   assert.deepEqual(monthLines(6, 0, 1), { shown: 1, more: 0 }); // a 6-row month has one line
-  assert.deepEqual(monthLines(6, 0, 2), { shown: 1, more: 1 }); // "+1 more" goes beside the day number, the line shows the first event
-  assert.deepEqual(monthLines(6, 0, 5), { shown: 1, more: 4 });
+  assert.deepEqual(monthLines(6, 0, 2), { shown: 0, more: 2 });
   assert.deepEqual(monthLines(6, 1, 1), { shown: 0, more: 0 });
   assert.deepEqual(monthLines(4, 0, 4), { shown: 2, more: 2 }); // 4 rows: three lines
   assert.deepEqual(monthLines(5, 0, 0), { shown: 0, more: 0 });
@@ -139,6 +138,12 @@ test('monthCell: games always show, events fill the room in time order with them
   assert.deepEqual(d.lines.map(name), ['Holiday', 'Ten', 'husker']);
   assert.equal(d.more, 0);
   assert.deepEqual(monthCell(5, k, evs, ['husker', 'packer'], {}).lines.map(name), ['husker', 'packer']); // tags fill the cell: no events, no "more"
+  // a 6-row month: one entry shows as it is; more than one, games counted, is only "N events"
+  const one = monthCell(6, k, evs.slice(0, 1), [], {});
+  assert.deepEqual([one.lines.map(name), one.more, one.all], [['Ten'], 0, undefined]);
+  assert.deepEqual(monthCell(6, k, [], ['husker'], kick).lines.map(name), ['husker']);
+  for (const [e, g] of [[evs.slice(0, 2), []], [[], ['husker', 'packer']], [evs.slice(0, 1), ['husker']], [evs, ['husker']]])
+    assert.deepEqual(monthCell(6, k, e, g, kick), { lines: [], more: e.length + g.length, all: true });
 });
 
 test('wallTime: a Chicago day and minutes become the right instant, across daylight saving and past midnight', async () => {

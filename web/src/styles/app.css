@@ -123,7 +123,6 @@ svg { flex: none; }
 .num.today { background: var(--ac); color: var(--on); }
 .ev { background: var(--soft); color: var(--ac); border-radius: 8px; padding: 4px 8px; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .more { font-size: 18px; font-weight: 700; color: var(--mu); padding-left: 4px; }
-.ci > .more.up { position: absolute; top: 8px; left: 48px; height: 32px; display: flex; align-items: center; margin: 0; padding: 0; } /* a 6-row month: beside the day number, so the one line shows an event */
 
 /* game days: theme.js gameStyle() sets --gc/--gs/--gon (first team) and --gc2/--gs2 (second team, or the first again) inline,
    so one rule draws both a solid tint and a two-team diagonal split */
