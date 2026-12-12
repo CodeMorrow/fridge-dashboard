@@ -187,7 +187,7 @@ ExecStart=$APP_DIR/deploy/backup.sh
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-# server/data: the last-backup stamp the frame's "backup failed" note reads.
+# server/data: the last-backup stamp the frame's "The nightly backup didn't run" note reads.
 ReadWritePaths=$BACKUP_DIR $APP_DIR/server/data
 UNIT
 cat > "/etc/systemd/system/$SVC-backup.timer" <<UNIT

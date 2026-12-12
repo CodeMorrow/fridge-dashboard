@@ -36,7 +36,7 @@ test('health: a source that never answers cannot hold the answer past about 3 s'
   } finally { await stop(p); }
 });
 
-test('attention: a backup stamp over 26 h old puts "Nightly backup failed" on the frame; a fresh one or none says nothing', async () => {
+test(`attention: a backup stamp over 26 h old puts "The nightly backup didn't run" on the frame; a fresh one or none says nothing`, async () => {
   const { mkdtempSync, writeFileSync, utimesSync, rmSync } = await import('node:fs');
   const { join } = await import('node:path');
   const { tmpdir } = await import('node:os');
@@ -49,9 +49,6 @@ test('attention: a backup stamp over 26 h old puts "Nightly backup failed" on th
     assert.deepEqual(await ask(), []);
     const old = (Date.now() - 27 * 36e5) / 1000;
     utimesSync(stamp, old, old);
-    assert.deepEqual(await ask(), ['Nightly backup failed: last good one 1 day ago']);
-    const older = (Date.now() - 3 * 864e5 - 60e3) / 1000;
-    utimesSync(stamp, older, older);
-    assert.deepEqual(await ask(), ['Nightly backup failed: last good one 3 days ago']);
+    assert.deepEqual(await ask(), ["The nightly backup didn't run"]);
   } finally { await stop(p); rmSync(dir, { recursive: true, force: true }); }
 });

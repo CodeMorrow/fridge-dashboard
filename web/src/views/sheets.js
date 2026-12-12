@@ -24,9 +24,9 @@ export const timeKey = (d) => (d.allDay ? 'day' + d.len : d.s + '-' + d.e);
 const FIXES = [[/^Offline|out of date ·/i, "The screen shows the last good data and catches up on its own. If it's still like this tomorrow, tell John."],
   [/^Calendar not loading/, "The calendar can't be read right now, so a day may look free when it isn't. Check your phone. If it's still like this tomorrow, tell John."],
   [/^Some events missing/, 'A calendar did not answer; everything else is up to date. It usually fixes itself.'],
-  [/^Google sign-in/, 'Adding and changing events is paused. Tell John.'],
-  [/^Lists can't reach Todoist/, 'The lists here may be behind your phone. Tell John.'],
-  [/^Nightly backup/, 'Tell John.']];
+  [/^Can't add or change events/, 'Use the calendar app on your phone for now. Tell John.'], // server attention(): Google sign-in expired
+  [/^Lists may be behind/, 'Something checked off on one may not show on the other yet. Tell John.'], // Todoist refused the token
+  [/^The nightly backup/, 'Nothing is lost. Tell John.']];
 export function problemsSheet(list) {
   const fix = (t) => (FIXES.filter((f) => f[0].test(t))[0] || [])[1];
   openSheet(h('div', { class: 'sheet', style: 'width:760px' }, h('h2', null, list.length === 1 ? 'Something needs fixing' : list.length + ' things need fixing'),
