@@ -79,11 +79,14 @@ test('nextUp: a running event over 4 hours is skipped; up to 4 hours it shows; b
   assert.deepEqual(nextUp([work, party], new Date('2026-10-21T14:00:00-05:00')), { title: 'Party', when: 'now · until 5:00' }); // the long one doesn't hide it
 });
 
-test('attention: a problem from the server shows as a note; none, nothing', async () => {
-  const { attentionNote } = await import('../src/views/shared.js');
-  S.st = { attention: [] }; assert.equal(attentionNote(), null);
-  S.st = {}; assert.equal(attentionNote(), null); // an older server sends none
-  S.st = { attention: ['Google sign-in failed: calendar edits are off'] }; assert.equal(attentionNote().textContent, 'Google sign-in failed: calendar edits are off');
+test('problems: stale data first, then every attention note from the server; none, nothing', async () => {
+  const { problems, attentionNotes } = await import('../src/views/shared.js');
+  S.offline = false;
+  S.st = { stale: {}, attention: [] }; assert.deepEqual(problems(), []); assert.deepEqual(attentionNotes(), []);
+  S.st = { stale: {} }; assert.deepEqual(problems(), []); // an older server sends no attention
+  const two = ['Google sign-in failed: calendar edits are off', 'Nightly backup failed: last good one 2 days ago'];
+  S.st = { stale: {}, attention: two }; assert.deepEqual(problems(), two); assert.deepEqual(attentionNotes().map((x) => x.textContent), two);
+  S.st = { stale: {}, partial: { calendar: true }, attention: two.slice(1) }; assert.deepEqual(problems(), ['Some events missing', two[1]]);
 });
 
 test('too old: a stale source (or offline) older than 6 h fades the screen with one message; fresher or no data yet, nothing', async () => {

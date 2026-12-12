@@ -19,6 +19,18 @@ export const repeatChoices = (ev, toOther, day) => ({ one: !toOther, all: day ==
 // and bring back its deleted days, so the "all" choice warns when this differs from the event's own (d.t0).
 export const timeKey = (d) => (d.allDay ? 'day' + d.len : d.s + '-' + d.e);
 
+// What to do about each problem (home's red pill). The notes come from staleText() and the server's attention(); matched by how they start.
+const FIXES = [[/^(Offline|Out of date)/, 'The screen shows the last good data. Check that the mini is on and the Wi-Fi works.'],
+  [/^Some events missing/, 'A calendar did not answer; everything else is up to date. It usually fixes itself.'],
+  [/^Google sign-in/, 'Run the Google sign-in helper on the laptop (README, Google sign-in).'],
+  [/^Nightly backup/, 'Check the backup timer on the mini (deploy/CHECKLIST.md, step 6).']];
+export function problemsSheet(list) {
+  const fix = (t) => (FIXES.filter((f) => f[0].test(t))[0] || [])[1];
+  openSheet(h('div', { class: 'sheet', style: 'width:760px' }, h('h2', null, list.length === 1 ? 'Something needs fixing' : list.length + ' things need fixing'),
+    list.map((t) => h('div', { class: 'prob' }, h('span', { class: 'dot' }), h('div', null, h('b', null, t), fix(t) && h('div', { class: 'mu' }, fix(t))))),
+    closeBtn()));
+}
+
 // A question with Cancel and the given [label, class, action] buttons.
 function askSheet(title, text, btns, cancel, warn) {
   openSheet(h('div', { class: 'sheet', style: 'width:640px' }, h('h2', null, title), h('div', { class: 'kv', style: 'color:var(--mu)' }, text),
@@ -96,7 +108,7 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
         h('button', { class: 'btn chip2' + (d.allDay ? ' sel' : ''), type: 'button', onclick: set(() => { d.allDay = !d.allDay; }) }, 'All day')]),
         !d.allDay && row('Ends', step(clock(d.e), 150, '−', '+', 'End earlier', 'End later', () => { d.e = Math.max(d.s + 15, d.e - 15); }, () => { d.e += 15; }))),
       h('div', { class: 'hs', style: 'margin-top:16px' },
-        ev && h('button', { class: 'btn act dng', type: 'button', onclick: () => confirmDelete(ev, done, () => again(d), arrays) }, ico('trash', 26, 2), 'Delete'),
+        ev && h('button', { class: 'btn act dng quiet', type: 'button', onclick: () => confirmDelete(ev, done, () => again(d), arrays) }, ico('trash', 26, 2), 'Delete'),
         h('div', { class: 'grow' }),
         h('button', { class: 'btn act sec', type: 'button', onclick: cancel }, 'Cancel'),
         h('button', { class: 'btn act pri', type: 'button', onclick: save }, 'Save')));
@@ -114,7 +126,7 @@ export function eventSheet(e, back, arrays) {
   openSheet(h('div', { class: 'sheet' }, h('h2', null, e.title),
     h('div', { class: 'sbody vs', style: '--g:16px' }, kv('When', when), kv('Where', e.location), kv(e.calendars ? 'Calendars' : 'Calendar', (e.calendars || [e.calendarName]).join(', ')), kv('Notes', e.notes)), // scrolls if the notes are long; Close stays put
     editable(e) ? h('div', { class: 'hs', style: 'margin-top:16px' },
-      h('button', { class: 'btn act dng', type: 'button', onclick: () => confirmDelete(e, back, reopen, arrays) }, ico('trash', 26, 2), 'Delete'),
+      h('button', { class: 'btn act dng quiet', type: 'button', onclick: () => confirmDelete(e, back, reopen, arrays) }, ico('trash', 26, 2), 'Delete'),
       h('div', { class: 'grow' }),
       h('button', { class: 'btn act sec', type: 'button', onclick: () => eventForm(s, e, null, back, reopen, arrays) }, ico('pencil', 26, 2), 'Edit'),
       h('button', { class: 'btn act pri', type: 'button', onclick: closeSheet }, 'Close'))
@@ -144,7 +156,7 @@ export function dinnerSheet(k, events, draft, back) {
         h('div', { class: 'lab2' }, 'Something else'),
         h('button', { class: 'btn input', type: 'button', style: 'width:100%;' + (d.name ? '' : 'color:var(--mu)'), onclick: openKeyboard }, d.name || 'Type a dinner…')),
       h('div', { class: 'hs', style: 'margin-top:16px' },
-        old && h('button', { class: 'btn act dng', type: 'button', onclick: () => { setDinner(k, ''); back(); } }, ico('trash', 26, 2), 'Remove'),
+        old && h('button', { class: 'btn act dng quiet', type: 'button', onclick: () => { setDinner(k, ''); back(); } }, ico('trash', 26, 2), 'Remove'),
         h('div', { class: 'grow' }),
         h('button', { class: 'btn act sec', type: 'button', onclick: back }, 'Cancel'),
         h('button', { class: 'btn act pri', type: 'button', onclick: () => { const n = d.name.trim(); if (n && n !== old) setDinner(k, n); back(); } }, 'Save')));
@@ -157,7 +169,9 @@ export function editSheet(list, id, draft) {
   const item = findOrGone(list, id, 'edit that item');
   if (!item) return;
   id = item.id; // the real id from here on, so the keyboard round trip and Delete use it
-  const d = draft || { name: item.content, due: item.due, sectionId: item.sectionId || null };
+  // base: the values the sheet opened with. Save sends only what differs from them, so a field changed elsewhere (a phone) while the
+  // sheet was open, or during a trip to the keyboard (which re-reads the row), is not put back.
+  const d = draft || { name: item.content, due: item.due, sectionId: item.sectionId || null, base: { name: item.content, due: item.due, sectionId: item.sectionId || null } };
   const secs = S.st.lists[list].sections || [];
   const todo = list === 'todos';
   let scrim;
@@ -170,7 +184,7 @@ export function editSheet(list, id, draft) {
     const back = { view: N.view, params: N.params };
     const openKeyboard = () => go('keyboard', {
       title: 'Rename', text: d.name, goLabel: 'Done',
-      onDone: (t) => { go(back.view, back.params); editSheet(list, id, { name: t, due: d.due, sectionId: d.sectionId }); },
+      onDone: (t) => { go(back.view, back.params); editSheet(list, id, { ...d, name: t }); },
       onCancel: () => { go(back.view, back.params); editSheet(list, id, d); },
     });
     return h('div', { class: 'sheet' },
@@ -184,15 +198,15 @@ export function editSheet(list, id, draft) {
         secs.length > 0 && h('div', { class: 'lab2' }, 'Store'),
         secs.length > 0 && h('div', { class: 'wrap' }, secs.concat([{ id: null, name: 'Other' }]).map((s) => h('button', { class: 'btn chip2' + (s.id === d.sectionId ? ' sel' : ''), type: 'button', onclick: () => { d.sectionId = s.id; redraw(); } }, s.name)))),
       h('div', { class: 'hs', style: 'margin-top:16px' },
-        h('button', { class: 'btn act dng', type: 'button', onclick: () => { remove(list, id); closeSheet(); } }, ico('trash', 26, 2), 'Delete'), // no confirm: the Undo toast catches a mis-tap
+        h('button', { class: 'btn act dng quiet', type: 'button', onclick: () => { remove(list, id); closeSheet(); } }, ico('trash', 26, 2), 'Delete'), // no confirm: the Undo toast catches a mis-tap
 
         h('div', { class: 'grow' }),
         h('button', { class: 'btn act sec', type: 'button', onclick: closeSheet }, 'Cancel'),
         h('button', { class: 'btn act pri', type: 'button', onclick: () => {
           const name = d.name.trim();
-          if (name && name !== item.content) rename(list, id, name);
-          if (todo && d.due !== item.due) setDue(list, id, d.due);
-          if (secs.length && d.sectionId !== (item.sectionId || null)) setSection(list, id, d.sectionId);
+          if (name && name !== d.base.name) rename(list, id, name);
+          if (todo && d.due !== d.base.due) setDue(list, id, d.due);
+          if (secs.length && d.sectionId !== d.base.sectionId) setSection(list, id, d.sectionId);
           closeSheet();
         } }, 'Save')));
   }

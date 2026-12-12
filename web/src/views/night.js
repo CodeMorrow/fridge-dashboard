@@ -2,7 +2,7 @@ import { h, keyOf, addKey, deg, parts, bucketByDay, evTime, longDate, monthDay, 
 import { wx, wxNight, dayIcon, nightIcon, labelOf } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
-import { wico, openItems, staleNote, attentionNote, oldNote } from './shared.js';
+import { wico, openItems, staleNote, attentionNotes, oldNote } from './shared.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
 // Simple, dark idle layout. Next up = what's left today, else "Coming up": the next three days grouped by date,
@@ -16,6 +16,7 @@ function nextUp(d) {
   if (left.length) return { label: 'Next up · Later today', rows: (left.length <= ROWS ? left : left.slice(0, ROWS - 1)).map(evRow), more: left.length <= ROWS ? 0 : left.length - ROWS + 1 };
   const from = addKey(today, 1), byDay = bucketByDay(ev, from, addKey(today, 3));
   const days = [0, 1, 2].map((i) => { const k = addKey(from, i); return { date: (i ? '' : 'Tomorrow, ') + DAYS[dow(k)] + ' ' + monthDay(k), list: byDay[k] || [] }; });
+  if (days.every((x) => !x.list.length)) return { label: 'Coming up', rows: [], more: 0, empty: longDate(addKey(today, 3)) }; // one line, not three empty date lines in a big box
   const all = days.reduce((n, x) => n + 1 + 2 * x.list.length, 0) <= ROOM; // everything fits: no "+N more" needed
   let room = all ? ROOM : ROOM - 2, more = 0;
   const rows = [];
@@ -42,7 +43,8 @@ export function night() {
   const dinLabel = p.h >= 17 ? 'Dinner tomorrow' : p.h < 6 ? 'Dinner today' : 'Dinner tonight';
   const dinner = (st.dinner.week && st.dinner.week[dinKey]) || (dinKey === today && st.dinner.tonight); // none: the box is left out
   const left = openItems('groceries').length, todo = openItems('todos').length;
-  const week = [1, 2, 3].map((i) => daily[i]).filter(Boolean);
+  // By date, not position: weather fetched before midnight still starts with yesterday until the next refresh.
+  const td = daily.find((x) => x.date === today) || {}, week = daily.filter((x) => x.date > today).slice(0, 3);
   const old = oldNote();
   return h('div', { class: 'screen' + (old ? ' old' : ''), style: 'padding:28px 36px', onclick: () => go('home') },
     h('div', { class: 'night' },
@@ -51,10 +53,11 @@ export function night() {
           S.season && h('span', { class: 'ico season night', html: SEASON_ICONS[S.season.id] }),
           h('div', { class: 'bigclock js-clock' }, h('b', { class: 'js-t' }), h('small', { class: 'js-ap' })),
           h('div', { style: 'font-size:28px;color:var(--mu);margin-top:8px' }, longDate(today)),
-          staleNote(), h('div', null, attentionNote())),
-        h('div', { class: 'card grow', style: 'padding:24px 28px;border-radius:22px' },
+          h('div', { class: 'notes' }, staleNote(), attentionNotes())), // every note, one per line: none may hide behind another
+        h('div', { class: 'card' + (nu.empty ? ' none' : ' grow'), style: 'padding:24px 28px;border-radius:22px' }, // nothing planned: the card shrinks to its one line
           h('div', { class: 'lab', style: 'font-size:16px' }, nu.label),
           h('div', { style: 'margin-top:8px' },
+            nu.empty && [h('div', { style: 'font-size:28px;font-weight:500' }, 'Nothing planned'), h('div', { style: 'font-size:20px;color:var(--mu);margin-top:8px' }, 'through ' + nu.empty)],
             nu.rows,
             nu.more > 0 && h('button', { class: 'btn nrow', type: 'button', style: 'width:100%', onclick: (e) => { e.stopPropagation(); go('home'); } },
               h('span', { class: 'n', style: 'color:var(--ac);font-weight:700' }, '+' + nu.more + ' more ›'))))),
@@ -63,7 +66,7 @@ export function night() {
           h('div', { class: 'lab', style: 'font-size:16px' }, 'Right now'),
           h('div', { class: 'hs grow', style: '--g:16px' }, wico(cur.icon || wxNight(cur.code), 84), h('div', { style: 'font-size:104px;font-weight:700;line-height:1' }, cur.temp == null ? '–' : Math.round(cur.temp) + '°')),
           h('div', { style: 'font-size:28px;font-weight:700' }, cur.temp == null ? '' : cur.icon ? labelOf(cur.icon) : clear ? 'Clear' : wx(cur.code)[1]),
-          h('div', { style: 'font-size:20px;color:var(--mu)' }, cur.hi == null && cur.lo == null ? '' : 'High ' + deg(cur.hi) + ' · Low ' + deg(cur.lo))),
+          h('div', { style: 'font-size:20px;color:var(--mu)' }, td.hi == null && td.lo == null ? '' : 'High ' + deg(td.hi) + ' · Low ' + deg(td.lo))),
         h('div', { class: 'strip' }, week.map((w) => h('div', { class: 'card' },
           h('div', { style: 'font-size:18px;font-weight:700' }, DAYS[dow(w.date)]),
           h('div', { style: 'margin:8px 0;display:flex;justify-content:center' }, h('div', { class: 'icp' }, wico(dayIcon(w), 32), wico(nightIcon(w), 32))),

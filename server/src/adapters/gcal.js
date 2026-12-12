@@ -3,9 +3,10 @@
 import { apiError } from './todoist.js';
 
 export function createGcal({ clientId, clientSecret, refreshToken, base = 'https://www.googleapis.com/calendar/v3', tokenUrl = 'https://oauth2.googleapis.com/token', fetchFn = fetch }) {
-  let token = null, until = 0, signedIn = 'unknown'; // 'ok' | 'expired' (Google refused the sign-in) | 'unknown'
-  async function accessToken() {
-    if (token && Date.now() < until) return token;
+  let token = null, until = 0, signedIn = 'unknown', pending = null; // signedIn: 'ok' | 'expired' (Google refused the sign-in) | 'unknown'
+  // Calls that need a token at the same time share one request (during a sign-in outage each would otherwise wait up to 10 s on its own).
+  const accessToken = () => (token && Date.now() < until ? Promise.resolve(token) : (pending ??= fetchToken().finally(() => { pending = null; })));
+  async function fetchToken() {
     let res;
     try {
       res = await fetchFn(tokenUrl, { method: 'POST', body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: 'refresh_token' }), signal: AbortSignal.timeout(10_000) });

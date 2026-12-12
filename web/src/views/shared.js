@@ -22,17 +22,22 @@ export const sortedOpen = (list) => {
 export const doneItems = (list) => S.st.lists[list].items.filter((i) => i.checked);
 
 // Shown when something is out of date or the server can't be reached. The age is when the OLDEST affected data was really fetched.
-export function staleNote() {
+export function staleText() {
   const st = S.st;
   const bad = ['weather', 'calendar', 'lists'].filter((k) => st.stale[k]);
-  if (!S.offline && !bad.length) return st.partial && st.partial.calendar ? h('span', { class: 'stale' }, 'Some events missing') : null;
+  if (!S.offline && !bad.length) return st.partial && st.partial.calendar ? 'Some events missing' : null;
   const times = (S.offline ? ['weather', 'calendar', 'lists'] : bad).map((k) => (st.asOf && st.asOf[k]) || null);
   const oldest = times.some((t) => !t) ? null : times.sort()[0];
-  return h('span', { class: 'stale' }, (S.offline ? 'Offline' : 'Out of date') + ' · ' + (oldest ? 'updated ' + ageText(oldest, now()) : 'no data yet'));
+  return (S.offline ? 'Offline' : 'Out of date') + ' · ' + (oldest ? 'updated ' + ageText(oldest, now()) : 'no data yet');
 }
 
 // Something on the mini a person has to fix (server attention(), e.g. an expired Google sign-in): there is no other alert.
-export const attentionNote = () => (S.st.attention && S.st.attention.length ? h('span', { class: 'stale' }, S.st.attention[0]) : null);
+export const staleNote = () => { const t = staleText(); return t && h('span', { class: 'stale' }, t); };
+
+// Everything a person may need to know is wrong: stale data first, then the server's attention() notes (e.g. an expired Google sign-in,
+// a failed backup). There is no other alert, so none of them may hide behind another.
+export const problems = () => [staleText()].concat(S.st.attention || []).filter(Boolean);
+export const attentionNotes = () => (S.st.attention || []).map((t) => h('div', { class: 'stale' }, t));
 
 // Data this old (a source stale, or the mini offline) is likely wrong: home and night fade and say since when, rather than look current.
 export const OLD_MS = 6 * 36e5;

@@ -29,9 +29,13 @@ export function zoneFor(tzid) {
 }
 export const knownZone = (tzid) => !!tzid && (!!WINDOWS[tzid] || validZone(tzid));
 
-// The instant at which the wall clock in `zone` reads y-m-d h:mi:s (evaluated twice so a DST change between guess and answer is handled).
+// The instant at which the wall clock in `zone` reads y-m-d h:mi:s. The offsets a day either side bracket any DST change (zones change
+// at most once a day). A repeated (fall-back) time is the first one; a skipped (spring-forward) time uses the offset from before the
+// change, so 2:30 AM on that day is 3:30 AM daylight time, as RFC 5545 and Google say.
 export function wallToUtc(y, m, d, h, mi, s, zone) {
   const guess = Date.UTC(y, m - 1, d, h, mi, s || 0);
   const off = (t) => { const o = parts(t, zone); return Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour % 24, +o.minute, +o.second) - t; };
-  return guess - off(guess - off(guess));
+  const before = off(guess - 864e5), after = off(guess + 864e5);
+  const fits = [guess - before, guess - after].filter((t) => guess - off(t) === t); // instants whose wall clock reads the time asked for
+  return fits.length ? Math.min(...fits) : guess - before;
 }

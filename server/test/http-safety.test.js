@@ -79,6 +79,18 @@ test('a client can only make so many changes a minute; reads are not limited', a
   } finally { config.writeLimit = limit; }
 });
 
+test('calendar windows have their own, looser per-client budget, apart from changes', async () => {
+  const limit = config.writeLimit;
+  config.writeLimit = 3;
+  try {
+    const codes = [];
+    for (let i = 1; i <= 8; i++) codes.push((await raw(`/api/calendar?from=2026-10-0${i}&to=2026-10-20`)).status);
+    assert.deepEqual(codes, [200, 200, 200, 200, 200, 200, 429, 429]); // twice the change limit
+    assert.equal((await raw('/api/calendar?from=2026-10-01&to=2026-09-01')).status, 400); // a bad range is refused before it spends anything
+    assert.equal((await raw('/api/lists/groceries/items/g1/check', { method: 'POST', headers: { 'x-dashboard': '1' } })).status, 200); // changes still allowed
+  } finally { config.writeLimit = limit; }
+});
+
 // the write budget runs on the monotonic clock; tests move it by hand
 const fakeClock = () => { const c = { t: 1_000_000 }; mock.method(performance, 'now', () => c.t); return c; };
 

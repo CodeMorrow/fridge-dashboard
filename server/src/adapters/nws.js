@@ -62,7 +62,7 @@ export function parseNws(forecast, hourly) {
 
 export async function fetchNws({ lat, lon }) {
   if (!grid) {
-    const pt = await getJson('https://api.weather.gov/points/' + lat.toFixed(4) + ',' + lon.toFixed(4), 'NWS points');
+    const pt = await getJson('https://api.weather.gov/points/' + lat.toFixed(2) + ',' + lon.toFixed(2), 'NWS points');
     const { forecast, forecastHourly } = pt.properties || {};
     // the URLs come from the response; only ever follow them to NWS itself
     if (![forecast, forecastHourly].every((u) => typeof u === 'string' && u.startsWith('https://api.weather.gov/'))) throw new Error('unexpected NWS points response');

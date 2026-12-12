@@ -66,6 +66,14 @@ try {
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); // a fixed, known viewport: headless windows are not exactly the size asked for
 
+  // ---------- static headers: hashed assets cached for good, the page re-checked, no framing
+  {
+    const page = await fetch(base + '/'), html = await page.text(), js = html.match(/\/assets\/[^"]+\.js/);
+    const asset = js && await fetch(base + js[0]);
+    ok('static: index.html is re-checked each load and cannot be framed', page.headers.get('cache-control') === 'no-cache' && page.headers.get('x-frame-options') === 'DENY' && page.headers.get('content-security-policy') === "frame-ancestors 'none'" && page.headers.get('x-content-type-options') === 'nosniff');
+    ok('static: hashed assets are cached for good', !!asset && asset.status === 200 && asset.headers.get('cache-control') === 'max-age=31536000, immutable', js && js[0]);
+  }
+
   // ---------- home, navigation, theme
   await open('/?view=home');
   ok('home: 7 day columns', (await ev(`document.querySelectorAll('.day').length`)) === 7);
@@ -102,10 +110,12 @@ try {
   // ---------- groceries list: grouped by store, instant response, keyboard, edit sheet
   await open('/?view=list&list=groceries');
   ok('list: one header per store', (await ev(`[...document.querySelectorAll('.ghead .lab')].map((x) => x.textContent).join('|')`)) === "Hy-Vee|Costco|Trader Joe's");
-  ok('list: the header shows the count left and a "checked today" pill, not a pill over the list', (await ev(`(() => { const p = document.querySelector('.hdr .pillb'); return !!p && p.textContent === '3 checked today ↓' && !document.querySelector('.hdr .mu').textContent.includes('·') && !document.querySelector('.card .pillb'); })()`)));
-  await ev(`(() => { const sc = document.querySelector('.js-scroll'); sc.style.flex = 'none'; sc.style.height = '300px'; sc.dispatchEvent(new Event('scroll')); })()`); // a longer list: the checked items drop out of view
-  await ev(`document.querySelector('.hdr .pillb').click()`); await wait(`document.querySelector('.js-scroll').scrollTop > 0`, 'list scrolled');
-  ok('list: the header pill scrolls to the checked items', (await ev(`(() => { const sc = document.querySelector('.js-scroll'), r = sc.getBoundingClientRect(), d = [...sc.querySelectorAll('.lrow')].find((x) => x.querySelector('.name.done')).getBoundingClientRect(); return sc.scrollTop > 0 && d.top >= r.top && d.bottom <= r.bottom + 1; })()`)));
+  ok('list: the header counts what is left and what was checked today; the list ends in one "Show 3 checked today ›" row, no checked rows yet', (await ev(`(() => { const r = document.querySelector('.js-scroll .showdone'); return !document.querySelector('.hdr .pillb') && document.querySelector('.hdr .mu').textContent.endsWith(' · 3 checked today') && !!r && r.textContent === 'Show 3 checked today ›' && r.getBoundingClientRect().height >= 55.5 && !document.querySelector('.js-scroll .name.done'); })()`)));
+  await ev(`(() => { const sc = document.querySelector('.js-scroll'); sc.style.flex = 'none'; sc.style.height = '300px'; })()`); // a longer list: the row is below the fold of a short box
+  await ev(`document.querySelector('.js-scroll .showdone').click()`); await wait(`!!document.querySelector('.js-scroll .name.done')`, 'checked rows');
+  ok('list: the tap scrolls to the checked items', (await ev(`(() => { const sc = document.querySelector('.js-scroll'), r = sc.getBoundingClientRect(), l = document.querySelector('.donelab').getBoundingClientRect(); return sc.scrollTop > 0 && l.top >= r.top - 1 && l.top < r.bottom; })()`)));
+  ok('list: the row opens Checked today in place: the heading and the checked items', (await ev(`(() => { const sc = document.querySelector('.js-scroll'); return !sc.querySelector('.showdone') && [...sc.querySelectorAll('.lab2')].some((x) => x.textContent === 'Checked today') && sc.querySelectorAll('.name.done').length === 3; })()`)));
+  ok('list: the open checked items stay open when a store chip is tapped', await (async () => { await ev(`[...document.querySelectorAll('.chip2')].find((b) => b.textContent === 'Costco').click()`); await sleep(300); return ev(`!document.querySelector('.showdone') && document.querySelectorAll('.js-scroll .name.done').length === 3`); })());
   ok('list: store names keep their capitalisation', (await ev(`getComputedStyle(document.querySelector('.ghead .lab')).textTransform`)) === 'none');
   const t = await ev(`(async () => { const row = [...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')); const t0 = performance.now(); row.click(); while (performance.now() - t0 < 1000) { if ([...document.querySelectorAll('.done')].some((x) => x.textContent === 'Eggs')) return performance.now() - t0; await new Promise((r) => setTimeout(r, 10)); } return -1; })()`);
   ok('list: a tap shows on screen within 300 ms', t >= 0 && t < 300, Math.round(t) + ' ms');
@@ -151,7 +161,7 @@ try {
   const dims = await ev(`(() => { const s = document.querySelector('.js-scroll'); return [s.scrollHeight, s.clientHeight]; })()`);
   ok('long list overflows its box and scrolls', dims[0] > dims[1] + 100, dims.join(' > '));
   await ev(`document.querySelector('.js-scroll').scrollTop = 400`); await wait(`document.querySelector('.js-scroll').scrollTop >= 300`, 'scrolled');
-  await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Extra to-do 25')).click()`); await wait(`[...document.querySelectorAll('.lrow .name')].some((x) => x.textContent === 'Extra to-do 25' && x.classList.contains('done'))`, 'to-do 25 checked'); // the data change re-renders the list
+  await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Extra to-do 25')).click()`); await wait(`![...document.querySelectorAll('.lrow .name')].some((x) => x.textContent === 'Extra to-do 25') && /^Show \\d+ done today/.test(document.querySelector('.showdone').textContent)`, 'to-do 25 checked'); // the data change re-renders the list; the checked one goes behind "Show N done today"
   await sleep(1500); // the write's refresh lands ~0.9 s later and re-renders the list; the check must run after that
   ok('scroll position survives a data change', (await ev(`document.querySelector('.js-scroll').scrollTop`)) >= 300);
 
@@ -331,12 +341,26 @@ try {
   ok('an event sheet closes itself after the idle time', (await ev(`!document.querySelector('.scrim')`)));
 
   // ---------- typing is not thrown away after the normal idle time
+  await open('/?view=keyboard&list=groceries&text=Mom');
+  for (const k of ["'", 's']) await clickText(k, '.key');
+  await ev(`document.querySelector('.key[aria-label="Space"]').click()`);
+  for (const k of ['r', 'e', '-', 'o']) await clickText(k, '.key');
+  ok("keyboard: apostrophe and hyphen on the letters layer", (await ev(`document.querySelector('.field .txt').textContent`)) === "Mom's re-o");
   await open('/?idle=2&view=keyboard&list=groceries&text=Mil');
   await sleep(3500); // past the 2 s idle limit of other views, inside the keyboard's 3x
   ok('keyboard: a typed draft survives the normal idle time', (await ev(`!!document.querySelector('.kbd') && document.querySelector('.field .txt').textContent === 'Mil'`)));
   await sleep(4500); // beyond 3x: someone really left
   ok('keyboard: an abandoned draft is dropped after a longer idle time', (await ev(`!document.querySelector('.kbd') && !!document.querySelector('.week')`)));
 
+  // ---------- problems: every note in one red pill on home, listed in a sheet, and all under the date at night
+  await patchState((body) => { body.attention = ['Google sign-in failed: calendar edits are off', 'Nightly backup failed: last good one 2 days ago']; });
+  await open('/?view=home');
+  ok('problems: two notes make one "2 problems ›" pill in the home header, inside the screen', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'); if (!p) return false; const r = p.getBoundingClientRect(); return p.textContent === '2 problems ›' && r.right <= 1280 && r.height >= 55.5 && !document.querySelector('.hdr .stale'); })()`)));
+  await ev(`document.querySelector('.hdr .warnp').click()`); await wait(`!!document.querySelector('.sheet .prob')`, 'problems sheet');
+  ok('problems: the pill opens a sheet with each note and what to do', (await ev(`(() => { const r = [...document.querySelectorAll('.sheet .prob')]; return document.querySelector('.sheet h2').textContent === '2 things need fixing' && r.length === 2 && /sign-in helper/.test(r[0].textContent) && /backup timer/.test(r[1].textContent); })()`)));
+  await open('/?view=night&theme=dark');
+  ok('problems: night shows every note under the date', (await ev(`[...document.querySelectorAll('.notes .stale')].map((x) => x.textContent).join('|')`)) === 'Google sign-in failed: calendar edits are off|Nightly backup failed: last good one 2 days ago');
+  await unpatch();
   // ---------- data too old: home and night fade and say since when
   await patchState((body) => { body.stale = Object.assign({}, body.stale, { calendar: true }); body.asOf = Object.assign({}, body.asOf, { calendar: new Date(Date.parse(body.now) - 7 * 36e5).toISOString() }); }); // 7 h before the server's own (pinned) clock
   await open('/?view=home');
@@ -357,6 +381,8 @@ try {
   const coming = await ev(`(() => { const c = document.querySelector('.night .card.grow'); return { lab: c.querySelector('.lab').textContent, days: [...c.querySelectorAll('.nday')].map((x) => x.textContent), rows: [...c.querySelectorAll('.nrow:not(.btn) .n')].map((x) => x.textContent), more: (c.querySelector('.btn.nrow') || {}).textContent, fits: c.getBoundingClientRect().bottom <= document.querySelector('.bottom').getBoundingClientRect().top }; })()`);
   ok('night: with tomorrow empty, "Coming up" folds it into its date line, shows the next days and counts what does not fit', coming.lab === 'Coming up' && coming.days.join() === 'Tomorrow, Tue Oct 20 · nothing planned,Wed Oct 21' && coming.rows.join() === 'Dentist,Soccer practice' && coming.more === '+4 more ›', JSON.stringify(coming));
   ok('night: "Coming up" ends above the bottom bar', coming.fits);
+  await open('/?theme=dark&view=night&now=2027-03-09T21:30'); // far from the sample week: nothing in the next three days
+  ok('night: three empty days make one "Nothing planned" line in a card that shrinks to fit', (await ev(`(() => { const c = [...document.querySelectorAll('.night .card')].find((x) => /Coming up/.test(x.textContent)); return !!c && !c.classList.contains('grow') && /Nothing planned/.test(c.textContent) && /through Friday, March 12/.test(c.textContent) && !c.querySelector('.nday'); })()`)));
 
   await open('/?view=forecast&season=christmas');
   ok('forecast: in a holiday theme the weather icons keep plain colors and the bars take the accent', (await ev(`(() => { const st = getComputedStyle(document.getElementById('stage')), ac = document.createElement('i'); ac.style.color = st.getPropertyValue('--ac'); document.body.appendChild(ac); const a = getComputedStyle(ac).color; ac.remove(); const ic = getComputedStyle(document.querySelector('.frow .icp')).color, hr = getComputedStyle(document.querySelector('.hrow > span')).color, fill = getComputedStyle(document.querySelector('.fill')).backgroundColor; return ic === st.color && hr === st.color && fill === a && ic !== a; })()`)));
@@ -440,7 +466,7 @@ try {
   await clickText('Back', '.hdr .btn'); await until(() => ev(`!!document.querySelector('.broken')`), 5000, 'not-updating chip').catch(() => 0);
   ok('a view that fails to redraw keeps the old screen and says it is not updating', (await ev(`!!document.querySelector('.broken') && document.querySelector('.broken').textContent === 'Screen not updating' && document.querySelectorAll('#stage .lrow').length > 0`)), await ev(`document.querySelector('h1') && document.querySelector('h1').textContent`));
   await unpatch();
-  await open('/?view=list&list=groceries'); await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')).click()`); // put Eggs back
+  await open('/?view=list&list=groceries'); await ev(`document.querySelector('.showdone').click()`); await wait(`!!document.querySelector('.name.done')`, 'checked rows'); await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')).click()`); // put Eggs back (it is behind "Show N checked today")
   await until(async () => !(await byName('Eggs')).checked, 5000, 'Eggs unchecked again');
   await open('/?view=list&list=nope');
   ok('a view that cannot be built shows a message, not a blank screen', (await ev(`document.body.textContent.includes('Something went wrong')`)));
