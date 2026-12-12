@@ -34,7 +34,7 @@ export function forecast() {
           h('div', { style: 'width:92px;font-size:20px;font-weight:700' }, x.date === today ? 'Today' : dayLabel(x.date)),
           h('span', { class: 'icp' }, wico(dayIcon(x), 34), wico(nightIcon(x), 34)),
           h('div', { class: 'mu', style: 'width:150px;font-size:18px' }, wxText(x)),
-          h('div', { class: 'mu hs', style: 'width:64px;font-size:16px;--g:4px' }, ico('drop', 16, 2), (x.precipChance == null ? '–' : x.precipChance + '%')),
+          h('div', { class: 'hs', style: 'width:72px;font-size:18px;font-weight:600;--g:4px' }, ico('drop', 16, 2), (x.precipChance == null ? '–' : x.precipChance + '%')),
           h('div', { class: 'mu', style: 'width:36px;text-align:right;font-size:20px' }, deg(x.lo)),
           h('div', { class: 'track' }, x.lo != null && x.hi != null && h('div', { class: 'fill', style: 'left:' + Math.round((x.lo - lo) / span * 100) + '%;width:' + Math.max(Math.round((x.hi - x.lo) / span * 100), 4) + '%' })),
           h('div', { style: 'width:36px;font-size:20px;font-weight:700' }, deg(x.hi)))),
