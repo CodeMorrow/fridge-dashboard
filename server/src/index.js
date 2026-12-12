@@ -64,7 +64,7 @@ function backupNote() {
   const days = Math.floor(age / 864e5);
   return `Nightly backup failed: last good one ${days} day${days === 1 ? '' : 's'} ago`;
 }
-export const attention = () => [gcal && gcal.signedIn() === 'expired' ? 'Google sign-in failed: calendar edits are off' : null, backupNote()].filter(Boolean);
+export const attention = () => [gcal && gcal.signedIn() === 'expired' ? 'Google sign-in failed: calendar edits are off' : null, lists.signedOut && lists.signedOut() ? "Lists can't reach Todoist: they may be behind your phone" : null, backupNote()].filter(Boolean);
 export const resetEvents = () => events && events.reset && events.reset();
 
 const sendJson = (res, status, body) => {

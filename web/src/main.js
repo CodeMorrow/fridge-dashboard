@@ -51,6 +51,7 @@ let shown = { view: null, params: null };
 const broken = h('div', { class: 'stale broken' }, 'Screen not updating');
 function render() {
   let el;
+  stage.dataset.read = S.reads; // the latest server state a draw was tried with: the e2e waits on it instead of guessing the timing
   try { el = VIEWS[N.view](); } catch (e) {
     console.error('render failed', e);
     if (!app.firstChild) fatal('Something went wrong. Reloading…', 15000); // otherwise keep showing what is already on screen,
@@ -161,7 +162,7 @@ function onChange(kind) {
 }
 
 async function boot() {
-  try { await init(Q.get('display') || 'fridge', Q.get('now')); } catch (e) { fatal('Cannot reach the dashboard server. Trying again…', 10000); return; }
+  try { await init(Q.get('display') || 'fridge', Q.get('now')); } catch (e) { fatal('Starting up… this can take a few minutes.', 10000); return; }
   try {
     S.game = gameToday();
     S.season = seasonToday();

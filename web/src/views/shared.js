@@ -1,6 +1,7 @@
 import { h, ageText, keyOf, addKey, DAYS, dow, monthDay } from '../util.js';
 import { ic, wxic } from '../icons.js';
-import { S, now } from '../store.js';
+import { S, now, calendar, calVersion } from '../store.js';
+import { N } from '../nav.js';
 
 export const ico = (n, s, w) => h('span', { class: 'ico', html: ic(n, s, w) });
 export const wico = (n, s) => h('span', { class: 'ico', html: wxic(n, s) }); // a weather picture
@@ -50,7 +51,7 @@ export function oldSince() {
 }
 export function oldNote() {
   const since = oldSince();
-  return since && h('div', { class: 'oldmsg' }, h('b', null, 'Not updated since ' + ageText(since, now())), h('div', null, 'These events and lists may be wrong. Check the mini and the Wi-Fi.'));
+  return since && h('div', { class: 'oldmsg' }, h('b', null, 'Not updated since ' + ageText(since, now())), h('div', null, "These events and lists may be wrong. If it's still like this tomorrow, tell John."));
 }
 
 // due date chip for a to-do: [label, highlight?]
@@ -61,4 +62,14 @@ export function dueLabel(due) {
   if (due === today) return ['Today', true];
   if (due === addKey(today, 1)) return ['Tomorrow', false];
   return [due <= addKey(today, 6) ? DAYS[dow(due)] : monthDay(due), false];
+}
+
+// The Day and Month views' own calendar read, kept on the view's params (p): read again after 5 minutes or a calendar edit; a failure
+// keeps what was shown (p.failed says so) and is retried after 30 s, not at once. The view redraws when the answer lands, if still open.
+export function loadCalendar(p, from, to) {
+  if (p.loading || (p.at && Date.now() - p.at <= 300000 && p.v === calVersion())) return;
+  p.v = calVersion();
+  p.loading = true;
+  const done = (ev, failed) => { p.loading = false; p.at = failed ? Date.now() - 270000 : Date.now(); p.events = ev; p.failed = failed; if (N.params === p) N.render(); };
+  calendar(from, to).then((ev) => done(ev, false), () => done(p.events, true));
 }

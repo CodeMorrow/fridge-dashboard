@@ -1,13 +1,15 @@
 import { h, keyOf, gameStarts, monthCell, addKey, dow, dayNum, bucketByDay, fmtTime, longDate, MONTHS_LONG, DAYS, pad } from '../util.js';
-import { now, calendar, calVersion } from '../store.js';
+import { now } from '../store.js';
 import { N, go } from '../nav.js';
-import { clock, pill, roundBtn } from './shared.js';
+import { clock, pill, roundBtn, loadCalendar } from './shared.js';
 import { games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
 import { holidayIdFor, HOLIDAY_NAMES } from '../season.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
 const short = (e) => (e.allDay ? e.title : fmtTime(new Date(e.start)).replace(/ [AP]M/, '') + ' ' + e.title);
 const shiftMonth = (ym, n) => { const t = (+ym.slice(0, 4)) * 12 + (+ym.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + pad((t % 12) + 1); };
+
+const NONE = []; // one empty list, so the per-fetch buckets below aren't rebuilt on every redraw before the first answer
 
 export function month() {
   const today = keyOf(now());
@@ -19,16 +21,8 @@ export function month() {
   const rows = Math.ceil((dow(first) + daysIn) / 7);
   const gridEnd = addKey(gridStart, rows * 7 - 1);
   const params = N.params;
-  if ((!params.events || Date.now() - params.at > 300000 || params.v !== calVersion()) && !params.loading) {
-    params.v = calVersion();
-    // fetch, then re-render this same view; if it fails, say so instead of showing an empty month
-    params.loading = true;
-    const done = (ev, failed) => { params.loading = false; params.at = failed ? Date.now() - 270000 : Date.now(); // a failure is retried at the next refresh, not in 5 minutes
-      params.events = ev; params.failed = failed;
-      if (N.params === params) N.render(); };
-    calendar(gridStart, gridEnd).then((ev) => done(ev, false), () => done(params.events || [], true));
-  }
-  const events = params.events || [];
+  loadCalendar(params, gridStart, gridEnd); // a failure says so (params.failed) instead of showing an empty month
+  const events = params.events || NONE;
   if (params.byDayOf !== events || params.n !== events.length) { // once per fetch, not once per redraw (or after a delete or its Undo)
     params.byDayOf = events; params.n = events.length;
     params.byDay = bucketByDay(events.filter((e) => !isGame(e)), gridStart, gridEnd); // a game shows as its team tag instead
@@ -41,7 +35,7 @@ export function month() {
     const out = k.slice(0, 7) !== ym;
     const evs = out ? [] : params.byDay[k] || [];
     const g = out ? [] : params.games[k] || [];
-    const { lines, more } = monthCell(rows, k, evs, g, params.kick);
+    const { lines, more, all } = monthCell(rows, k, evs, g, params.kick);
     const hol = out ? null : holidayIdFor(k);
     const tint = teamTint(g, k === today); // a holiday's colors beat the team's on that day; the logos stay
     const past = !out && !tint && k < today; // this month's past days are muted; a past game day keeps its team colors
@@ -53,7 +47,7 @@ export function month() {
       lines.map((x) => x.game
         ? h('span', { class: 'ev gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, (x.start ? fmtTime(new Date(x.start)).replace(/ [AP]M/, '') + ' ' : '') + gameTag(x.game))
         : h('span', personAttrs(x.ev, 'ev'), short(x.ev))),
-      more > 0 && h('span', { class: 'more' }, '+' + more + ' more'))));
+      more > 0 && h('span', { class: 'more' }, all ? more + ' events' : '+' + more + ' more'))));
   }
   const go2 = (n) => () => go('month', { ym: shiftMonth(ym, n) });
   return h('div', { class: 'screen' },

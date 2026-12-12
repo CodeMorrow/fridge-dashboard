@@ -1,8 +1,8 @@
 import { h, keyOf, addKey, deg, longDate, fmtTime, minutesOf, eventsOn } from '../util.js';
 import { dayIcon, wxText } from '../icons.js';
-import { S, now, weatherOf, calendar, calVersion } from '../store.js';
+import { S, now, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
-import { ico, wico, clock, pill, roundBtn } from './shared.js';
+import { ico, wico, clock, pill, roundBtn, loadCalendar } from './shared.js';
 import { eventSheet, eventForm, dinnerSheet } from './sheets.js';
 import { games, isGame, gameTag, gameStyle, gameLogo, teamTint, people, personAttrs } from '../theme.js';
 import { holidayIdFor } from '../season.js';
@@ -45,12 +45,7 @@ const hourText = (m) => { const hr = (m / 60) % 24; return (hr % 12 || 12) + (hr
 
 export function day() {
   const p = N.params, today = keyOf(now()), k = p.k || today;
-  if ((!p.at || Date.now() - p.at > 300000 || p.v !== calVersion()) && !p.loading) { // p.at: the last try (a failure retries after 30 s, not at once) // as the month view: its own fetch, read again after an edit
-    p.v = calVersion();
-    p.loading = true;
-    const done = (ev, failed) => { p.loading = false; p.at = failed ? Date.now() - 270000 : Date.now(); p.events = ev; p.failed = failed; if (N.params === p) N.render(); };
-    calendar(k, k).then((ev) => done(ev, false), () => done(p.events, true)); // a failed first read keeps the home's events
-  }
+  loadCalendar(p, k, k); // a failed first read leaves p.events unset: the month's or home's events show
   const shown = () => p.events || (p.from && p.from.events && p.from.events.length ? p.from.events : null) || S.st.calendar.events;
   const events = shown(); // the month's (unless it never loaded: a failed later refresh keeps its good list) or home's events until the day's own arrive
   const { boxes, allDay, h0, h1 } = dayLayout(events, k);
