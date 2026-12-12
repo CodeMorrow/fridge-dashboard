@@ -14,11 +14,17 @@ try {
 // ICAL_URLS="Family=https://...,Partner=https://..." (name before the first "="). webcal:// is read as https://.
 // The name can't contain : / ? # so a URL's own "=" (for example ?cid=1) is never mistaken for the separator.
 // Errors never include any part of the value: it is a credential.
+// Names key everything (teams, people, which Google calendar an edit goes to), so they must differ, case ignored: unnamed entries
+// are "Calendar", "Calendar 2", ... and a repeated name stops the server.
 export function parseIcalUrls(s) {
   const unquote = (x) => x.trim().replace(/^(["'])(.*)\1$/, '$2').trim();
+  const seen = new Set();
+  let unnamed = 0;
   return (s || '').split(',').map(unquote).filter(Boolean).map((entry, i) => {
     const m = entry.match(/^([^=:/?#]+)=(.+)$/);
-    const name = m ? m[1].trim() : 'Calendar';
+    const name = m ? unquote(m[1]) : 'Calendar' + (++unnamed > 1 ? ' ' + unnamed : '');
+    if (seen.has(name.toLowerCase())) throw new Error(`ICAL_URLS entry ${i + 1} repeats the name "${name}"; give each calendar its own Name=`);
+    seen.add(name.toLowerCase());
     const url = unquote(m ? m[2] : entry).replace(/^webcal:\/\//i, 'https://');
     let ok = false;
     try { ok = new URL(url).protocol === 'https:'; } catch { /* not a URL */ }
