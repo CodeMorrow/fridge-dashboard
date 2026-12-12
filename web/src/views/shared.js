@@ -75,6 +75,6 @@ export function loadCalendar(p, from, to) {
   if (p.loading || (p.at && Date.now() - p.at <= 300000 && p.v === calVersion())) return;
   p.v = calVersion();
   p.loading = true;
-  const done = (ev, failed) => { p.loading = false; p.at = failed ? Date.now() - 270000 : Date.now(); p.events = ev; p.failed = failed; if (N.params === p) N.render(); };
+  const done = (ev, failed) => { p.loading = false; p.at = failed ? Date.now() - 270000 : Date.now(); p.events = ev; p.failed = failed; if (N.params === p) (N.touching ? N.softRender : N.render)(); }; // a finger down: wait it out, or the button under it may change
   calendar(from, to).then((ev) => done(ev, false), () => done(p.events, true));
 }

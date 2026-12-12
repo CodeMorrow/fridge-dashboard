@@ -70,6 +70,7 @@ function render() {
   tickClock();
 }
 N.render = render;
+N.softRender = () => softRender();
 
 function tickClock() {
   const c = clockParts(now());

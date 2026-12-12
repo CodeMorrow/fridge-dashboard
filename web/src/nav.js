@@ -1,7 +1,7 @@
 import { h } from './util.js';
 
 // Navigation state. views are rendered by main.js via N.render().
-export const N = { view: 'home', params: {}, lastTouch: Date.now(), render: null, sheetEl: null, toggleTheme: null };
+export const N = { view: 'home', params: {}, lastTouch: Date.now(), render: null, softRender: null, sheetEl: null, toggleTheme: null };
 
 export function go(view, params) {
   closeSheet();
