@@ -4,7 +4,7 @@ import '@fontsource/dm-sans/latin-700.css';
 import './styles/app.css';
 import { h, keyOf, clockParts, parts } from './util.js';
 import { shouldReload, healthRetryMs, idleLimitMs } from './reload.js';
-import { req } from './api.js';
+import { req, report } from './api.js';
 import { S, now, init, refresh, refreshSoon, subscribe } from './store.js';
 import { N, go, closeSheet } from './nav.js';
 import { wantDark, applyTheme, games } from './theme.js';
@@ -53,7 +53,7 @@ function render() {
   let el;
   stage.dataset.read = S.reads; // the latest server state a draw was tried with: the e2e waits on it instead of guessing the timing
   try { el = VIEWS[N.view](); } catch (e) {
-    console.error('render failed', e);
+    report('render failed', e);
     if (!app.firstChild) fatal('Something went wrong. Reloading…', 15000); // otherwise keep showing what is already on screen,
     else if (!broken.parentNode) stage.appendChild(broken); // but say so: a ticking clock over old events looks current
     return;
@@ -180,7 +180,7 @@ async function boot() {
     if (sh === 'event') eventSheet(S.st.calendar.events.filter((e) => e.id === 'e41')[0]);
     if (sh === 'dinner') dinnerSheet('2026-10-22', S.st.calendar.events);
     if (sh === 'edit') editSheet(lname, S.st.lists[lname].items[2].id);
-  } catch (e) { console.error('boot failed', e); fatal('Something went wrong. Reloading…', 15000); return; }
+  } catch (e) { report('boot failed', e); fatal('Something went wrong. Reloading…', 15000); return; }
   window.addEventListener('resize', fit);
   ['touchstart', 'mousedown', 'click'].forEach((t) => document.addEventListener(t, (e) => {
     N.lastTouch = Date.now(); N.touching = t !== 'click';
@@ -189,7 +189,9 @@ async function boot() {
   }, true));
   ['touchend', 'touchcancel', 'mouseup'].forEach((t) => document.addEventListener(t, () => { N.lastTouch = Date.now(); N.touching = false; }, true)); // a finger held down is "in use", however long
   subscribe(onChange);
-  setInterval(() => { try { tick(); } catch (e) { console.error('tick failed', e); } }, 1000);
-  setInterval(() => { refresh().catch((e) => console.error('refresh failed', e)); }, 60000);
+  setInterval(() => { try { tick(); } catch (e) { report('tick failed', e); } }, 1000);
+  setInterval(() => { refresh().catch((e) => report('refresh failed', e)); }, 60000);
 }
+window.addEventListener('error', (e) => report('', e.error || { message: e.message, stack: (e.filename || '') + ':' + e.lineno + ':' + e.colno }));
+window.addEventListener('unhandledrejection', (e) => report('unhandled', e.reason));
 boot();
