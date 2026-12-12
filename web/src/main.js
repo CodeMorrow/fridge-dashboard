@@ -178,7 +178,7 @@ async function boot() {
     render();
     const sh = Q.get('sheet'); // demo: ?sheet=event|edit|dinner
     if (sh === 'event') eventSheet(S.st.calendar.events.filter((e) => e.id === 'e41')[0]);
-    if (sh === 'dinner') dinnerSheet('2026-10-22', S.st.calendar.events);
+    if (sh === 'dinner') dinnerSheet('2026-10-22');
     if (sh === 'edit') editSheet(lname, S.st.lists[lname].items[2].id);
   } catch (e) { report('boot failed', e); fatal('Something went wrong. Reloading…', 15000); return; }
   window.addEventListener('resize', fit);
