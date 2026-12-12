@@ -2,9 +2,9 @@ import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime
 import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
-import { wico, clock, pill, roundBtn, box, openItems, sortedOpen, staleNote, attentionNote } from './shared.js';
+import { wico, clock, pill, roundBtn, box, openItems, sortedOpen, problems } from './shared.js';
 import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
-import { eventSheet, dinnerSheet } from './sheets.js';
+import { eventSheet, dinnerSheet, problemsSheet } from './sheets.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
 // The next timed event within 2 hours, else one going on now that ends today (a trip ending Sunday would say "until 3:00" on Friday).
@@ -88,6 +88,13 @@ function listCard(list, title) {
       h('button', { class: 'btn', type: 'button', onclick: () => setChecked(list, it.id, true) }, box(false), h('span', { class: 'txt' }, it.content)))));
 }
 
+// One red pill for whatever is wrong: the note itself when there is one, a count when there are more; a tap lists them with what to do.
+function problemsPill() {
+  const p = problems();
+  return p.length > 0 && h('button', { class: 'btn pill warnp', type: 'button', onclick: () => problemsSheet(p) },
+    h('span', { class: 'dot' }), h('span', { class: 't' }, p.length === 1 ? p[0] : p.length + ' problems'), ' ›');
+}
+
 export function home(dark) {
   const st = S.st, today = keyOf(now());
   const w = {};
@@ -99,7 +106,7 @@ export function home(dark) {
     h('div', { class: 'hdr' },
       h('h1', null, 'Next 7 days'),
       S.season && h('span', { class: 'ico season', html: SEASON_ICONS[S.season.id] }), // the holiday's picture, beside the title
-      h('div', { class: 'grow hs', style: 'overflow:hidden;margin-left:16px' }, chips(), staleNote(), attentionNote()),
+      h('div', { class: 'grow hs', style: 'overflow:hidden;margin-left:16px' }, problemsPill(), chips()), // the alert first: when the slot is too narrow, a countdown or next-up chip is what gets cut
       pill('cal', 'Month', () => go('month')),
       pill('cloud', '10-day', () => go('forecast')),
       roundBtn(dark ? 'sun' : 'moon', dark ? 'Switch to light theme' : 'Night mode', () => N.toggleTheme()),
