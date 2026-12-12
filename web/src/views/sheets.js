@@ -42,9 +42,11 @@ function askSheet(title, text, btns, cancel, warn) {
       btns.filter(Boolean).map((b) => h('button', { class: 'btn act ' + b[1], type: 'button', onclick: b[2] }, b[0])))));
 }
 
-// Confirm, then delete with an Undo toast. `arrays`: the event lists on screen, so the event leaves them at once.
+// The event lists on screen when an edit is sent (the state's always): read then, since the view may have redrawn from newer data.
+const onScreen = (arrays) => [S.st.calendar.events].concat(arrays ? arrays() : []);
+// Confirm, then delete with an Undo toast. `arrays()`: the event lists on screen now, so the event leaves them at once.
 function confirmDelete(ev, done, cancel, arrays) {
-  const del = (scope) => { removeEvent(ev, scope, arrays); done(); };
+  const del = (scope) => { removeEvent(ev, scope, onScreen(arrays)); done(); };
   if (!ev.rid) return askSheet('Delete ' + ev.title + '?', shortDate(evStartKey(ev)) + (ev.allDay ? '' : ' · ' + fmtTime(new Date(ev.start))) + ' · ' + personOf(ev.calendarName).calendar + "'s calendar", [['Delete', 'dng', () => del(null)]], cancel);
   const day = 'Just ' + monthDay(evStartKey(ev));
   askSheet('Delete ' + ev.title + '?', 'It repeats. Delete just this one, or every one?', [[day, 'dng', () => del('one')], ['All of them', 'dng', () => del('all')]], cancel);
@@ -77,8 +79,8 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
     if (!title) return toast('Type a name first');
     const body = Object.assign({ calendar: d.who, title }, d.allDay ? { allDay: true, start: d.day, end: addKey(d.day, d.len) }
       : { allDay: false, start: wallTime(d.day, d.s).toISOString(), end: wallTime(d.day, d.e).toISOString() });
-    if (!ev) { saveEvent('POST', body, arrays); return done(); }
-    const send = (scope) => { saveEvent('PATCH', Object.assign(body, { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, to: d.who, scope, also: ev.also }), arrays, ev); done(); };
+    if (!ev) { saveEvent('POST', body, onScreen(arrays)); return done(); }
+    const send = (scope) => { saveEvent('PATCH', Object.assign(body, { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, to: d.who, scope, also: ev.also }), onScreen(arrays), ev); done(); };
     if (!ev.rid) return send(null);
     const c = repeatChoices(ev, d.who !== personOf(ev.calendarName).calendar, d.day);
     if (!c.one && !c.all) return toast("A repeating event can't change its day and person at once");
@@ -118,10 +120,9 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
   scrim = openSheet(build());
 }
 
-// `back` is where a Save or Delete goes (the day sheet it came from, or the week); `arrays` are the event lists on screen.
+// `back` is where a Save or Delete goes (the day sheet it came from, or the week); `arrays()` gives the event lists on screen.
 export function eventSheet(e, back, arrays) {
   back = back || closeSheet;
-  arrays = [S.st.calendar.events].concat(arrays || []);
   const reopen = () => eventSheet(e, back, arrays);
   const s = evStartKey(e), en = evEndKey(e);
   const when = longDate(s) + (en !== s ? ' to ' + monthDay(en) : '') + (e.allDay ? ' · All day' : ' · ' + fmtTime(new Date(e.start)) + ' to ' + fmtTime(new Date(e.end)));
