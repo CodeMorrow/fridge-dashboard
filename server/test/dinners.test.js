@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync, rmSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDinners, recentDinners } from '../src/dinners.js';
@@ -27,14 +27,33 @@ test('concurrent sets all land', async () => {
   assert.equal(Object.keys(await createDinners(join(dir, 'b.json')).all()).length, 5);
 });
 
-test('a damaged file is kept as .bad and the store starts empty', async () => {
-  const f = join(dir, 'c.json');
+test('a damaged file is kept as .bad-<time> and the store starts empty; a second one (valid JSON, not an object) keeps the first', async () => {
+  const sub = join(dir, 'damaged'); mkdirSync(sub);
+  const f = join(sub, 'c.json');
+  const bads = () => readdirSync(sub).filter((n) => n.startsWith('c.json.bad-')).sort();
   writeFileSync(f, '{not json');
   const d = createDinners(f);
   assert.deepEqual(await d.all(), {});
-  assert.equal(readFileSync(f + '.bad', 'utf8'), '{not json');
+  assert.deepEqual(bads().map((n) => readFileSync(join(sub, n), 'utf8')), ['{not json']);
   await d.set('2026-12-01', 'Soup');
   assert.deepEqual(await createDinners(f).all(), { '2026-12-01': 'Soup' });
+  await new Promise((r) => setTimeout(r, 5)); // a different millisecond, so a different name
+  writeFileSync(f, '[]');
+  assert.deepEqual(await createDinners(f).all(), {});
+  assert.deepEqual(bads().map((n) => readFileSync(join(sub, n), 'utf8')).sort(), ['[]', '{not json']);
+});
+
+test('a damaged file that cannot be moved aside fails loudly instead of being overwritten later', { skip: process.getuid?.() === 0 }, async () => {
+  const sub = join(dir, 'locked'); mkdirSync(sub);
+  const f = join(sub, 'd.json');
+  writeFileSync(f, '{not json');
+  chmodSync(sub, 0o500); // read-only folder: the rename fails
+  try {
+    const d = createDinners(f);
+    await assert.rejects(d.all());
+    await assert.rejects(d.set('2026-12-01', 'Soup'));
+    assert.equal(readFileSync(f, 'utf8'), '{not json');
+  } finally { chmodSync(sub, 0o700); }
 });
 
 test('junk entries in the file are ignored', async () => {
@@ -47,13 +66,6 @@ test('recent: newest first, distinct, capped', () => {
   const m = { '2026-11-01': 'A', '2026-11-02': 'B', '2026-11-03': 'A', '2026-11-04': 'C' };
   assert.deepEqual(recentDinners(m), ['C', 'A', 'B']);
   assert.deepEqual(recentDinners(m, 2), ['C', 'A']);
-});
-
-test('valid JSON that is not an object is kept as .bad too', async () => {
-  const f = join(dir, 'e.json');
-  writeFileSync(f, '[1,2]');
-  assert.deepEqual(await createDinners(f).all(), {});
-  assert.equal(readFileSync(f + '.bad', 'utf8'), '[1,2]');
 });
 
 test('an unreadable file fails loudly instead of starting empty, and a later save does not overwrite it', async () => {
