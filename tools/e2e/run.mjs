@@ -364,7 +364,7 @@ try {
   await open('/?view=home');
   ok('problems: two notes make one "2 problems ›" pill in the home header, inside the screen', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'); if (!p) return false; const r = p.getBoundingClientRect(); return p.textContent === '2 problems ›' && r.right <= 1280 && r.height >= 55.5 && !document.querySelector('.hdr .stale'); })()`)));
   await ev(`document.querySelector('.hdr .warnp').click()`); await wait(`!!document.querySelector('.sheet .prob')`, 'problems sheet');
-  ok('problems: the pill opens a sheet with each note and what to do', (await ev(`(() => { const r = [...document.querySelectorAll('.sheet .prob')]; return document.querySelector('.sheet h2').textContent === '2 things need fixing' && r.length === 2 && /sign-in helper/.test(r[0].textContent) && /backup timer/.test(r[1].textContent); })()`)));
+  ok('problems: the pill opens a sheet with each note and what to do', (await ev(`(() => { const r = [...document.querySelectorAll('.sheet .prob')]; return document.querySelector('.sheet h2').textContent === '2 things need fixing' && r.length === 2 && /events is paused/.test(r[0].textContent) && /Tell John/.test(r[1].textContent); })()`)));
   await open('/?view=night&theme=dark');
   ok('problems: night shows every note under the date', (await ev(`[...document.querySelectorAll('.notes .stale')].map((x) => x.textContent).join('|')`)) === 'Google sign-in failed: calendar edits are off|Nightly backup failed: last good one 2 days ago');
   await unpatch();
@@ -482,7 +482,7 @@ try {
   ok('a view that cannot be built shows a message, not a blank screen', (await ev(`document.body.textContent.includes('Something went wrong')`)));
   await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
   await open('/?display=nope');
-  ok('server errors at start show a message that is scaled to the screen', (await ev(`document.body.textContent.includes('Cannot reach')`)) && Math.abs((await ev(`document.getElementById('stage').getBoundingClientRect().width`)) - 1920) < 2);
+  ok('server errors at start show a message that is scaled to the screen', (await ev(`document.body.textContent.includes('Starting up')`)) && Math.abs((await ev(`document.getElementById('stage').getBoundingClientRect().width`)) - 1920) < 2);
   await send('Emulation.clearDeviceMetricsOverride');
   if (died) throw new Error(died + ' (ports in use?)'); // results above are not trustworthy
 } catch (e) {

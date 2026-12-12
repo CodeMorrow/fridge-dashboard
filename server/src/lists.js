@@ -34,7 +34,7 @@ export function createMockLists(seed) {
 export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) {
   const limits = { addMs: 19_000, baselineMs: 4_000, recoverMs: 4_000, sectionMs: 2_000, ...limitsIn };
   const names = Object.keys(projects);
-  let status = 'down';
+  let status = 'down', signedOut = false; // signedOut: Todoist refused the token (logged out or revoked), the frame says so
   // a datetime with Z or an offset is an instant: its date is the local one (20:00 Chicago is already the next day in UTC); plain dates and floating times keep their own date
   const dueKey = (s) => { const ms = /T.*(Z|[+-]\d\d:?\d\d)$/i.test(s) ? Date.parse(s) : NaN; return Number.isNaN(ms) ? s.slice(0, 10) : keyOf(ms); }; // NaN (e.g. offset +25:99): keep the written date, never throw
   const toItem = (t) => ({ id: t.id, content: t.content, checked: false, due: (t.due && t.due.date && dueKey(t.due.date)) || null, sectionId: t.section_id || null, parentId: t.parent_id || null, order: t.child_order || 0 });
@@ -55,7 +55,8 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
     // completed-today may be refused (e.g. 403 on a free account): open tasks still show, just without struck-through ones
     let doneErr = null;
     const donePromise = td.completedBetween(projects[name], dayStart(today), dayStart(addKey(today, 1))).catch((e) => { doneErr = e; return []; });
-    const active = await td.activeTasks(projects[name]);
+    let active;
+    try { active = await td.activeTasks(projects[name]); signedOut = false; } catch (e) { if (e.status === 401 || e.status === 403) signedOut = true; throw e; }
     const done = await donePromise;
     if (doneErr) logProblem('todoist done ' + name, doneErr); // not when open tasks failed too: that failure is already logged
     let m;
@@ -95,6 +96,7 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
     kind: 'todoist',
     names,
     status: () => status,
+    signedOut: () => signedOut,
     async snapshot() {
       const results = await Promise.allSettled(names.map((n) => caches[n]()));
       const lists = {};
