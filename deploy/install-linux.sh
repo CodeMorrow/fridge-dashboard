@@ -22,8 +22,10 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 die() { echo "ERROR: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
 # The swap's exclusions: never copied in or out, and kept in $APP_DIR by --delete (team logos via the P rule).
-KEEP=(--filter='P /server/team-logos/' --exclude /server/team-logos --exclude /server/data --exclude .env --exclude /backups --exclude /tools/frame/backups)
+KEEP=(--filter='P /server/team-logos/' --exclude /server/team-logos --exclude /server/data --exclude .env --exclude /backups --exclude /tools/frame/backups --exclude /.complete)
 PREV="${APP_DIR%/}.prev"
+# .complete marks a whole copy: an interrupted one (Ctrl-C, ssh drop, disk full) has none and is never restored.
+save_prev() { rm -f "$PREV/.complete" && rsync -a --delete "${KEEP[@]}" "$APP_DIR/" "$PREV/" && touch "$PREV/.complete"; }
 wait_healthy() {
   local _
   for _ in $(seq 1 30); do curl -fsS "http://$CHECK_HOST:$PORT/api/health" >/dev/null 2>&1 && return 0; sleep 1; done
@@ -43,7 +45,9 @@ rollback() {
 on_exit() {
   local rc=$?
   set +e
-  [ "$rc" -ne 0 ] && [ -n "${swapping:-}" ] && [ -n "${have_prev:-}" ] && rollback
+  if [ "$rc" -ne 0 ] && [ -n "${swapping:-}" ]; then
+    if [ -n "${have_prev:-}" ]; then rollback; else echo "ERROR: no saved version to put back; the service is stopped or broken" >&2; fi
+  fi
   rm -rf "${stage:-}" "${tmp:-}"
 }
 
@@ -95,11 +99,11 @@ rsync -a --exclude /server/data --exclude /server/team-logos \
 (cd "$stage" && npm ci --ignore-scripts --no-audit --no-fund && npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund)
 # $PREV holds the last version that passed the health check (code only: KEEP leaves out .env, dinners and logos), refreshed
 # below after a good deploy, so a re-run after a failed rollback can't overwrite it with a broken tree. None yet: save the running one.
-if [ ! -f "$PREV/package.json" ] && [ -f "$APP_DIR/package.json" ]; then
+if [ ! -f "$PREV/.complete" ] && [ -f "$APP_DIR/package.json" ]; then
   say "saving the running version to $PREV"
-  rsync -a --delete "${KEEP[@]}" "$APP_DIR/" "$PREV/"
+  save_prev
 fi
-[ -f "$PREV/package.json" ] && have_prev=1
+[ -f "$PREV/.complete" ] && have_prev=1
 # Stop only to swap, so the live service never runs on a half-replaced tree; a failure from here to the health check puts $PREV back.
 swapping=1
 systemctl stop "$SVC" 2>/dev/null || true
@@ -235,7 +239,7 @@ wait_healthy || { journalctl -u "$SVC" -n 30 --no-pager || true; die "the servic
 swapping=
 echo "Service is up."
 say "saving this version to $PREV (put back if a later deploy fails)"
-rsync -a --delete "${KEEP[@]}" "$APP_DIR/" "$PREV/"
+save_prev || echo "WARNING: could not save this version to $PREV (a later rollback uses an older copy, or the next deploy saves the running version first)"
 
 if [ -n "${SSH_ALLOW:-}" ] && [ -n "${APP_ALLOW:-}" ]; then
   SSHP="$(sshd -T 2>/dev/null | awk '$1=="port"{print $2; exit}')"; SSHP="${SSHP:-22}"
