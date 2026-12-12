@@ -30,7 +30,7 @@ export const HOLIDAYS = [
 
 // Holidays from `today` (YYYY-MM-DD) through `days` days ahead, nearest first, as { label, date }.
 export function upcomingHolidays(today, days = 30) {
-  const y = +today.slice(0, 4), end = new Date(Date.parse(today) + days * 864e5).toISOString().slice(0, 10);
+  const y = +today.slice(0, 4), end = addKey(today, days);
   return [y, y + 1].flatMap((yy) => HOLIDAYS.map(([label, f]) => ({ label, date: f(yy) })))
     .filter((h) => h.date >= today && h.date <= end).sort((a, b) => (a.date < b.date ? -1 : 1));
 }

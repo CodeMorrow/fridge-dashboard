@@ -1,4 +1,4 @@
-import { h, keyOf, dayLabel, deg, pad } from '../util.js';
+import { h, keyOf, dayLabel, deg, pad, parts } from '../util.js';
 import { wx, wxNight, dayIcon, nightIcon, wxText } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
@@ -18,7 +18,7 @@ export function forecast() {
   const lo = Math.min.apply(null, w.daily.map((x) => x.lo).filter((v) => v != null));
   const hi = Math.max.apply(null, w.daily.map((x) => x.hi).filter((v) => v != null));
   const span = Math.max(hi - lo, 1);
-  const cur = today + 'T' + pad(+new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hour12: false }).format(d) % 24) + ':00';
+  const cur = today + 'T' + pad(parts(d).h) + ':00';
   const later = w.hourly.filter((x) => x.time >= cur).slice(0, 8);
   // nothing left today shows an honest note, not the morning's hours
   return h('div', { class: 'screen' },

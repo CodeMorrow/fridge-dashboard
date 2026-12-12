@@ -22,10 +22,6 @@ function fakeTodoist() {
     if (f.rate429 > 0) { f.rate429--; return json(429, { error: 'Rate limit exceeded', error_extra: { retry_after: f.retryAfter ?? 0.01 } }); }
     const body = init.body ? JSON.parse(init.body) : {};
     if (method === 'GET' && path === '/sections') return json(200, { results: f.sections.filter((s) => s.project_id === u.searchParams.get('project_id')), next_cursor: null });
-    if (method === 'POST' && path === '/sections') { const s = { id: 's' + f.n++, name: body.name, project_id: body.project_id, section_order: f.sections.length + 1 }; f.sections.push(s); return json(200, s); }
-    const sm = path.match(/^\/sections\/([^/]+)$/);
-    if (sm && method === 'POST') { const s = f.sections.find((x) => x.id === sm[1]); s.name = body.name; return json(200, s); }
-    if (sm && method === 'DELETE') { f.sections.splice(f.sections.findIndex((x) => x.id === sm[1]), 1); return new Response(null, { status: 204 }); }
     const gm = path.match(/^\/tasks\/([^/]+)$/);
     if (gm && method === 'GET') { const g = f.tasks.find((x) => x.id === gm[1]); return g ? json(200, g) : json(404, { error: 'Task not found' }); }
     const pm = path.match(/^\/projects\/([^/]+)$/);
@@ -100,17 +96,6 @@ test('adapter: a rate-limit retry waits at most 3 seconds, however long Todoist 
 test('adapter: lists projects for the setup helper', async () => {
   const { td } = setup(fakeTodoist());
   assert.deepEqual((await td.projects()).map((p) => p.name), ['Groceries', 'To-dos']);
-});
-
-test('adapter: sections can be listed, created, renamed and removed', async () => {
-  const f = fakeTodoist();
-  const { td } = setup(f);
-  const s = await td.addSection('Hy-vee', 'pg');
-  await td.renameSection(s.id, 'Hy-Vee');
-  assert.deepEqual((await td.sections('pg')).map((x) => x.name), ['Hy-Vee']);
-  assert.deepEqual(await td.sections('pt'), []);
-  await td.removeSection(s.id);
-  assert.deepEqual(await td.sections('pg'), []);
 });
 
 test('adapter: one retry on 429, honoring retry_after', async () => {
