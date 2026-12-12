@@ -34,7 +34,7 @@ h1.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the Day v
 .pill > * + * { margin-left: 8px; }
 .round { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 28px; background: var(--sf); border: 2px solid var(--ln); color: var(--tx); flex: none; }
 .card { background: var(--sf); border: 1px solid var(--ln); border-radius: 20px; box-sizing: border-box; transition: background-color 1s, border-color 1s; }
-.lab { font-size: 16px; font-weight: 500; color: var(--ac); }
+.lab { font-size: 18px; font-weight: 500; color: var(--ac); }
 .lab2 { font-size: 18px; font-weight: 500; color: var(--mu); }
 .chip { background: var(--ac); color: var(--on); border-radius: 20px; padding: 8px 16px; font-size: 16px; font-weight: 700; white-space: nowrap; }
 .chip.soft { background: var(--soft); color: var(--ac); }
@@ -73,7 +73,6 @@ svg { flex: none; }
 .dinner { border-top: 1px solid var(--ln); padding: 8px 12px; min-height: 64px; box-sizing: border-box; overflow: hidden; } /* a long name must not spill out of the unclipped card */
 .dinner.add { display: block; width: 100%; font-size: 16px; font-weight: 700; color: var(--ac); }
 .day.game .dinner.add { color: var(--tx); } /* a team red on its pink tint is under 4.5:1 */
-.dinner .lab { font-size: 16px; }
 .dinner div + div { font-size: 16px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line; the day sheet shows it all */
 .lists { display: flex; flex: none; height: 196px; }
 .lists > * + * { margin-left: 16px; }
@@ -221,7 +220,7 @@ svg { flex: none; }
 .toast.undo .btn { margin-left: 16px; min-height: 56px; padding: 0 32px; border-radius: 28px; border: 0; background: var(--ua); color: var(--uo); font-size: 22px; font-weight: 700; }
 .toast.undo .bar { position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: var(--ua); animation: drain linear forwards; }
 @keyframes drain { from { width: 100%; } to { width: 0; } }
-.stale { font-size: 16px; font-weight: 700; color: var(--dg); white-space: nowrap; }
+.stale { font-size: 18px; font-weight: 700; color: var(--dg); white-space: nowrap; }
 .pill.warnp { color: var(--dg); border-color: var(--dg); flex: none; max-width: 520px; } /* home: whatever is wrong, one pill (sheets.js problemsSheet) */
 .warnp .t { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dot { display: block; width: 12px; height: 12px; border-radius: 6px; background: var(--dg); margin-right: 10px; flex: none; }
@@ -274,7 +273,7 @@ svg { flex: none; }
 .tlc { padding: 16px 16px 16px 0; }
 .tl { position: relative; height: 100%; margin-left: 88px; }
 .hrl { position: absolute; left: 0; right: 0; border-top: 1px solid var(--ln); }
-.hrl span { position: absolute; right: 100%; top: -10px; width: 76px; padding-right: 12px; text-align: right; font-size: 16px; line-height: 20px; color: var(--mu); }
+.hrl span { position: absolute; right: 100%; top: -10px; width: 76px; padding-right: 12px; text-align: right; font-size: 18px; line-height: 20px; color: var(--mu); }
 .tev { position: absolute; box-sizing: border-box; border: 2px solid var(--sf); border-radius: 10px; background: var(--soft); color: var(--tx); padding: 4px 12px; text-align: left; overflow: hidden; display: flex; align-items: flex-start; flex-wrap: wrap; }
 .tev b { font-size: 20px; margin-right: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .tev .mu { font-size: 16px; line-height: 26px; white-space: nowrap; }
