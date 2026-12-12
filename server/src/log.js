@@ -7,4 +7,6 @@ export function logProblem(source, err) {
   lastLog[source] = { msg, at: Date.now() };
   console.error(source + ':', msg);
 }
+// The end of a logged problem, so the journal can say when a source came back.
+export function logOk(source) { if (lastLog[source]) { delete lastLog[source]; console.error(source + ': ok again'); } }
 export const resetProblemLog = () => { for (const k in lastLog) delete lastLog[k]; }; // tests only

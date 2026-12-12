@@ -356,6 +356,21 @@ test('a repeating failure is logged once, briefly (not on every poll)', async ()
   } finally { globalThis.fetch = real; console.error = quiet; }
 });
 
+test('a source that comes back is logged once as ok again; one that never failed logs nothing', async () => {
+  const real = globalThis.fetch, quiet = console.error, seen = [];
+  console.error = (...m) => seen.push(m.join(' '));
+  resetProblemLog();
+  let down = true;
+  globalThis.fetch = async (url) => { if (down && String(url).includes('a.ics')) throw new Error('boom'); return new Response(fixture('allday')); };
+  try {
+    const data = createData({ weatherLive: false, ical: [{ name: 'Fam', url: 'https://x.test/a.ics' }, { name: 'Other', url: 'https://x.test/b.ics' }] }, { weather: {}, calendar: { events: [] } });
+    await data.events('2026-10-01', '2026-10-31');
+    down = false;
+    for (let i = 0; i < 3; i++) { data.refresh(); await data.events('2026-10-01', '2026-10-31'); }
+    assert.deepEqual(seen.map((m) => m.replace(/:.*?(ok again)?$/, (x, ok) => (ok ? ': ok again' : ':'))), ['calendar Fam:', 'calendar Fam: ok again']);
+  } finally { globalThis.fetch = real; console.error = quiet; }
+});
+
 test('weather: an oversized response is refused and an unknown rain chance stays unknown', async () => {
   const real = globalThis.fetch;
   globalThis.fetch = async () => new Response('x'.repeat(1_100_000));
