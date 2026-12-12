@@ -134,6 +134,9 @@ test('add: a lost reply is tried again with the same id; Google already has it (
   assert.equal(f.events.length, n + 1);
   assert.match(f.events[n].id, /^[0-9a-f]{32}$/);
   assert.equal(f.calls.filter((c) => c.startsWith('POST')).length, 2);
+  f.fail = 403; // a clear refusal: nothing was added, so no second try
+  await store.add(timed('2026-10-23T14:00:00Z', '2026-10-23T15:00:00Z')).catch(() => {});
+  assert.equal(f.calls.filter((c) => c.startsWith('POST')).length, 3);
 });
 
 test('Google failures: 5xx is a 502, an expired access token is renewed once, a revoked sign-in says so', async () => {
