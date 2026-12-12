@@ -194,6 +194,28 @@ export async function setDinner(date, name) {
 // the next poll would bring the row back. A second delete makes the first final.
 const UNDO_MS = 6000;
 let held = null;
+// The Undo wait both deletes share: sends after `ms` unless Undo is tapped (then `restore`). send(release) must call release()
+// once nothing it waits for can bring the row back (refreshes stay held off until then).
+function undoable(label, ms, send, restore) {
+  busy++; wseq++;
+  const release = () => { busy--; wseq++; };
+  return new Promise((resolve) => {
+    let timer, bar;
+    const commit = async () => {
+      if (held === commit) held = null;
+      clearTimeout(timer);
+      if (bar) bar.close();
+      try { await send(release); } finally { resolve(); }
+    };
+    if (!ms) return commit();
+    held = commit;
+    timer = setTimeout(commit, ms);
+    bar = undoToast(label, () => {
+      if (held === commit) held = null;
+      clearTimeout(timer); bar.close(); release(); restore(); emit('local'); resolve();
+    }, ms);
+  });
+}
 export function remove(list, id, ms = UNDO_MS) {
   if (held) held();
   const arr = items(list);
@@ -208,34 +230,18 @@ export function remove(list, id, ms = UNDO_MS) {
     const cur = items(list);
     if (cur.indexOf(it) < 0) cur.splice(Math.min(at, cur.length), 0, it); // put it back where it was
   };
-  busy++; wseq++;
-  const release = () => { busy--; wseq++; };
-  return new Promise((resolve) => {
-    let timer, bar;
-    const commit = async () => {
-      if (held === commit) held = null;
-      clearTimeout(timer);
-      if (bar) bar.close();
-      const prev = it.chain || it.pending || Promise.resolve();
-      try {
-        await prev.catch(() => {});
-        release(); // write() takes its own hold
-        if (isTemp(it)) return; // its add never succeeded: nothing exists to delete
-        await write(() => req('DELETE', url(list, it.id)));
-      } catch (e) {
-        restore();
-        toast("Couldn't delete " + it.content);
-        emit('local');
-      } finally { resolve(); }
-    };
-    if (!ms) return commit();
-    held = commit;
-    timer = setTimeout(commit, ms);
-    bar = undoToast('Deleted \u201c' + it.content + '\u201d', () => {
-      if (held === commit) held = null;
-      clearTimeout(timer); bar.close(); release(); restore(); emit('local'); resolve();
-    }, ms);
-  });
+  return undoable('Deleted \u201c' + it.content + '\u201d', ms, async (release) => {
+    try {
+      await (it.chain || it.pending || Promise.resolve()).catch(() => {});
+      release(); // write() takes its own hold
+      if (isTemp(it)) return; // its add never succeeded: nothing exists to delete
+      await write(() => req('DELETE', url(list, it.id)));
+    } catch (e) {
+      restore();
+      toast("Couldn't delete " + it.content);
+      emit('local');
+    }
+  }, restore);
 }
 
 // Calendar edits (/api/events). A saved event shows at once (it pulses: see theme.js pulse) and stays on screen until the feed has
@@ -333,25 +339,9 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
     pend = pend.concat(dropped.filter((p) => !p.failed));
   };
   emit('local');
-  busy++; wseq++; // a refresh during the wait would bring it back
-  const release = () => { busy--; wseq++; };
   const body = { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, scope: ev.rid ? scope : null, also: ev.also }; // a shared event: every copy
-  return new Promise((resolve) => {
-    let timer, bar;
-    const commit = async () => {
-      if (held === commit) held = null;
-      clearTimeout(timer);
-      if (bar) bar.close();
-      release();
-      try { await write(() => req('DELETE', '/api/events', body, EVENT_MS)); hold.at = Date.now(); if (hidden.indexOf(hold) < 0) hidden.push(hold); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title); emit('local'); } // the hold restarts once Google has it
-      resolve();
-    };
-    if (!ms) return commit();
-    held = commit;
-    timer = setTimeout(commit, ms);
-    bar = undoToast('Deleted “' + ev.title + '”', () => {
-      if (held === commit) held = null;
-      clearTimeout(timer); bar.close(); release(); restore(); emit('local'); resolve();
-    }, ms);
-  });
+  return undoable('Deleted “' + ev.title + '”', ms, async (release) => {
+    release();
+    try { await write(() => req('DELETE', '/api/events', body, EVENT_MS)); hold.at = Date.now(); if (hidden.indexOf(hold) < 0) hidden.push(hold); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title); emit('local'); } // the hold restarts once Google has it
+  }, restore);
 }
