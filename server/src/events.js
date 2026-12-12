@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { logProblem } from './log.js';
 // Calendar edits behind /api/events: in-memory sample events, or Google Calendar. Same interface either way.
 // An event is named by { calendar, uid, rid }: its feed name, its iCal UID and, for one of a repeating series, the start it was first
@@ -56,7 +57,14 @@ export function createGoogleEvents(g, ids, names, refresh = () => {}) {
 
   return {
     names,
-    add: (v) => wrap(() => g.insert(idOf(v.calendar), { summary: v.title, ...when(v.allDay, v.start, v.end) })),
+    // The event id is ours (Google takes hex), so after a lost reply a second try meets the first copy (409) instead of adding another.
+    add: (v) => wrap(async () => {
+      const body = { id: randomUUID().replace(/-/g, ''), summary: v.title, ...when(v.allDay, v.start, v.end) };
+      try { await g.insert(idOf(v.calendar), body); } catch (e) {
+        if (e.status && e.status < 500) throw e; // a clear refusal: nothing was added
+        await g.insert(idOf(v.calendar), body).catch((x) => { if (x.status !== 409) throw x; });
+      }
+    }),
     update: (ref, v, scope) => wrap(async () => {
       const { ev, series, one } = await target(ref, scope);
       let body = { summary: v.title, ...when(v.allDay, v.start, v.end) };
