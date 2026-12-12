@@ -8,9 +8,9 @@ on:
 permissions:
   contents: read
 
-# a new push to a PR cancels its older run; runs on main always finish, so every merge is checked
+# a new push to a PR cancels its older run; each push to main is its own group (a shared one would drop a queued merge's run)
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
