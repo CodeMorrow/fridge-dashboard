@@ -39,6 +39,20 @@ export const staleNote = () => { const t = staleText(); return t && h('span', { 
 export const problems = () => [staleText()].concat(S.st.attention || []).filter(Boolean);
 export const attentionNotes = () => (S.st.attention || []).map((t) => h('div', { class: 'stale' }, t));
 
+// Data this old (a source stale, or the mini offline) is likely wrong: home and night fade and say since when, rather than look current.
+export const OLD_MS = 6 * 36e5;
+export function oldSince() {
+  const st = S.st, all = ['weather', 'calendar', 'lists'];
+  const t = (S.offline ? all : all.filter((k) => st.stale && st.stale[k])).map((k) => Date.parse((st.asOf && st.asOf[k]) || '')).filter((x) => x === x); // no data yet: nothing to fade
+  if (!t.length) return null;
+  const oldest = Math.min.apply(null, t);
+  return now() - oldest > OLD_MS ? new Date(oldest).toISOString() : null;
+}
+export function oldNote() {
+  const since = oldSince();
+  return since && h('div', { class: 'oldmsg' }, h('b', null, 'Not updated since ' + ageText(since, now())), h('div', null, 'These events and lists may be wrong. Check the mini and the Wi-Fi.'));
+}
+
 // due date chip for a to-do: [label, highlight?]
 export function dueLabel(due) {
   const today = keyOf(now());
