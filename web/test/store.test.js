@@ -1,16 +1,17 @@
 import { toasts, toastEls } from './dom-stub.js';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { resetToasts } from '../src/util.js';
 import { S, setState, init, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue, find as resolve, findOrGone } from '../src/store.js';
 
 // A small fake of the dashboard server, with delays and failures we control.
-let db, log, extra, fail, failOnce, delay, stateDelay, repeating, n, stateNow, stateUpdatedAt, hang, releaseHang, stateGets, completedDueNull;
+let db, log, extra, fail, failOnce, delay, stateDelay, repeating, n, stateNow, stateUpdatedAt, hang, releaseHang, stateGets, completedDueNull, code;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 beforeEach(() => {
   db = [{ id: 'a', content: 'Milk', checked: false, sectionId: null }, { id: 'b', content: 'Eggs', checked: false, sectionId: null }];
-  log = []; extra = {}; fail = null; failOnce = null; stateNow = null; stateUpdatedAt = null; hang = false; stateGets = 0; completedDueNull = false; delay = {}; stateDelay = 0; repeating = false; n = 0;
+  log = []; extra = {}; fail = null; failOnce = null; stateNow = null; stateUpdatedAt = null; hang = false; stateGets = 0; completedDueNull = false; delay = {}; stateDelay = 0; repeating = false; n = 0; code = 500;
   setState({ lists: { groceries: { items: JSON.parse(JSON.stringify(db)) } } });
-  toasts.length = 0;
+  toasts.length = 0; resetToasts();
 });
 globalThis.fetch = async (url, init = {}) => {
   const method = init.method || 'GET';
@@ -29,7 +30,7 @@ globalThis.fetch = async (url, init = {}) => {
   await sleep(delay[method + ' ' + path.split('/').pop()] || delay[method] || 5);
   log.push(method + ' ' + path.replace('/api/lists/groceries/items', ''));
   if (failOnce === method) { failOnce = null; return ok({ error: 'nope' }, 500); }
-  if (fail && (fail === method || fail === key)) return ok({ error: 'nope' }, 500);
+  if (fail && (fail === method || fail === key)) return ok({ error: 'nope' }, code);
   if (method === 'POST' && path.endsWith('/items')) { const it = { id: 'real' + ++n, content: JSON.parse(init.body).content, checked: false, sectionId: JSON.parse(init.body).sectionId || null }; db.push(it); return ok(it, 201); }
   const id = path.split('/')[5];
   const it = db.find((x) => x.id === id);
@@ -90,6 +91,47 @@ test('a failed save rolls the change back and says so', async () => {
   await setChecked('groceries', 'a', true);
   assert.equal(find('a').checked, false);
   assert.ok(toasts.some((t) => /Couldn't save/.test(t)));
+});
+
+test('Try again: one toast for the edits of one Save; its button sends them all again', async () => {
+  fail = 'PATCH';
+  await Promise.all([rename('groceries', 'a', 'Oat milk'), setDue('groceries', 'a', '2026-10-30')]);
+  assert.equal(find('a').content, 'Milk');
+  assert.deepEqual(toasts, ["Couldn't save that changeTry again"]); // not two toasts on top of each other
+  fail = null;
+  toastEls[toastEls.length - 1].kids[1].on.click();
+  await sleep(50);
+  assert.equal(find('a').content, 'Oat milk');
+  assert.equal(find('a').due, '2026-10-30');
+  assert.equal(db[0].content, 'Oat milk');
+});
+
+test('Try again: a failed delete sends again at once, with no second Undo wait', async () => {
+  fail = 'DELETE';
+  await remove('groceries', 'a', 0);
+  assert.ok(find('a'));
+  fail = null;
+  toastEls[toastEls.length - 1].kids[1].on.click();
+  await sleep(50);
+  assert.ok(!find('a'));
+  assert.ok(!db.some((x) => x.id === 'a'));
+});
+
+test('Try again after a newer edit saved sends nothing: the old value never comes back', async () => {
+  fail = 'PATCH';
+  await rename('groceries', 'a', 'Oat milk');
+  fail = null;
+  await rename('groceries', 'a', 'Soy milk');
+  toastEls[toastEls.length - 1].kids[1].on.click();
+  await sleep(50);
+  assert.equal(find('a').content, 'Soy milk');
+  assert.equal(db[0].content, 'Soy milk');
+});
+
+test('a refusal (4xx) gets no Try again: the same request would be refused again', async () => {
+  fail = 'PATCH'; code = 400;
+  await rename('groceries', 'a', 'Oat milk');
+  assert.deepEqual(toasts, ["Couldn't save that change"]);
 });
 
 test('an older edit that fails must not undo a newer edit that succeeds', async () => {

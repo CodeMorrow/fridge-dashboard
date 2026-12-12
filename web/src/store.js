@@ -115,6 +115,9 @@ function gone(id, what) {
 // The row for an id, or (after one truthful toast) nothing.
 export function findOrGone(l, id, what) { const it = find(l, id); if (!it) gone(id, what); return it; }
 const isTemp = (it) => String(it.id).indexOf('tmp') === 0;
+// A failed write's Try again: the same call from the start (a delete without the Undo wait). Not for a 4xx: sending it again gets the same no.
+// Not for an add whose reply never came (timeout, aborted): it may have landed, and a second one would be a duplicate.
+const retry = (e, f, add) => (/HTTP 4/.test(e && e.message) || (add && /timeout|aborted/.test(e && e.message)) ? undefined : f);
 
 export async function addItem(list, content, sectionId) {
   const tmp = { id: 'tmp' + ++seq, content, checked: false, sectionId: sectionId || null, parentId: null };
@@ -132,7 +135,7 @@ export async function addItem(list, content, sectionId) {
     const arr = items(list), i = arr.indexOf(tmp);
     if (i >= 0) arr.splice(i, 1); // never splice(-1): that would remove the last real row
     failedAdds.add(tmp.id);
-    toast("Couldn't add " + content);
+    toast("Couldn't add " + content, retry(e, () => addItem(list, content, sectionId), true));
   }
   delete tmp.pending;
   emit('local');
@@ -160,7 +163,10 @@ async function change(list, id, patch, call) {
   } catch (e) {
     const truth = (S.srv && S.srv[list] && S.srv[list][it.id]) || old;
     for (const k in old) if (it[k] === patch[k]) it[k] = k in truth ? truth[k] : old[k]; // only undo if a later edit hasn't already replaced it; undo to what the server has
-    toast("Couldn't save that change");
+    const was = {};
+    for (const k in patch) was[k] = it[k];
+    // Try again only while nothing newer has replaced it: a later edit that saved must not be undone by an old retry
+    toast("Couldn't save that change", retry(e, () => { const cur = find(list, id); if (cur && Object.keys(was).every((k) => cur[k] === was[k])) change(list, id, patch, call); }));
     emit('local');
     return null;
   }
@@ -188,7 +194,7 @@ export async function setDinner(date, name) {
   apply(name);
   if (name) d.recent = [name].concat((d.recent || []).filter((x) => x !== name)).slice(0, 8);
   emit('local');
-  try { await write(() => req('PUT', '/api/dinner/' + date, { name })); } catch (e) { apply(old); toast("Couldn't save that dinner"); emit('local'); }
+  try { await write(() => req('PUT', '/api/dinner/' + date, { name })); } catch (e) { apply(old); toast("Couldn't save that dinner", retry(e, () => { if ((S.st.dinner.week || {})[date] === old) setDinner(date, name); })); emit('local'); } // Try again: not over a newer dinner
 }
 
 // Delete is instant on screen, but the server call waits `ms` so Undo can cancel it. Refreshes are held off meanwhile (busy), else
@@ -239,7 +245,7 @@ export function remove(list, id, ms = UNDO_MS) {
       await write(() => req('DELETE', url(list, it.id)));
     } catch (e) {
       restore();
-      toast("Couldn't delete " + it.content);
+      toast("Couldn't delete " + it.content, retry(e, () => { if (find(list, id)) remove(list, id, 0); }));
       emit('local');
     }
   }, restore);
@@ -252,7 +258,12 @@ export function remove(list, id, ms = UNDO_MS) {
 // One edit is several Google calls in a row (up to 10 s each, per copy of a shared event): the page waits up to 90 s, not the
 // usual 25 s, so a slow save that then succeeds is not rolled back with "Couldn't save" (a retry would add a duplicate). The event is already on screen meanwhile.
 const EVENT_MS = 90000;
-const evFail = (e, what) => toast(/503/.test(e.message) ? "Calendar edits aren't set up yet" : "Couldn't " + what);
+// Try again only if no calendar edit happened since (calV): an old retry must not undo or resend over a newer change.
+function evFail(e, what, again, add) {
+  if (/503/.test(e.message)) return toast("Calendar edits aren't set up yet. Tell John.");
+  const v = calV;
+  toast("Couldn't " + what, retry(e, () => { if (calV === v) again(); }, add));
+}
 let calV = 0;
 export const calVersion = () => calV; // bumped after a calendar edit: the month view reads its events again
 const forgetMonths = () => { calV++; for (const k in mc) delete mc[k]; };
@@ -308,7 +319,7 @@ export async function saveEvent(method, body, arrays, old) {
     };
     emit('local');
   }
-  try { await write(() => req(method, '/api/events', body, EVENT_MS)); } catch (e) { if (undo) { undo(); forgetMonths(); emit('local'); } evFail(e, 'save ' + body.title); return; } // a month read meanwhile holds the failed event
+  try { await write(() => req(method, '/api/events', body, EVENT_MS)); } catch (e) { if (undo) { undo(); forgetMonths(); emit('local'); } evFail(e, 'save ' + body.title, () => saveEvent(method, body, arrays, old), method === 'POST'); return; } // a month read meanwhile holds the failed event
   if (held) held.at = Date.now(); // the wait for the feed (HOLD_MS) starts once Google has the change, however slow the save was
   forgetMonths();
   toast('Saved ' + body.title);
@@ -343,6 +354,6 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
   const body = { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, scope: ev.rid ? scope : null, also: ev.also }; // a shared event: every copy
   return undoable('Deleted “' + ev.title + '”', ms, async (release) => {
     release();
-    try { await write(() => req('DELETE', '/api/events', body, EVENT_MS)); hold.at = Date.now(); if (hidden.indexOf(hold) < 0) hidden.push(hold); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title); emit('local'); } // the hold restarts once Google has it
+    try { await write(() => req('DELETE', '/api/events', body, EVENT_MS)); hold.at = Date.now(); if (hidden.indexOf(hold) < 0) hidden.push(hold); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title, () => removeEvent(ev, scope, arrays, 0)); emit('local'); } // the hold restarts once Google has it
   }, restore);
 }
