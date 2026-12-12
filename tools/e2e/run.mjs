@@ -13,7 +13,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const procs = [];
 const profile = mkdtempSync(join(tmpdir(), 'fd-e2e-'));
 let fails = 0;
-const ok = (name, cond, extra = '') => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (extra ? '  (' + extra + ')' : '')); if (!cond) fails++; };
+// Page errors since the last check, printed with a FAIL: a flaky step on CI then says whether the page threw (e.g. a redraw that failed).
+let pageErrs = [];
+const ok = (name, cond, extra = '') => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (extra ? '  (' + extra + ')' : '')); if (!cond) { fails++; pageErrs.forEach((e) => console.log('  page error: ' + e)); } pageErrs = []; };
 
 let died = ''; // set when the server or Chrome exits early, so waits fail fast
 async function until(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (died) throw new Error(died); try { const v = await fn(); if (v) return v; } catch {} await sleep(100); } throw new Error('timed out waiting for ' + what); }
@@ -33,7 +35,12 @@ try {
   await new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('CDP websocket open timed out')), 10000); ws.onopen = () => { clearTimeout(t); res(); }; ws.onerror = ws.onclose = () => { clearTimeout(t); rej(new Error('CDP websocket failed to open')); }; });
   let id = 0; const waits = {};
   let onEvent = null;
-  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && waits[d.id]) waits[d.id](d); else if (d.method && onEvent) onEvent(d); };
+  ws.onmessage = (m) => {
+    const d = JSON.parse(m.data);
+    if (d.method === 'Runtime.exceptionThrown') pageErrs.push(String((d.params.exceptionDetails.exception || {}).description || d.params.exceptionDetails.text).slice(0, 300));
+    else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') pageErrs.push(d.params.args.map((a) => a.description || a.value).join(' ').slice(0, 300));
+    else if (d.id && waits[d.id]) waits[d.id](d); else if (d.method && onEvent) onEvent(d);
+  };
   await sleep(500); if (died) throw new Error(died + ' (ports in use?)'); // if we lost the port race, the checks above hit someone else's server/Chrome
   const send = (method, params) => new Promise((r, rej) => { const i = ++id; const t = setTimeout(() => rej(new Error('CDP ' + method + ' timed out (chrome gone?)')), 30000); waits[i] = (d) => { clearTimeout(t); r(d); }; ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 400)); return r.result.result.value; };
@@ -63,7 +70,7 @@ try {
     };
   };
   const unpatch = async () => { await send('Fetch.disable'); onEvent = null; };
-  await send('Page.enable');
+  await send('Page.enable'); await send('Runtime.enable'); // Runtime: page errors for pageErrs
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); // a fixed, known viewport: headless windows are not exactly the size asked for
 
   // ---------- static headers: hashed assets cached for good, the page re-checked, no framing
@@ -416,9 +423,10 @@ try {
   await clickText('Done', '.key'); await wait(`(document.querySelector('.sheet .input') || {}).textContent === 'Yoga'`, 'add sheet again');
   await clickText('John', '.sheet .chip2');
   await ev(`document.querySelector('[aria-label="Start later"]').click()`); await ev(`document.querySelector('[aria-label="End later"]').click()`);
-  await ev(`window.__pulsed = false; new MutationObserver(() => { if (document.querySelector('.tev.pulse')) window.__pulsed = true; }).observe(document.body, { subtree: true, childList: true, attributes: true })`);
+  // __first: how Yoga was first drawn, printed if the pulse is missed (it failed once on main CI, b0f94d4, cause unknown)
+  await ev(`window.__pulsed = false; window.__first = ''; window.__t0 = Date.now(); new MutationObserver(() => { if (document.querySelector('.tev.pulse')) window.__pulsed = true; const y = !window.__first && [...document.querySelectorAll('.tev')].find((b) => b.textContent.startsWith('Yoga')); if (y) window.__first = 'Yoga first drawn ' + (y.classList.contains('pulse') ? '' : 'NOT ') + 'pulsing, ' + (Date.now() - window.__t0) + ' ms after Save was armed'; }).observe(document.body, { subtree: true, childList: true, attributes: true })`);
   await clickText('Save', '.sheet .act'); await wait(`!document.querySelector('.sheet') && !![...document.querySelectorAll('.tev')].find((b) => b.textContent.startsWith('Yoga'))`, 'back on the Day view');
-  ok('calendar: the new event is on the Day view at once and pulses', (await ev(`window.__pulsed`)));
+  ok('calendar: the new event is on the Day view at once and pulses', (await ev(`window.__pulsed`)), await ev(`window.__pulsed ? '' : window.__first`));
   await clickText('Month', '.hdr .btn'); await wait(`(document.querySelector('h1') || {}).textContent === 'October 2026'`, 'month');
   ok('calendar: the month it came from shows the new event at once', (await ev(`document.querySelector('.cell[aria-label^="Thursday, October 22"]').getAttribute('aria-label').endsWith('5 events')`)), await ev(`document.querySelector('.cell[aria-label^="Thursday, October 22"]').getAttribute('aria-label')`));
   const yoga = await until(() => find22('Yoga'), 10000, 'Yoga on the server');
