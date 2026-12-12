@@ -2,7 +2,7 @@ import { h, keyOf, addKey, deg, parts, bucketByDay, evTime, longDate, monthDay, 
 import { wx, wxNight, dayIcon, nightIcon, labelOf } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
-import { wico, openItems, staleNote, attentionNote } from './shared.js';
+import { wico, openItems, staleNote, attentionNotes } from './shared.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
 // Simple, dark idle layout. Next up = what's left today, else "Coming up": the next three days grouped by date,
@@ -50,7 +50,7 @@ export function night() {
           S.season && h('span', { class: 'ico season night', html: SEASON_ICONS[S.season.id] }),
           h('div', { class: 'bigclock js-clock' }, h('b', { class: 'js-t' }), h('small', { class: 'js-ap' })),
           h('div', { style: 'font-size:28px;color:var(--mu);margin-top:8px' }, longDate(today)),
-          staleNote(), h('div', null, attentionNote())),
+          h('div', { class: 'notes' }, staleNote(), attentionNotes())), // every note, one per line: none may hide behind another
         h('div', { class: 'card grow', style: 'padding:24px 28px;border-radius:22px' },
           h('div', { class: 'lab', style: 'font-size:16px' }, nu.label),
           h('div', { style: 'margin-top:8px' },

@@ -19,6 +19,18 @@ export const repeatChoices = (ev, toOther, day) => ({ one: !toOther, all: day ==
 // and bring back its deleted days, so the "all" choice warns when this differs from the event's own (d.t0).
 export const timeKey = (d) => (d.allDay ? 'day' + d.len : d.s + '-' + d.e);
 
+// What to do about each problem (home's red pill). The notes come from staleText() and the server's attention(); matched by how they start.
+const FIXES = [[/^(Offline|Out of date)/, 'The screen shows the last good data. Check that the mini is on and the Wi-Fi works.'],
+  [/^Some events missing/, 'A calendar did not answer; everything else is up to date. It usually fixes itself.'],
+  [/^Google sign-in/, 'Run the Google sign-in helper on the laptop (README, Google sign-in).'],
+  [/^Nightly backup/, 'Check the backup timer on the mini (deploy/CHECKLIST.md, step 6).']];
+export function problemsSheet(list) {
+  const fix = (t) => (FIXES.filter((f) => f[0].test(t))[0] || [])[1];
+  openSheet(h('div', { class: 'sheet', style: 'width:760px' }, h('h2', null, list.length === 1 ? 'Something needs fixing' : list.length + ' things need fixing'),
+    list.map((t) => h('div', { class: 'prob' }, h('span', { class: 'dot' }), h('div', null, h('b', null, t), fix(t) && h('div', { class: 'mu' }, fix(t))))),
+    closeBtn()));
+}
+
 // A question with Cancel and the given [label, class, action] buttons.
 function askSheet(title, text, btns, cancel, warn) {
   openSheet(h('div', { class: 'sheet', style: 'width:640px' }, h('h2', null, title), h('div', { class: 'kv', style: 'color:var(--mu)' }, text),
