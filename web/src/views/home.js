@@ -2,7 +2,7 @@ import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime
 import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
-import { wico, clock, pill, roundBtn, box, openItems, sortedOpen, problems, oldNote, weatherOld } from './shared.js';
+import { wico, clock, pill, roundBtn, box, sortedOpen, problems, oldNote, weatherOld } from './shared.js';
 import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
 import { eventSheet, dinnerSheet, problemsSheet } from './sheets.js';
 import { SEASON_ICONS } from '../season-icons.js';
@@ -36,7 +36,7 @@ export function chips() {
   return (gameLabel() ? [gameLogo(S.game, 'hl')] : []).concat(out.slice(0, 2));
 }
 
-function dayCard(k, i, w, events, g, evs, kick) {
+function dayCard(k, i, w, g, evs, kick) {
   // a game shows as its team tag with its kickoff time, in time order with the day's events (the feed's titles are long and carry scores);
   // the day view behind the tag lists it in full
   const { shown, hidden } = cardLines(dayEntries(k, evs, g, kick));
@@ -60,7 +60,7 @@ function dayCard(k, i, w, events, g, evs, kick) {
       h('button', { class: 'btn moreln', type: 'button', 'data-n': hidden, style: hidden ? null : 'display:none', onclick: () => go('day', { k }) }, '+' + hidden + ' more'), // fitCards may show it
       h('button', { class: 'btn evfill', type: 'button', 'aria-label': longDate(k) + ' details', onclick: () => go('day', { k }) })), // the empty part of the card opens the day too
     dinner ? h('div', { class: 'dinner' }, h('div', { class: 'lab' }, 'Dinner'), h('div', null, dinner))
-      : i === 0 && h('button', { class: 'btn dinner add', type: 'button', onclick: () => dinnerSheet(k, events, null, closeSheet) }, '+ Add dinner')); // Save/Cancel close it, back to the week // today only: same spot and height as the dinner strip it becomes
+      : i === 0 && h('button', { class: 'btn dinner add', type: 'button', onclick: () => dinnerSheet(k, null, closeSheet) }, '+ Add dinner')); // Save/Cancel close it, back to the week // today only: same spot and height as the dinner strip it becomes
 }
 
 // cardLines counts lines, but a two-line title or a long dinner name leaves less room than that: once the week is on screen, drop the
@@ -112,7 +112,7 @@ export function home(dark) {
       pill('cloud', '10-day', () => go('forecast')),
       roundBtn(dark ? 'sun' : 'moon', dark ? 'Switch to light theme' : 'Night mode', () => N.toggleTheme()),
       clock()),
-    h('div', { class: 'week' }, days.map((k, i) => dayCard(k, i, w[k], st.calendar.events, gm[k] || [], byDay[k] || [], kick))),
+    h('div', { class: 'week' }, days.map((k, i) => dayCard(k, i, w[k], gm[k] || [], byDay[k] || [], kick))),
     h('div', { class: 'lists' }, listCard('groceries', 'Groceries'), listCard('todos', 'To do')),
     old);
 }

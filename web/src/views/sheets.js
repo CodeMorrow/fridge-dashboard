@@ -136,7 +136,7 @@ export function eventSheet(e, back, arrays) {
       : closeBtn()));
 }
 
-export function dinnerSheet(k, events, draft, back) {
+export function dinnerSheet(k, draft, back) {
   const old = (S.st.dinner.week || {})[k] || '';
   const d = draft || { name: old };
   let scrim;
@@ -146,8 +146,8 @@ export function dinnerSheet(k, events, draft, back) {
     const here = { view: N.view, params: N.params };
     const openKeyboard = () => go('keyboard', {
       title: 'Dinner', text: d.name, goLabel: 'Done',
-      onDone: (t) => { go(here.view, here.params); dinnerSheet(k, events, { name: t }, back); },
-      onCancel: () => { go(here.view, here.params); dinnerSheet(k, events, d, back); },
+      onDone: (t) => { go(here.view, here.params); dinnerSheet(k, { name: t }, back); },
+      onCancel: () => { go(here.view, here.params); dinnerSheet(k, d, back); },
     });
     const recent = (S.st.dinner.recent || []).slice();
     if (d.name && recent.indexOf(d.name) < 0) recent.unshift(d.name); // a typed name shows as the selected chip

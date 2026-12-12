@@ -44,7 +44,7 @@ export const attentionNotes = () => (S.st.attention || []).map((t) => h('div', {
 
 // Data this old (a source stale, or the mini offline) is likely wrong: home and night fade and say since when, rather than look current.
 // Old weather alone leaves the events and lists alone: only home's temperatures fade (weatherOld).
-export const OLD_MS = 6 * 36e5;
+const OLD_MS = 6 * 36e5;
 function oldOf(keys) {
   const st = S.st;
   const t = (S.offline ? keys : keys.filter((k) => st.stale && st.stale[k])).map((k) => Date.parse((st.asOf && st.asOf[k]) || '')).filter((x) => x === x); // no data yet: nothing to fade

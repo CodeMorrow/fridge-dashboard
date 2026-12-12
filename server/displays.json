@@ -1,33 +1,17 @@
 {
   "fridge": {
-    "id": "fridge",
-    "name": "Fridge frame (15.6 inch Pastigio)",
-    "size": {
-      "width": 1920,
-      "height": 1080
-    },
-    "rootFontPx": 16,
     "layout": "C",
-    "calendars": [
-      "family"
-    ],
-    "lists": [
-      "groceries",
-      "todos"
-    ],
     "accent": {
       "light": "#1D5FD6",
       "dark": "#82ADFF"
     },
     "theme": {
-      "mode": "auto",
       "source": "sun",
       "fallback": {
         "darkStart": "21:00",
         "darkEnd": "06:00"
       }
     },
-    "nightLayout": "B",
     "gameDay": {
       "husker": {
         "light": "#E41C38",

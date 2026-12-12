@@ -64,7 +64,7 @@ const soft = (c, dark) => { const m = dark ? 'dark' : 'light'; return (c.soft &&
 const onOf = (ac) => (contrast(ac, '#FFFFFF') >= contrast(ac, '#0B1220') ? '#FFFFFF' : '#0B1220');
 // Night layout: the card color of .t-dark.dim in app.css. The accent is darkened toward black, but stays 4.5:1 on that card and its tint
 // (the tint at night is the card color) and under its own text color.
-export const NIGHT_SF = '#0A0F13';
+const NIGHT_SF = '#0A0F13';
 const nightOf = (c) => { for (let t = 0.62; t < 1; t += 0.02) { const x = mix(c, '#000000', t); if (contrast(x, NIGHT_SF) >= 4.5 && contrast(x, onOf(x)) >= 4.5) return x; } return c; };
 
 // One accent per theme; a game-day override swaps it (per theme), and a holiday (S.season, see season.js) beats the game day.
