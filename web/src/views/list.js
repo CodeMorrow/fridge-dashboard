@@ -72,11 +72,11 @@ export function list() {
   secs.forEach((s) => { known[s.id] = 1; });
 
   const doneRows = (items) => items.map((it) => row(it, true, 0, false));
-  const doneLab = done.length ? h('div', { class: 'lab2', style: 'height:40px;display:flex;align-items:flex-end;padding-bottom:8px' }, 'Checked today') : null;
+  const doneLab = done.length ? h('div', { class: 'lab2 donelab', style: 'height:40px;display:flex;align-items:flex-end;padding-bottom:8px' }, 'Checked today') : null;
   // "Checked today" sits under the open items behind one row that opens it in place (grouped and agenda; columns show theirs in each column):
-  // a bare heading at the bottom of the list was cut off by the card's edge. Opened stays open until the list is opened again.
+  // a bare heading at the bottom of the list was cut off by the card's edge. A tap scrolls to them; they stay open while you stay on the list.
   const doneBlock = !done.length ? null : N.params.showDone ? [doneLab, doneRows(done)]
-    : h('button', { class: 'btn showdone', type: 'button', onclick: () => { N.params.showDone = true; N.render(); } }, 'Show ' + done.length + (todo ? ' done today' : ' checked today') + ' ›');
+    : h('button', { class: 'btn showdone', type: 'button', onclick: () => { N.params.showDone = true; N.render(); const sc = document.querySelector('.js-scroll'), lab = document.querySelector('.donelab'); if (sc && lab) sc.scrollTop = lab.offsetTop - sc.offsetTop; } }, 'Show ' + done.length + (todo ? ' done today' : ' checked today') + ' ›');
   let main;
   if (layout === 'columns') {
     main = h('div', { class: 'cols' }, groups.map((g) => {
@@ -118,8 +118,8 @@ export function list() {
       addItem(name, q, sec);
       toast('Added ' + q + (secs.length ? ' to ' + secName(sec) : ''));
     } }, q));
-    const filters = FILTERS.map((f) => h('button', { class: 'btn chip2' + (f[0] === filter ? ' sel' : ''), type: 'button', onclick: () => go('list', { list: name, filter: f[0], sec }) }, f[1]));
-    const stores = secs.concat([{ id: null, name: 'Other' }]).map((s) => h('button', { class: 'btn chip2' + (s.id === sec ? ' sel' : ''), type: 'button', onclick: () => go('list', { list: name, filter, sec: s.id }) }, s.name));
+    const filters = FILTERS.map((f) => h('button', { class: 'btn chip2' + (f[0] === filter ? ' sel' : ''), type: 'button', onclick: () => go('list', { list: name, filter: f[0], sec, showDone: N.params.showDone }) }, f[1]));
+    const stores = secs.concat([{ id: null, name: 'Other' }]).map((s) => h('button', { class: 'btn chip2' + (s.id === sec ? ' sel' : ''), type: 'button', onclick: () => go('list', { list: name, filter, sec: s.id, showDone: N.params.showDone }) }, s.name));
     return h('div', { class: 'card none vs', style: 'width:340px;padding:20px;--g:16px;overflow:hidden' },
       secs.length > 0 && h('div', { class: 'lab' }, 'Add to'),
       secs.length > 0 && h('div', { class: 'wrap' }, stores),
