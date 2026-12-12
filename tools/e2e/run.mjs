@@ -413,8 +413,14 @@ try {
   const onDay = async (d) => (await (await fetch(`${base}/api/calendar?from=${d}&to=${d}`)).json()).events;
   const find22 = async (t) => (await onDay('2026-10-22')).find((e) => e.title === t);
   const openThu = async () => { await open('/?view=month'); await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Thursday, October 22')).click()`); await wait(`(document.querySelector('h1') || {}).textContent === 'Thursday, October 22' && document.querySelectorAll('.tev').length > 0`, 'day view'); };
+  // The Day view's own read is held until the add sheet is open, then let through: Save must still draw into the list the Day view
+  // shows by then. On a slow runner that read often answered after the tap (CI: "Yoga first drawn NOT pulsing, 2422 ms").
+  let heldDay = null;
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*api/calendar?from=2026-10-22&to=2026-10-22*', requestStage: 'Request' }] });
+  onEvent = (d) => { if (d.method === 'Fetch.requestPaused') { if (heldDay) send('Fetch.continueRequest', { requestId: d.params.requestId }); else heldDay = d.params.requestId; } };
   await openThu();
   await clickText('Add event', '.act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'New event'`, 'add sheet');
+  await until(() => heldDay, 5000, "the Day view's own read held"); await send('Fetch.continueRequest', { requestId: heldDay }); await unpatch();
   ok('calendar: the add sheet starts on Family at 9:00 AM to 10:00 AM', (await ev(`document.querySelector('.sheet .chip2.sel').textContent + '|' + [...document.querySelectorAll('.sheet span')].map((s) => s.textContent).filter((t) => /M$/.test(t)).join()`)) === 'Family|9:00 AM,10:00 AM');
   await clickText('Save', '.sheet .act'); await sleep(200);
   ok('calendar: Save without a name stays on the sheet', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'New event');
@@ -423,7 +429,7 @@ try {
   await clickText('Done', '.key'); await wait(`(document.querySelector('.sheet .input') || {}).textContent === 'Yoga'`, 'add sheet again');
   await clickText('John', '.sheet .chip2');
   await ev(`document.querySelector('[aria-label="Start later"]').click()`); await ev(`document.querySelector('[aria-label="End later"]').click()`);
-  // __first: how Yoga was first drawn, printed if the pulse is missed (it failed once on main CI, b0f94d4, cause unknown)
+  // __first: how Yoga was first drawn, printed if the pulse is missed (CI flake until the sheet read the lists on screen at Save, see the held read above)
   await ev(`window.__pulsed = false; window.__first = ''; window.__t0 = Date.now(); new MutationObserver(() => { if (document.querySelector('.tev.pulse')) window.__pulsed = true; const y = !window.__first && [...document.querySelectorAll('.tev')].find((b) => b.textContent.startsWith('Yoga')); if (y) window.__first = 'Yoga first drawn ' + (y.classList.contains('pulse') ? '' : 'NOT ') + 'pulsing, ' + (Date.now() - window.__t0) + ' ms after Save was armed'; }).observe(document.body, { subtree: true, childList: true, attributes: true })`);
   await clickText('Save', '.sheet .act'); await wait(`!document.querySelector('.sheet') && !![...document.querySelectorAll('.tev')].find((b) => b.textContent.startsWith('Yoga'))`, 'back on the Day view');
   ok('calendar: the new event is on the Day view at once and pulses', (await ev(`window.__pulsed`)), await ev(`window.__pulsed ? '' : window.__first`));

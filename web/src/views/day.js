@@ -51,7 +51,8 @@ export function day() {
     const done = (ev, failed) => { p.loading = false; p.at = failed ? Date.now() - 270000 : Date.now(); p.events = ev; p.failed = failed; if (N.params === p) N.render(); };
     calendar(k, k).then((ev) => done(ev, false), () => done(p.events, true)); // a failed first read keeps the home's events
   }
-  const events = p.events || (p.from && p.from.events && p.from.events.length ? p.from.events : null) || S.st.calendar.events; // the month's (unless it never loaded: a failed later refresh keeps its good list) or home's events until the day's own arrive
+  const shown = () => p.events || (p.from && p.from.events && p.from.events.length ? p.from.events : null) || S.st.calendar.events;
+  const events = shown(); // the month's (unless it never loaded: a failed later refresh keeps its good list) or home's events until the day's own arrive
   const { boxes, allDay, h0, h1 } = dayLayout(events, k);
   const pct = (m) => ((m - h0) / (h1 - h0)) * 100 + '%';
   const nowMin = k === today ? minutesOf(now()) : k < today ? 1440 : -1;
@@ -59,7 +60,9 @@ export function day() {
   for (let m = h0; m <= h1; m += 60) hours.push(m);
   const w = weatherOf(S.st).daily.filter((x) => x.date === k)[0];
   const d = S.st.dinner, dinner = (d.week && d.week[k]) || (k === today ? d.tonight : null);
-  const arrays = [events, p.from && p.from.events]; // an edit shows at once here and on the month it came from
+  // an edit shows at once here and on the month it came from. A function: a sheet opened before the day's own read answered must
+  // still edit the list drawn when Save or Delete is tapped, not the one shown when it opened
+  const arrays = () => [shown(), p.from && p.from.events];
   const open = (e) => () => eventSheet(e, null, arrays);
   const step = (n) => () => go('day', { k: addKey(k, n), from: p.from });
   // holiday picture and team logos after the date; a game's tag in team colors, or the holiday tint for today on a holiday (as on the week card)
