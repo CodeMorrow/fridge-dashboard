@@ -29,8 +29,8 @@ export function lastGood(load, log = console.error) {
   let good = null, said = '';
   return async () => {
     try { const p = await load(); teamFeeds(p); good = p; said = ''; } catch (e) {
-      if (!good) throw e;
       const why = e instanceof SyntaxError ? 'not valid JSON' : e.message; // a JSON error message quotes the file's text
+      if (!good) throw new Error('cannot start: displays.json: ' + why); // the first line of a crash-looping service's log
       if (why !== said) { said = why; log('displays.json ignored, serving the last good copy: ' + why); }
     }
     return good;
@@ -39,7 +39,7 @@ export function lastGood(load, log = console.error) {
 const profiles = lastGood(() => loadJson('../displays.json'));
 const mock = await loadJson('../mock/state.json');
 // Team feeds are read once at start (a bad "teams" list stops the server with a clear message); changing them needs a restart.
-const data = createData({ ...config, teams: teamFeeds(await profiles()) }, mock);
+const data = createData({ ...config, teams: teamFeeds(await profiles().catch((e) => { console.error(e.message); process.exit(1); })) }, mock); // one line, no stack trace
 // Sample data pins "now" to the sample week; with any live source (or MOCK_NOW=real) the real clock is used.
 const MOCK_NOW = process.env.MOCK_NOW ?? (data.live || config.todoist ? 'real' : '2026-10-21T07:42:00-05:00');
 // Lists: Todoist when configured, otherwise in-memory sample lists (shared by every display, reset on restart).
@@ -339,5 +339,7 @@ server.requestTimeout = 15_000;
 server.maxConnections = 200;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  // A HOST this machine does not (yet) have, or a taken port: one clear line, then systemd retries with a growing wait.
+  server.once('error', (e) => { console.error(`cannot start: listen on ${config.host}:${config.port} failed (${e.code}): ${e.code === 'EADDRNOTAVAIL' ? "HOST is not one of this machine's addresses (yet); check HOST in server/.env and the router's DHCP reservation" : e.code === 'EADDRINUSE' ? 'something else is using this port' : e.message}`); process.exit(1); });
   server.listen(config.port, config.host, () => console.log(`fridge-dashboard on http://${config.host}:${config.port}`));
 }

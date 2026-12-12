@@ -169,7 +169,8 @@ test('a displays.json that stops validating keeps serving the last good copy', a
   assert.equal(logs.length, 5); // each new problem once, not on every poll
   const next = { fridge: { accent: C, gameDay: {} } };
   file = next; assert.equal(await read(), next); // a fixed file is picked up again
-  await assert.rejects(lastGood(async () => bad, () => {})()); // nothing good yet: fail loudly
+  await assert.rejects(lastGood(async () => bad, () => {})(), /^Error: cannot start: displays\.json: /); // nothing good yet: fail loudly, naming the file
+  await assert.rejects(lastGood(async () => { throw new SyntaxError('secret text'); }, () => {})(), { message: 'cannot start: displays.json: not valid JSON' });
   // one calendar linked to two teams across displays is refused on reload, like at start; a bad file's text is never logged
   const t = (id) => ({ accent: C, gameDay: {}, teams: [{ id, calendar: 'same@x', priority: 1 }] });
   const two = { a: t('lions'), b: t('bears') };

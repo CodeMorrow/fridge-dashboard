@@ -97,6 +97,9 @@ Environment=NODE_ENV=production
 ExecStart=/usr/local/bin/node server/src/index.js
 Restart=always
 RestartSec=5
+# A start that keeps failing (HOST not assigned yet, bad displays.json) waits longer each time, up to 5 min, instead of a line every 5 s.
+RestartSteps=6
+RestartMaxDelaySec=300
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=$APP_DIR/server/data

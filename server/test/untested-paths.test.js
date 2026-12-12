@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 // Direct tests for paths that were only covered indirectly (or not at all): readCapped, clearDue, the whole-feed calendar
 // fallback, MOCK_NOW parsing, and HEAD on static files.
 import { test, before, after } from 'node:test';
@@ -123,4 +124,10 @@ test('cold start with a hung upstream: /api/state answers inside the page\'s 10 
     assert.deepEqual(s.calendar.events, []);
     assert.deepEqual(Object.keys(s.lists).sort(), ['groceries', 'todos']);
   } finally { await stop(p); }
+});
+
+test('a HOST this machine does not have stops the server with one clear line, not a stack trace', () => {
+  const r = spawnSync(process.execPath, [fileURLToPath(new URL('../src/index.js', import.meta.url))], { env: { ...process.env, NODE_ENV: 'test', PORT: '28441', HOST: '192.0.2.1' }, encoding: 'utf8', timeout: 10_000 });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^cannot start: listen on 192\.0\.2\.1:28441 failed \(EADDRNOTAVAIL\): HOST is not one of this machine's addresses/);
 });
