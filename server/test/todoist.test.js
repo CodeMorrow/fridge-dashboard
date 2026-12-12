@@ -589,3 +589,24 @@ test('lists: one list failing still dates the snapshot by the lists that loaded 
   assert.ok(r.at > 0, 'at: ' + r.at);
   assert.deepEqual(r.value.groceries.items, []);
 });
+
+test('lists: a refused token (401/403) is reported as signed out; an outage or a good read is not', async () => {
+  const quiet = mock.method(console, 'error', () => {});
+  try {
+    const ok = setup(fakeTodoist()).lists; await ok.snapshot(); assert.equal(ok.signedOut(), false);
+    const down = fakeTodoist(); down.fail = true; const d = setup(down).lists; await d.snapshot(); assert.equal(d.signedOut(), false);
+    for (const code of [401, 403]) {
+      const f = fakeTodoist(); f.fetch = async () => new Response(JSON.stringify({ error: 'unauthorized' }), { status: code });
+      const l = setup(f).lists; await l.snapshot(); assert.equal(l.signedOut(), true, String(code));
+    }
+  } finally { quiet.mock.restore(); }
+});
+
+test('lists: one refused list keeps the signed-out note up while the other list reads fine', async () => {
+  const quiet = mock.method(console, 'error', () => {});
+  try {
+    const f = fakeTodoist(), real = f.fetch;
+    f.fetch = async (u, i) => (String(u).includes('project_id=pg') && String(u).includes('/tasks?') ? new Response('{"error":"forbidden"}', { status: 403 }) : real(u, i));
+    const l = setup(f).lists; await l.snapshot(); assert.equal(l.signedOut(), true);
+  } finally { quiet.mock.restore(); }
+});

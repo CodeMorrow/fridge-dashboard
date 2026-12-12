@@ -50,7 +50,7 @@ export function oldSince() {
 }
 export function oldNote() {
   const since = oldSince();
-  return since && h('div', { class: 'oldmsg' }, h('b', null, 'Not updated since ' + ageText(since, now())), h('div', null, 'These events and lists may be wrong. Check the mini and the Wi-Fi.'));
+  return since && h('div', { class: 'oldmsg' }, h('b', null, 'Not updated since ' + ageText(since, now())), h('div', null, "These events and lists may be wrong. If it's still like this tomorrow, tell John."));
 }
 
 // due date chip for a to-do: [label, highlight?]

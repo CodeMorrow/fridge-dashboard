@@ -155,7 +155,7 @@ export function monthCell(rows, k, evs, ids, kick) {
 export function toast(msg) {
   const el = h('div', { class: 'toast' }, msg);
   document.getElementById('stage').appendChild(el);
-  setTimeout(() => el.remove(), 2600);
+  setTimeout(() => el.remove(), 4500); // long enough to read a "Couldn't …" from across the kitchen
 }
 
 // A toast with an Undo button and a bar that drains over `ms`. Returns { close } so the caller can remove it early.
