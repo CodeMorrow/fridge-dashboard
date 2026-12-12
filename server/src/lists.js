@@ -58,7 +58,7 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
     let active;
     try { active = await td.activeTasks(projects[name]); refused.delete(name); } catch (e) { if (e.status === 401 || e.status === 403) refused.add(name); throw e; }
     const done = await donePromise;
-    if (doneErr) logProblem('todoist done ' + name, doneErr); // not when open tasks failed too: that failure is already logged
+    if (doneErr) logProblem('todoist done ' + name, doneErr); else logOk('todoist done ' + name); // not when open tasks failed too: that failure is already logged
     let m;
     try { m = await getMeta(name); } catch { m = { viewStyle: 'list', sections: [] }; } // shown as one plain list until the layout loads
     // a task in a section we don't know (created on a phone): refetch the sections, but at most every 30 s (an archived section would repeat this forever)

@@ -7,7 +7,7 @@ import { cached } from '../src/cache.js';
 import { parseIcalUrls, parseTeams, teamFeeds, num } from '../src/config.js';
 import { dayStart, keyOf, addKey, wallToUtc, zoneFor, knownZone } from '../src/tz.js';
 import { createData, foldShared } from '../src/data.js';
-import { resetProblemLog } from '../src/log.js';
+import { resetProblemLog, logProblem, logOk } from '../src/log.js';
 
 const fixture = (n) => readFileSync(new URL(`./fixtures/${n}.ics`, import.meta.url), 'utf8');
 const run = (n, from, to) => expand(parseIcs(fixture(n)), from, to, 'Family');
@@ -367,7 +367,10 @@ test('a source that comes back is logged once as ok again; one that never failed
     await data.events('2026-10-01', '2026-10-31');
     down = false;
     for (let i = 0; i < 3; i++) { data.refresh(); await data.events('2026-10-01', '2026-10-31'); }
-    assert.deepEqual(seen.map((m) => m.replace(/:.*?(ok again)?$/, (x, ok) => (ok ? ': ok again' : ':'))), ['calendar Fam:', 'calendar Fam: ok again']);
+    assert.deepEqual(seen, ['calendar Fam: calendar fetch failed', 'calendar Fam: ok again']);
+    // flapping within the hour (one window failing while another succeeds): the problem and its ok line are not repeated every poll
+    for (let i = 0; i < 3; i++) { logProblem('calendar Fam', new Error('calendar fetch failed')); logOk('calendar Fam'); }
+    assert.deepEqual(seen, ['calendar Fam: calendar fetch failed', 'calendar Fam: ok again']);
   } finally { globalThis.fetch = real; console.error = quiet; }
 });
 
