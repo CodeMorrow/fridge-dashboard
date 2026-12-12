@@ -110,10 +110,12 @@ try {
   // ---------- groceries list: grouped by store, instant response, keyboard, edit sheet
   await open('/?view=list&list=groceries');
   ok('list: one header per store', (await ev(`[...document.querySelectorAll('.ghead .lab')].map((x) => x.textContent).join('|')`)) === "Hy-Vee|Costco|Trader Joe's");
-  ok('list: the header shows the count left and a "checked today" pill, not a pill over the list', (await ev(`(() => { const p = document.querySelector('.hdr .pillb'); return !!p && p.textContent === '3 checked today ↓' && !document.querySelector('.hdr .mu').textContent.includes('·') && !document.querySelector('.card .pillb'); })()`)));
-  await ev(`(() => { const sc = document.querySelector('.js-scroll'); sc.style.flex = 'none'; sc.style.height = '300px'; sc.dispatchEvent(new Event('scroll')); })()`); // a longer list: the checked items drop out of view
-  await ev(`document.querySelector('.hdr .pillb').click()`); await wait(`document.querySelector('.js-scroll').scrollTop > 0`, 'list scrolled');
-  ok('list: the header pill scrolls to the checked items', (await ev(`(() => { const sc = document.querySelector('.js-scroll'), r = sc.getBoundingClientRect(), d = [...sc.querySelectorAll('.lrow')].find((x) => x.querySelector('.name.done')).getBoundingClientRect(); return sc.scrollTop > 0 && d.top >= r.top && d.bottom <= r.bottom + 1; })()`)));
+  ok('list: the header counts what is left and what was checked today; the list ends in one "Show 3 checked today ›" row, no checked rows yet', (await ev(`(() => { const r = document.querySelector('.js-scroll .showdone'); return !document.querySelector('.hdr .pillb') && document.querySelector('.hdr .mu').textContent.endsWith(' · 3 checked today') && !!r && r.textContent === 'Show 3 checked today ›' && r.getBoundingClientRect().height >= 55.5 && !document.querySelector('.js-scroll .name.done'); })()`)));
+  await ev(`(() => { const sc = document.querySelector('.js-scroll'); sc.style.flex = 'none'; sc.style.height = '300px'; })()`); // a longer list: the row is below the fold of a short box
+  await ev(`document.querySelector('.js-scroll .showdone').click()`); await wait(`!!document.querySelector('.js-scroll .name.done')`, 'checked rows');
+  ok('list: the tap scrolls to the checked items', (await ev(`(() => { const sc = document.querySelector('.js-scroll'), r = sc.getBoundingClientRect(), l = document.querySelector('.donelab').getBoundingClientRect(); return sc.scrollTop > 0 && l.top >= r.top - 1 && l.top < r.bottom; })()`)));
+  ok('list: the row opens Checked today in place: the heading and the checked items', (await ev(`(() => { const sc = document.querySelector('.js-scroll'); return !sc.querySelector('.showdone') && [...sc.querySelectorAll('.lab2')].some((x) => x.textContent === 'Checked today') && sc.querySelectorAll('.name.done').length === 3; })()`)));
+  ok('list: the open checked items stay open when a store chip is tapped', await (async () => { await ev(`[...document.querySelectorAll('.chip2')].find((b) => b.textContent === 'Costco').click()`); await sleep(300); return ev(`!document.querySelector('.showdone') && document.querySelectorAll('.js-scroll .name.done').length === 3`); })());
   ok('list: store names keep their capitalisation', (await ev(`getComputedStyle(document.querySelector('.ghead .lab')).textTransform`)) === 'none');
   const t = await ev(`(async () => { const row = [...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')); const t0 = performance.now(); row.click(); while (performance.now() - t0 < 1000) { if ([...document.querySelectorAll('.done')].some((x) => x.textContent === 'Eggs')) return performance.now() - t0; await new Promise((r) => setTimeout(r, 10)); } return -1; })()`);
   ok('list: a tap shows on screen within 300 ms', t >= 0 && t < 300, Math.round(t) + ' ms');
@@ -159,7 +161,7 @@ try {
   const dims = await ev(`(() => { const s = document.querySelector('.js-scroll'); return [s.scrollHeight, s.clientHeight]; })()`);
   ok('long list overflows its box and scrolls', dims[0] > dims[1] + 100, dims.join(' > '));
   await ev(`document.querySelector('.js-scroll').scrollTop = 400`); await wait(`document.querySelector('.js-scroll').scrollTop >= 300`, 'scrolled');
-  await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Extra to-do 25')).click()`); await wait(`[...document.querySelectorAll('.lrow .name')].some((x) => x.textContent === 'Extra to-do 25' && x.classList.contains('done'))`, 'to-do 25 checked'); // the data change re-renders the list
+  await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Extra to-do 25')).click()`); await wait(`![...document.querySelectorAll('.lrow .name')].some((x) => x.textContent === 'Extra to-do 25') && /^Show \\d+ done today/.test(document.querySelector('.showdone').textContent)`, 'to-do 25 checked'); // the data change re-renders the list; the checked one goes behind "Show N done today"
   await sleep(1500); // the write's refresh lands ~0.9 s later and re-renders the list; the check must run after that
   ok('scroll position survives a data change', (await ev(`document.querySelector('.js-scroll').scrollTop`)) >= 300);
 
@@ -445,7 +447,7 @@ try {
   await clickText('Back', '.hdr .btn'); await until(() => ev(`!!document.querySelector('.broken')`), 5000, 'not-updating chip').catch(() => 0);
   ok('a view that fails to redraw keeps the old screen and says it is not updating', (await ev(`!!document.querySelector('.broken') && document.querySelector('.broken').textContent === 'Screen not updating' && document.querySelectorAll('#stage .lrow').length > 0`)), await ev(`document.querySelector('h1') && document.querySelector('h1').textContent`));
   await unpatch();
-  await open('/?view=list&list=groceries'); await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')).click()`); // put Eggs back
+  await open('/?view=list&list=groceries'); await ev(`document.querySelector('.showdone').click()`); await wait(`!!document.querySelector('.name.done')`, 'checked rows'); await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')).click()`); // put Eggs back (it is behind "Show N checked today")
   await until(async () => !(await byName('Eggs')).checked, 5000, 'Eggs unchecked again');
   await open('/?view=list&list=nope');
   ok('a view that cannot be built shows a message, not a blank screen', (await ev(`document.body.textContent.includes('Something went wrong')`)));

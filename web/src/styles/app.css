@@ -229,6 +229,7 @@ svg { flex: none; }
 
 /* sections: grouped list, columns, sub-tasks */
 .ghead { display: flex; align-items: center; height: 56px; padding-top: 8px; box-sizing: border-box; }
+.showdone { display: flex; align-items: center; width: 100%; min-height: 56px; font-size: 20px; font-weight: 700; color: var(--ac); } /* list: opens Checked today in place */
 .ghead .lab.store { font-size: 28px; } /* section headings match their items: 28px rows here, 22px in columns */
 .lrow.sub { padding-left: 52px; }
 .lrow.sub .name { font-size: 22px; }
