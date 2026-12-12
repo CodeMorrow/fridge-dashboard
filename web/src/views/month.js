@@ -9,6 +9,8 @@ import { SEASON_ICONS } from '../season-icons.js';
 const short = (e) => (e.allDay ? e.title : fmtTime(new Date(e.start)).replace(/ [AP]M/, '') + ' ' + e.title);
 const shiftMonth = (ym, n) => { const t = (+ym.slice(0, 4)) * 12 + (+ym.slice(5, 7) - 1) + n; return Math.floor(t / 12) + '-' + pad((t % 12) + 1); };
 
+const NONE = []; // one empty list, so the per-fetch buckets below aren't rebuilt on every redraw before the first answer
+
 export function month() {
   const today = keyOf(now());
   const ym = N.params.ym || today.slice(0, 7);
@@ -20,7 +22,7 @@ export function month() {
   const gridEnd = addKey(gridStart, rows * 7 - 1);
   const params = N.params;
   loadCalendar(params, gridStart, gridEnd); // a failure says so (params.failed) instead of showing an empty month
-  const events = params.events || [];
+  const events = params.events || NONE;
   if (params.byDayOf !== events || params.n !== events.length) { // once per fetch, not once per redraw (or after a delete or its Undo)
     params.byDayOf = events; params.n = events.length;
     params.byDay = bucketByDay(events.filter((e) => !isGame(e)), gridStart, gridEnd); // a game shows as its team tag instead
