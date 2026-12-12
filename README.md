@@ -123,6 +123,12 @@ The service is `fridge-dashboard` (systemd, user `fridge`, code in `/opt/fridge-
 5. Check `/api/health`.
 
 **Rotate a secret.** Edit `/opt/fridge-dashboard/server/.env` with `sudoedit` (a file copied over it as root loses its `fridge` owner, and the service can then not read it), then restart the service and check `/api/health`.
+
+**Before the mini goes to someone else.** The mini holds the family's calendar addresses, tokens and dinner history. Wipe the disk if you can; if not:
+1. `sudo systemctl disable --now fridge-dashboard fridge-dashboard-backup.timer fridge-dashboard-watchdog.timer`, then delete `/opt/fridge-dashboard` (with `server/.env`, `server/data` and `server/team-logos`), `/opt/fridge-dashboard.prev`, any checkout you installed from, and `/var/backups/fridge-dashboard` (or your `BACKUP_DIR`: every archive holds a copy of `.env`).
+2. Clear the journal, which names the calendars and quotes upstream errors: `sudo journalctl --rotate && sudo journalctl --vacuum-time=1s`.
+3. The secrets were on the disk, so retire them even after a wipe: reset each calendar's secret iCal address (Google Calendar: Settings, the calendar, "Reset" under the secret address), remove this app's access in the Google account's security settings (third-party connections), and regenerate the Todoist API token (Todoist: Settings, Integrations, Developer).
+4. Copies kept elsewhere (a password manager, off-mini backups) are yours to keep or delete.
 - *Todoist token:* Todoist > Settings > Integrations > Developer, generate a new token, replace `TODOIST_TOKEN`.
 - *Google Calendar iCal URL (Google calendars only; team feeds have nothing to reset):* in Google Calendar, open the calendar's settings > Integrate calendar > "Reset" the secret address, then replace that entry in `ICAL_URLS`. The old URL stops working at once.
 - Do this right away if a URL or token was pasted somewhere it should not be.
