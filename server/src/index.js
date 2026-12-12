@@ -16,6 +16,8 @@ import { EMPTY_WEATHER } from './adapters/weather.js';
 import { createMockEvents, createGoogleEvents, updateCopies, removeCopies } from './events.js';
 import { keyOf, addKey } from './tz.js';
 
+// Only the last ~400 days (and all future ones) go to the screen so the poll stays small; the file keeps everything.
+const sentWeek = (m, today) => Object.fromEntries(Object.entries(m).filter(([k]) => k >= addKey(today, -400)));
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const DIST = here('../../web/dist');
 const LOGOS = here('../team-logos');
@@ -297,7 +299,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
         Promise.race([data.events(today, addKey(today, 30), true).then((r) => r.value, (e) => { logProblem('countdowns', e); return []; }), new Promise((r) => setTimeout(r, 2000, []).unref())])]); // an unreadable dinners file must not take the whole screen down
       return sendJson(res, 200, {
         now, weather: w.value, calendar: { events: c.value }, lists: l.value,
-        dinner: { tonight: dmap[today] ?? null, week: dmap, recent: recentDinners(dmap) }, countdowns: countdownsFor(today, far), headsUp: headsUpFor(today), attention: attention(),
+        dinner: { tonight: dmap[today] ?? null, week: sentWeek(dmap, today), recent: recentDinners(dmap) }, countdowns: countdownsFor(today, far), headsUp: headsUpFor(today), attention: attention(),
         stale: { weather: w.stale, calendar: c.stale, lists: l.stale },
         partial: { calendar: !!c.partial }, // a calendar series was dropped (too slow to expand), so some events may be missing
         // when each source's data was really fetched (null: never) so an out-of-date note can show its true age
