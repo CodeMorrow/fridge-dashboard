@@ -1,7 +1,7 @@
 import { get, req } from './api.js';
 import { toast, undoToast, keyOf } from './util.js';
 
-export const S = { st: null, profile: null, skew: 0, offline: false, game: null, season: null, srv: null, fixedClock: false, lastNow: null };
+export const S = { st: null, profile: null, skew: 0, offline: false, game: null, season: null, srv: null, fixedClock: false, lastNow: null, reads: 0 }; // reads: server states taken in (the e2e waits for one to be drawn)
 
 // Subscribers hear 'local' (the user just changed something: redraw at once) or 'bg' (a background refresh: redraw when no finger is down).
 const subs = [];
@@ -65,6 +65,7 @@ export async function refresh() {
     // a pinned "now" never changes: leave the local clock alone (a restart with another sample time does change it, and re-anchors)
     if (!S.fixedClock && st.now !== S.lastNow) S.skew = anchor(st) - Date.now();
     S.lastNow = st.now;
+    S.reads++;
   } catch (e) { S.offline = true; } finally {
     refreshing = false;
     if (again) { again = false; refresh(); } // a write settled while this one was out, so its answer may predate the write: read again

@@ -51,6 +51,7 @@ let shown = { view: null, params: null };
 const broken = h('div', { class: 'stale broken' }, 'Screen not updating');
 function render() {
   let el;
+  stage.dataset.read = S.reads; // the latest server state a draw was tried with: the e2e waits on it instead of guessing the timing
   try { el = VIEWS[N.view](); } catch (e) {
     console.error('render failed', e);
     if (!app.firstChild) fatal('Something went wrong. Reloading…', 15000); // otherwise keep showing what is already on screen,
