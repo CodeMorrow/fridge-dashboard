@@ -339,6 +339,7 @@ test('data: one calendar failing keeps the others and marks the result stale; we
     const c = await data.events('2026-10-01', '2026-10-31');
     assert.equal(c.stale, true);
     assert.deepEqual(c.value.map((e) => e.calendarName), ['Good', 'Good']);
+    assert.equal(c.down, false, 'one calendar answered: not "not loading"');
     assert.equal(data.status.calendar, 'stale');
   } finally { globalThis.fetch = real; }
 });
@@ -350,7 +351,10 @@ test('a repeating failure is logged once, briefly (not on every poll)', async ()
   globalThis.fetch = async () => { throw new Error('boom ' + 'x'.repeat(5000)); };
   try {
     const data = createData({ weatherLive: false, ical: [{ name: 'Fam', url: 'https://x.test/a.ics' }] }, { weather: {}, calendar: { events: [] } });
-    for (let i = 0; i < 6; i++) await data.events('2026-10-01', '2026-10-31');
+    let c;
+    for (let i = 0; i < 6; i++) c = await data.events('2026-10-01', '2026-10-31');
+    assert.equal(c.down, true); // no calendar answered
+    assert.equal(c.at, null); // and none ever did: no "since"
     assert.equal(seen.length, 1);
     assert.ok(seen[0].length < 220);
   } finally { globalThis.fetch = real; console.error = quiet; }

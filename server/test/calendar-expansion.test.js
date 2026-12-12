@@ -267,6 +267,7 @@ test('calendarSource: a dropped series makes the window partial; a window that f
     await assert.rejects(src('2026-12-01', '2026-12-02'), /kept timing out/); // a window never expanded has nothing to fall back on
     skew += 25 * 3600e3;
     await assert.rejects(src('2026-11-22', '2026-11-23'), /kept timing out/); // the last good events are too old now
+    assert.equal(src.lastAt(), b.at, 'it still knows when it last had events, for "not loading since"');
   } finally { globalThis.fetch = realFetch; Date.now = realNow; console.warn = warn; }
 });
 

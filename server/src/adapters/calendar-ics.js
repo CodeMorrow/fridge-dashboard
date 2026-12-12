@@ -225,6 +225,7 @@ export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs, fai
   });
   let parsed = null, dropped = new Set();
   const memo = new Map(), good = new Map(); // good: window -> last events that expanded, kept across refetches (at most 20 windows)
+  let lastAt = null; // when the events last served (any window) were fetched: the age to show once nothing can be served
   const source = async (fromKey, toKey) => {
     const r = await feed();
     if (r.value !== parsed) { parsed = r.value; memo.clear(); dropped = new Set(); }
@@ -241,6 +242,7 @@ export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs, fai
       const { events, partial } = await memo.get(k);
       good.delete(k); good.set(k, { events, partial, at: r.at });
       if (good.size > 20) good.delete(good.keys().next().value);
+      lastAt = Math.max(lastAt || 0, r.at);
       return { events, stale: r.stale, partial, at: r.at };
     } catch (err) {
       const g = good.get(k);
@@ -249,5 +251,6 @@ export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs, fai
     }
   };
   source.refresh = feed.reset; // after a calendar edit: the next read fetches the feed again
+  source.lastAt = () => lastAt;
   return source;
 }
