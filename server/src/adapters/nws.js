@@ -2,7 +2,8 @@ import { getText } from '../http-util.js';
 
 // National Weather Service (api.weather.gov, US only, no key). It gives words ("Mostly Sunny"), not codes, in 12-hour day and night
 // periods for 7 days plus an hourly forecast. We turn the words into the same icon names the page draws (web/src/icons.js).
-const UA = { 'User-Agent': 'fridge-dashboard', Accept: 'application/geo+json' };
+// NWS asks for a contact in the User-Agent and may block generic ones; NWS_CONTACT (optional, .env) adds one. Unset: nothing identifying is sent.
+const headers = (contact) => ({ 'User-Agent': contact ? `fridge-dashboard (${contact})` : 'fridge-dashboard', Accept: 'application/geo+json' });
 // the night twin of each icon name; keep in step with NIGHT in web/src/icons.js
 export const NIGHT = { sun: 'moon', mostlysunny: 'mostlyclear', part: 'nightpart', mostlycloudy: 'nightmostlycloudy', fog: 'nightfog', lightrain: 'nightlightrain', rain: 'nightrain', heavyrain: 'nightheavyrain',
   freezing: 'nightfreezing', shower: 'nightshower', storm: 'nightstorm', hail: 'nighthail', snow: 'nightsnow', heavysnow: 'nightheavysnow', snowshower: 'nightsnowshower' };
@@ -36,8 +37,8 @@ export function nwsIcon(text, pop, day) {
 }
 
 let grid = null; // the forecast URLs for this place; they do not change, so look them up once
-async function getJson(url, what) {
-  return JSON.parse(await getText(url, what, 3_000_000, UA));
+async function getJson(url, what, contact) {
+  return JSON.parse(await getText(url, what, 3_000_000, headers(contact)));
 }
 
 // -> { daily: { 'YYYY-MM-DD': { hi, lo, pop, icon, nIcon } }, hourly: { 'YYYY-MM-DDTHH:00': { temp, icon } } }; the page words each icon itself (icons.js)
@@ -58,16 +59,16 @@ export function parseNws(forecast, hourly) {
   return { daily, hourly: hours };
 }
 
-export async function fetchNws({ lat, lon }) {
+export async function fetchNws({ lat, lon, nwsContact }) {
   if (!grid) {
-    const pt = await getJson('https://api.weather.gov/points/' + lat.toFixed(2) + ',' + lon.toFixed(2), 'NWS points');
+    const pt = await getJson('https://api.weather.gov/points/' + lat.toFixed(2) + ',' + lon.toFixed(2), 'NWS points', nwsContact);
     const { forecast, forecastHourly } = pt.properties || {};
     // the URLs come from the response; only ever follow them to NWS itself
     if (![forecast, forecastHourly].every((u) => typeof u === 'string' && u.startsWith('https://api.weather.gov/'))) throw new Error('unexpected NWS points response');
     grid = { forecast, forecastHourly };
   }
   try {
-    const [f, h] = await Promise.all([getJson(grid.forecast, 'NWS forecast'), getJson(grid.forecastHourly, 'NWS hourly')]);
+    const [f, h] = await Promise.all([getJson(grid.forecast, 'NWS forecast', nwsContact), getJson(grid.forecastHourly, 'NWS hourly', nwsContact)]);
     return parseNws(f, h);
   } catch (err) { grid = null; throw err; } // NWS can remap its grid; look it up again next time
 }

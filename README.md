@@ -22,7 +22,7 @@ The page lays out on a 1280-wide stage and scales to the screen, so 1280x720, 19
 
 ## Real data (Phase 2)
 
-Set in `server/.env` (see `.env.example`): `WEATHER=live` for Open-Meteo (in the US the National Weather Service forecast is laid over it for days 1 to 7: its sky words, highs, lows and rain chance; if NWS is down, Open-Meteo alone is shown), `ICAL_URLS=Name=url,...` for Google Calendar (each name different, case ignored; unnamed entries become Calendar, Calendar 2, ...). Without them the server serves the sample week. With either one set, the real clock is used. `GET /api/health` reports each source as `ok`, `stale`, `down` or `mock`.
+Set in `server/.env` (see `.env.example`): `WEATHER=live` for Open-Meteo (in the US the National Weather Service forecast is laid over it for days 1 to 7: its sky words, highs, lows and rain chance; if NWS is down, Open-Meteo alone is shown), `ICAL_URLS=Name=url,...` for Google Calendar (each name different, case ignored; unnamed entries become Calendar, Calendar 2, ...). Without them the server serves the sample week. With either one set, the real clock is used. `GET /api/health` reports each source as `ok`, `stale`, `down` or `mock`. NWS asks for a contact in each request and may block generic ones: set `NWS_CONTACT=you@example.com` (optional; sent only to api.weather.gov). Open-Meteo is free for non-commercial use only ([terms](https://open-meteo.com/en/terms)).
 
 ## Todoist (Phase 3)
 

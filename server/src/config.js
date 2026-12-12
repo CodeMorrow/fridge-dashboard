@@ -97,6 +97,13 @@ export function googleCalendarId(url) {
   try { return m && new URL(url).hostname === 'calendar.google.com' ? decodeURIComponent(m[1]) : null; } catch { return null; } // a stray % must not stop the server
 }
 
+// NWS_CONTACT goes into a request header: printable ASCII only (no line breaks), short.
+export const contact = (raw) => {
+  const v = raw?.trim();
+  if (v && !/^[\x20-\x7e]{1,100}$/.test(v)) throw new Error('Bad NWS_CONTACT: use up to 100 plain characters, e.g. an email address');
+  return v || null;
+};
+
 export const num = (key, dflt, lo, hi) => {
   const raw = process.env[key]?.trim(); // LAT= (empty) means unset, not 0
   const v = Number(raw ? raw : dflt);
@@ -110,6 +117,7 @@ export const config = {
   weatherLive: process.env.WEATHER === 'live',
   lat: num('LAT', 41.26, -90, 90), // Omaha city center
   lon: num('LON', -95.93, -180, 180),
+  nwsContact: contact(process.env.NWS_CONTACT),
   ical: parseIcalUrls(process.env.ICAL_URLS),
   todoist: parseTodoist(process.env),
   google: parseGoogle(process.env),

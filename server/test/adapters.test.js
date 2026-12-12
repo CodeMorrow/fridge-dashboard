@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { parseIcs, expand, calendarSource, resetLogOnce } from '../src/adapters/calendar-ics.js';
 import { normalize, wmoText } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
-import { parseIcalUrls, parseTeams, teamFeeds, num } from '../src/config.js';
+import { parseIcalUrls, parseTeams, teamFeeds, num, contact } from '../src/config.js';
 import { dayStart, keyOf, addKey, wallToUtc, zoneFor, knownZone } from '../src/tz.js';
 import { createData, foldShared } from '../src/data.js';
 import { resetProblemLog, logProblem, logOk } from '../src/log.js';
@@ -490,6 +490,14 @@ test('config: a URL\'s own "=" is not taken for the name separator, and errors n
   }
 });
 
+test('config: NWS_CONTACT is optional, trimmed, and refused if it could break the header', () => {
+  assert.equal(contact(undefined), null);
+  assert.equal(contact('  '), null);
+  assert.equal(contact(' me@example.com '), 'me@example.com');
+  assert.throws(() => contact('me@example.com\r\nX-Evil: 1'), /Bad NWS_CONTACT/);
+  assert.throws(() => contact('x'.repeat(101)), /Bad NWS_CONTACT/);
+});
+
 test('config: ICAL_URLS parsing', () => {
   assert.deepEqual(parseIcalUrls('Family=https://x.test/a.ics?k=1, Partner=webcal://y.test/b.ics'), [{ name: 'Family', url: 'https://x.test/a.ics?k=1' }, { name: 'Partner', url: 'https://y.test/b.ics' }]);
   assert.deepEqual(parseIcalUrls(''), []);
@@ -659,10 +667,10 @@ test('nws: the fetch path looks the grid up once, only follows NWS URLs, and loo
   const { fetchNws, resetNws, nwsIcon } = await import('../src/adapters/nws.js');
   const per = (start, isDaytime, temperature, shortForecast) => ({ startTime: start, isDaytime, temperature, shortForecast, probabilityOfPrecipitation: { value: 0 } });
   const real = globalThis.fetch, calls = [];
-  let mode = 'ok';
+  let mode = 'ok', ua = 'fridge-dashboard';
   globalThis.fetch = async (url, opts) => {
     url = String(url); calls.push(url);
-    assert.equal(opts.headers['User-Agent'], 'fridge-dashboard'); // nothing identifying is sent
+    assert.equal(opts.headers['User-Agent'], ua); // nothing identifying is sent unless NWS_CONTACT is set
     if (url.includes('/points/')) return new Response(JSON.stringify({ properties: { forecast: mode === 'evil' ? 'http://evil.example/f' : 'https://api.weather.gov/gridpoints/OAX/1,2/forecast', forecastHourly: 'https://api.weather.gov/gridpoints/OAX/1,2/forecast/hourly' } }));
     if (mode === 'fail' && url.endsWith('/forecast')) return new Response('x', { status: 500 });
     // evening: the first period is Tonight, with no day period for that date
@@ -680,6 +688,9 @@ test('nws: the fetch path looks the grid up once, only follows NWS URLs, and loo
     mode = 'ok'; calls.length = 0;
     await fetchNws({ lat: 41.2565, lon: -95.9345 });
     assert.equal(calls.filter((u) => u.includes('/points/')).length, 1); // the failure cleared the cached grid
+    ua = 'fridge-dashboard (me@example.com)';
+    await fetchNws({ lat: 41.2565, lon: -95.9345, nwsContact: 'me@example.com' });
+    ua = 'fridge-dashboard';
     resetNws(); mode = 'evil';
     await assert.rejects(fetchNws({ lat: 1, lon: 2 }), /unexpected NWS points/);
   } finally { globalThis.fetch = real; resetNws(); }
