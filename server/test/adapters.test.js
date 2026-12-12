@@ -472,6 +472,14 @@ test('config: a URL\'s own "=" is not taken for the name separator, and errors n
   }
 });
 
+test('config: NWS_CONTACT is optional, trimmed, and refused if it could break the header', () => {
+  assert.equal(contact(undefined), null);
+  assert.equal(contact('  '), null);
+  assert.equal(contact(' me@example.com '), 'me@example.com');
+  assert.throws(() => contact('me@example.com\r\nX-Evil: 1'), /Bad NWS_CONTACT/);
+  assert.throws(() => contact('x'.repeat(101)), /Bad NWS_CONTACT/);
+});
+
 test('config: ICAL_URLS parsing', () => {
   assert.deepEqual(parseIcalUrls('Family=https://x.test/a.ics?k=1, Partner=webcal://y.test/b.ics'), [{ name: 'Family', url: 'https://x.test/a.ics?k=1' }, { name: 'Partner', url: 'https://y.test/b.ics' }]);
   assert.deepEqual(parseIcalUrls(''), []);
@@ -687,12 +695,4 @@ test('foldShared: one event on two or three people\'s calendars shows once and l
 test('weather: Open-Meteo gets the coordinates to 2 decimals (about 1 km), not the house\'s exact spot', async () => {
   const { weatherUrl } = await import('../src/adapters/weather.js');
   assert.match(weatherUrl({ lat: 41.256537, lon: -95.934502 }), /latitude=41\.26&longitude=-95\.93&/);
-});
-
-test('config: NWS_CONTACT is optional, trimmed, and refused if it could break the header', () => {
-  assert.equal(contact(undefined), null);
-  assert.equal(contact('  '), null);
-  assert.equal(contact(' me@example.com '), 'me@example.com');
-  assert.throws(() => contact('me@example.com\r\nX-Evil: 1'), /Bad NWS_CONTACT/);
-  assert.throws(() => contact('x'.repeat(101)), /Bad NWS_CONTACT/);
 });
