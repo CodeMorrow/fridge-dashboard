@@ -35,7 +35,7 @@ export function month() {
     const out = k.slice(0, 7) !== ym;
     const evs = out ? [] : params.byDay[k] || [];
     const g = out ? [] : params.games[k] || [];
-    const { lines, more } = monthCell(rows, k, evs, g, params.kick);
+    const { lines, more, all } = monthCell(rows, k, evs, g, params.kick);
     const hol = out ? null : holidayIdFor(k);
     const tint = teamTint(g, k === today); // a holiday's colors beat the team's on that day; the logos stay
     const past = !out && !tint && k < today; // this month's past days are muted; a past game day keeps its team colors
@@ -47,7 +47,7 @@ export function month() {
       lines.map((x) => x.game
         ? h('span', { class: 'ev gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, (x.start ? fmtTime(new Date(x.start)).replace(/ [AP]M/, '') + ' ' : '') + gameTag(x.game))
         : h('span', personAttrs(x.ev, 'ev'), short(x.ev))),
-      more > 0 && h('span', { class: 'more' }, '+' + more + ' more'))));
+      more > 0 && h('span', { class: 'more' }, all ? more + ' events' : '+' + more + ' more'))));
   }
   const go2 = (n) => () => go('month', { ym: shiftMonth(ym, n) });
   return h('div', { class: 'screen' },

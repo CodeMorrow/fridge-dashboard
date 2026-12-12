@@ -146,7 +146,9 @@ export function monthLines(rows, tags, events) {
 }
 
 // A month cell's lines: games always show, events fill the room monthLines leaves, all in time order. `more` is the "+N more" count.
+// A 6-row month has room for one line: a day with more than one entry (games count) shows only "N events" (`all`); tap the day for them.
 export function monthCell(rows, k, evs, ids, kick) {
+  if (rows > 5 && ids.length + evs.length > 1) return { lines: [], more: ids.length + evs.length, all: true };
   const { shown, more } = monthLines(rows, ids.length, evs.length);
   let room = shown;
   return { lines: dayEntries(k, evs, ids, kick).filter((x) => x.game || room-- > 0), more };
