@@ -685,3 +685,15 @@ test('weather: Open-Meteo gets the coordinates to 2 decimals (about 1 km), not t
   const { weatherUrl } = await import('../src/adapters/weather.js');
   assert.match(weatherUrl({ lat: 41.256537, lon: -95.934502 }), /latitude=41\.26&longitude=-95\.93&/);
 });
+
+test('expansion stops a day past the window: an hourly series in a 39-day window is not reported as over the cap', () => {
+  const quiet = console.warn; const seen = [];
+  console.warn = (m) => seen.push(m);
+  resetLogOnce();
+  try {
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:hourly@t', 'DTSTAMP:20260101T000000Z', 'DTSTART:20261101T000000Z', 'DTEND:20261101T003000Z', 'RRULE:FREQ=HOURLY', 'SUMMARY:Hourly', 'END:VEVENT', 'END:VCALENDAR'].join('\n');
+    const evs = expand(parseIcs(ics), '2026-11-02', '2026-12-10', 'X'); // 39 x 24 = 936, + a day of slack each side < 1000; the old 30-day overshoot built 720 more
+    assert.ok(evs.length >= 900 && evs.length < 1000, String(evs.length));
+    assert.deepEqual(seen.filter((m) => /more than 1000/.test(m)), []);
+  } finally { console.warn = quiet; }
+});
