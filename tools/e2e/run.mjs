@@ -66,6 +66,14 @@ try {
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); // a fixed, known viewport: headless windows are not exactly the size asked for
 
+  // ---------- static headers: hashed assets cached for good, the page re-checked, no framing
+  {
+    const page = await fetch(base + '/'), html = await page.text(), js = html.match(/\/assets\/[^"]+\.js/);
+    const asset = js && await fetch(base + js[0]);
+    ok('static: index.html is re-checked each load and cannot be framed', page.headers.get('cache-control') === 'no-cache' && page.headers.get('x-frame-options') === 'DENY' && page.headers.get('content-security-policy') === "frame-ancestors 'none'" && page.headers.get('x-content-type-options') === 'nosniff');
+    ok('static: hashed assets are cached for good', !!asset && asset.status === 200 && asset.headers.get('cache-control') === 'max-age=31536000, immutable', js && js[0]);
+  }
+
   // ---------- home, navigation, theme
   await open('/?view=home');
   ok('home: 7 day columns', (await ev(`document.querySelectorAll('.day').length`)) === 7);
