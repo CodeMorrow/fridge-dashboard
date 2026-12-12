@@ -44,6 +44,8 @@ try {
   await sleep(500); if (died) throw new Error(died + ' (ports in use?)'); // if we lost the port race, the checks above hit someone else's server/Chrome
   const send = (method, params) => new Promise((r, rej) => { const i = ++id; const t = setTimeout(() => rej(new Error('CDP ' + method + ' timed out (chrome gone?)')), 30000); waits[i] = (d) => { clearTimeout(t); r(d); }; ws.send(JSON.stringify({ id: i, method, params })); });
   const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 400)); return r.result.result.value; };
+  // the stage's data-read is the latest server state a draw was tried with: wait for one newer than `r` (read in the same ev as the tap that wrote)
+  const drawnAfter = (r) => until(() => ev(`+document.getElementById('stage').dataset.read > ${r}`), 8000, 'a server state newer than the write drawn');
   // Wait for the new page to have drawn something (a view or the error message), not a fixed time: a cold CI runner can be slower than any fixed wait.
   const open = async (path) => {
     await send('Page.navigate', { url: base + path });
@@ -145,7 +147,7 @@ try {
   await clickText('Undo', '.toast button'); await wait(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`, 'Bread row back');
   ok('delete: Undo brings the row back and it was never deleted', !!(await byName('Bread')) && !!(await ev(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`)));
   await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await wait(`!!document.querySelector('.sheet')`, 'edit sheet');
-  await clickText('Delete', '.act'); await sleep(6600); // the Undo window is 6 s
+  await clickText('Delete', '.act'); await until(async () => !(await byName('Bread')), 9000, 'Bread deleted after the 6 s Undo window');
   ok('delete: left alone, it is deleted on the server when the toast ends', !(await byName('Bread')));
   await clickText('Add item', 'button'); await wait(`!!document.querySelector('.kbd')`, 'keyboard');
   ok('keyboard: opens with a store row', (await ev(`!!document.querySelector('.kbd') && [...document.querySelectorAll('.lab2')].some((x) => x.textContent === 'Store')`)));
@@ -168,8 +170,8 @@ try {
   const dims = await ev(`(() => { const s = document.querySelector('.js-scroll'); return [s.scrollHeight, s.clientHeight]; })()`);
   ok('long list overflows its box and scrolls', dims[0] > dims[1] + 100, dims.join(' > '));
   await ev(`document.querySelector('.js-scroll').scrollTop = 400`); await wait(`document.querySelector('.js-scroll').scrollTop >= 300`, 'scrolled');
-  await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Extra to-do 25')).click()`); await wait(`![...document.querySelectorAll('.lrow .name')].some((x) => x.textContent === 'Extra to-do 25') && /^Show \\d+ done today/.test(document.querySelector('.showdone').textContent)`, 'to-do 25 checked'); // the data change re-renders the list; the checked one goes behind "Show N done today"
-  await sleep(1500); // the write's refresh lands ~0.9 s later and re-renders the list; the check must run after that
+  const r25 = await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Extra to-do 25')).click(), +document.getElementById('stage').dataset.read`); await wait(`![...document.querySelectorAll('.lrow .name')].some((x) => x.textContent === 'Extra to-do 25') && /^Show \\d+ done today/.test(document.querySelector('.showdone').textContent)`, 'to-do 25 checked'); // the data change re-renders the list; the checked one goes behind "Show N done today"
+  await drawnAfter(r25); // the write's refresh re-renders the list; the check must run after that
   ok('scroll position survives a data change', (await ev(`document.querySelector('.js-scroll').scrollTop`)) >= 300);
 
   // ---------- month, Day view, event sheet, theme toggle
@@ -471,8 +473,8 @@ try {
   // ---------- failure handling
   await open('/?view=list&list=groceries');
   await patchState((body) => { delete body.lists.todos; }); // home needs it, so home throws on its next draw
-  await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')).click()`); // a write: the page re-reads the state soon after
-  await until(async () => (await byName('Eggs')).checked, 5000, 'Eggs checked on the server'); await sleep(2500); // then the re-read lands (0.9 s) and is drawn once no finger is down (1.5 s)
+  const rEggs = await ev(`[...document.querySelectorAll('.lrow .main')].find((b) => b.textContent.includes('Eggs')).click(), +document.getElementById('stage').dataset.read`); // a write: the page re-reads the state soon after
+  await until(async () => (await byName('Eggs')).checked, 5000, 'Eggs checked on the server'); await drawnAfter(rEggs); // then the re-read lands and a draw is tried once no finger is down
   await clickText('Back', '.hdr .btn'); await until(() => ev(`!!document.querySelector('.broken')`), 5000, 'not-updating chip').catch(() => 0);
   ok('a view that fails to redraw keeps the old screen and says it is not updating', (await ev(`!!document.querySelector('.broken') && document.querySelector('.broken').textContent === 'Screen not updating' && document.querySelectorAll('#stage .lrow').length > 0`)), await ev(`document.querySelector('h1') && document.querySelector('h1').textContent`));
   await unpatch();
