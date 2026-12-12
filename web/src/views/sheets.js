@@ -1,5 +1,5 @@
 import { h, toast, fmtTime, evStartKey, evEndKey, longDate, monthDay, keyOf, addKey, minutesOf, wallTime, parts, DAYS, dow } from '../util.js';
-import { S, now, rename, setDue, setSection, remove, findOrGone, setDinner, saveEvent, removeEvent } from '../store.js';
+import { S, now, rename, setDue, setSection, remove, find, findOrGone, setDinner, saveEvent, removeEvent } from '../store.js';
 import { N, go, openSheet, closeSheet } from '../nav.js';
 import { ico, dueLabel } from './shared.js';
 import { isGame, people } from '../theme.js';
@@ -201,7 +201,8 @@ export function editSheet(list, id, draft) {
         secs.length > 0 && h('div', { class: 'lab2' }, 'Store'),
         secs.length > 0 && h('div', { class: 'wrap' }, secs.concat([{ id: null, name: 'Other' }]).map((s) => h('button', { class: 'btn chip2' + (s.id === d.sectionId ? ' sel' : ''), type: 'button', onclick: () => { d.sectionId = s.id; redraw(); } }, s.name)))),
       h('div', { class: 'hs', style: 'margin-top:16px' },
-        h('button', { class: 'btn act dng quiet', type: 'button', onclick: () => { remove(list, id); closeSheet(); } }, ico('trash', 26, 2), 'Delete'), // no confirm: the Undo toast catches a mis-tap
+        h('button', { class: 'btn act dng quiet', type: 'button', onclick: () => askSheet('Delete \u201c' + d.base.name + '\u201d?', 'From ' + (todo ? 'To do' : 'Groceries') + '.',
+          [['Delete', 'dng', () => { remove(list, id); closeSheet(); }]], () => { if (!find(list, id)) closeSheet(); editSheet(list, id, d); }) }, ico('trash', 26, 2), 'Delete'), // asks first, like events; Cancel keeps the draft (gone meanwhile: a toast, no sheet)
 
         h('div', { class: 'grow' }),
         h('button', { class: 'btn act sec', type: 'button', onclick: closeSheet }, 'Cancel'),
