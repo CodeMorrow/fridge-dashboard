@@ -142,7 +142,9 @@ try {
   await clickText('Save', '.act'); await until(async () => (await byName('Bread')).sectionId === 's3', 10000, 'Bread moved on server');
   ok('edit sheet: moving an item to another store saves', (await byName('Bread')).sectionId === 's3');
   await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await wait(`!!document.querySelector('.sheet')`, 'edit sheet');
+  ok('a sheet is a modal dialog to a screen reader', await ev(`(() => { const s = document.querySelector('.sheet'); return s.getAttribute('role') === 'dialog' && s.getAttribute('aria-modal') === 'true'; })()`));
   await clickText('Delete', '.act'); await wait(`!!document.querySelector('.toast.undo')`, 'undo toast');
+  ok('the Undo toast is a polite live region, so it is read out', await ev(`(() => { const t = document.querySelector('.toast.undo'); return t.getAttribute('role') === 'status' && t.getAttribute('aria-live') === 'polite'; })()`));
   ok('delete: the row leaves at once, an Undo toast shows, the server is not called yet', !(await ev(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`)) && (await ev(`!!document.querySelector('.toast.undo')`)) && !!(await byName('Bread')));
   await clickText('Undo', '.toast button'); await wait(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`, 'Bread row back');
   ok('delete: Undo brings the row back and it was never deleted', !!(await byName('Bread')) && !!(await ev(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`)));
