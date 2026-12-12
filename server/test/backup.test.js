@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, readdirSync, existsSync, statSync, rmSync, utimesSync } from 'node:fs';
+import { copyFileSync, lstatSync, chmodSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, readdirSync, existsSync, statSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,7 +108,7 @@ test('a failed prune still writes the new archive but exits nonzero', () => {
 // The restore drill: what backup.sh writes, restore.sh puts back into a fresh install with the installer's modes.
 const restoreScript = fileURLToPath(new URL('../../deploy/restore.sh', import.meta.url));
 const owner = spawnSync('id', ['-un'], { encoding: 'utf8' }).stdout.trim();
-const restore = (app, archive) => spawnSync('bash', [restoreScript, archive], { env: { ...process.env, APP_DIR: app, OWNER: owner }, encoding: 'utf8' });
+const restore = (app, archive) => spawnSync('bash', [restoreScript, archive], { env: { ...process.env, APP_DIR: app, OWNER: owner }, encoding: 'utf8', timeout: 20000 }); // a hang fails, not stalls
 
 test('restore: a backup comes back whole, with .env 600, data 700 and logos 644', () => {
   const t = setup();
@@ -175,5 +175,35 @@ test('a good run stamps server/data/last-backup for the frame; a refused run doe
     const r = t.run();
     assert.equal(r.status, 0, r.stderr);
     assert.ok(Date.now() - statSync(stamp).mtimeMs < 60e3);
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
+
+test('backup and restore never follow a link planted in server/data', () => {
+  const t = setup();
+  try {
+    const outside = join(t.root, 'outside'); writeFileSync(outside, 'keep');
+    const old = new Date(Date.now() - 86400e3); utimesSync(outside, old, old); chmodSync(outside, 0o644);
+    const data = join(t.root, 'app', 'server', 'data'); mkdirSync(data);
+    writeFileSync(join(data, 'dinners.json'), '{}'); writeFileSync(join(data, 'f.json'), '{}');
+    const unchanged = () => { const s = statSync(outside); assert.equal(readFileSync(outside, 'utf8'), 'keep'); assert.equal(s.mtimeMs, old.getTime()); assert.equal(s.mode & 0o777, 0o644); };
+    assert.equal(t.run().status, 0);
+    const arc = join(t.root, 'good.tar.gz'); copyFileSync(join(t.out, t.list()[0]), arc);
+    rmSync(join(data, 'last-backup')); symlinkSync(outside, join(data, 'last-backup')); // planted before the stamp
+    assert.equal(t.run().status, 0);
+    unchanged();
+    assert.ok(!lstatSync(join(data, 'last-backup')).isSymbolicLink());
+    symlinkSync(outside, join(data, 'dinners.json.bak')); // links planted after the backup
+    rmSync(join(data, 'dinners.json')); symlinkSync(outside, join(data, 'dinners.json'));
+    writeFileSync(join(data, 'since.json'), 'new'); // a real file added after the backup stays
+    rmSync(join(data, 'f.json')); assert.equal(spawnSync('mkfifo', [join(data, 'f.json')]).status, 0); // copying the backup's file onto a FIFO would hang
+    const r = restore(join(t.root, 'app'), arc);
+    assert.equal(r.status, 0, r.stderr);
+    unchanged();
+    assert.equal(readFileSync(join(data, 'dinners.json'), 'utf8'), '{}');
+    assert.equal(statSync(join(data, 'dinners.json')).mode & 0o777, 0o600);
+    assert.equal(readFileSync(join(data, 'since.json'), 'utf8'), 'new');
+    assert.ok(lstatSync(join(data, 'f.json')).isFile());
+    assert.ok(!existsSync(join(data, 'dinners.json.bak')) && !lstatSync(data).isSymbolicLink());
+    assert.deepEqual(readdirSync(join(t.root, 'app', 'server')).filter((n) => n.startsWith('.restore')), []); // the temp folder is gone
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });
