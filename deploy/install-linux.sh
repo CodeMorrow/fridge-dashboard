@@ -23,7 +23,7 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
 # The swap's exclusions: never copied in or out, and kept in $APP_DIR by --delete (team logos via the P rule).
 KEEP=(--filter='P /server/team-logos/' --exclude /server/team-logos --exclude /server/data --exclude .env --exclude /backups --exclude /tools/frame/backups)
-PREV="$APP_DIR.prev"
+PREV="${APP_DIR%/}.prev"
 wait_healthy() {
   local _
   for _ in $(seq 1 30); do curl -fsS "http://$CHECK_HOST:$PORT/api/health" >/dev/null 2>&1 && return 0; sleep 1; done
@@ -93,12 +93,13 @@ rsync -a --exclude /server/data --exclude /server/team-logos \
   --exclude /tools/frame/backups --exclude '*.dump' --exclude '*.img' --exclude '*.bin' "$SRC/" "$stage/"
 # --ignore-scripts: no package's install script runs as root (esbuild's only checks its binary, which comes from @esbuild/linux-x64).
 (cd "$stage" && npm ci --ignore-scripts --no-audit --no-fund && npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund)
-# Save the running version (code only: KEEP leaves out .env, dinners and logos) so a failure below can put it back.
-if [ -f "$APP_DIR/package.json" ]; then
+# $PREV holds the last version that passed the health check (code only: KEEP leaves out .env, dinners and logos), refreshed
+# below after a good deploy, so a re-run after a failed rollback can't overwrite it with a broken tree. None yet: save the running one.
+if [ ! -f "$PREV/package.json" ] && [ -f "$APP_DIR/package.json" ]; then
   say "saving the running version to $PREV"
   rsync -a --delete "${KEEP[@]}" "$APP_DIR/" "$PREV/"
-  have_prev=1
 fi
+[ -f "$PREV/package.json" ] && have_prev=1
 # Stop only to swap, so the live service never runs on a half-replaced tree; a failure from here to the health check puts $PREV back.
 swapping=1
 systemctl stop "$SVC" 2>/dev/null || true
@@ -233,6 +234,8 @@ say "health check on http://$CHECK_HOST:$PORT/api/health"
 wait_healthy || { journalctl -u "$SVC" -n 30 --no-pager || true; die "the service did not answer; see the log above"; }
 swapping=
 echo "Service is up."
+say "saving this version to $PREV (put back if a later deploy fails)"
+rsync -a --delete "${KEEP[@]}" "$APP_DIR/" "$PREV/"
 
 if [ -n "${SSH_ALLOW:-}" ] && [ -n "${APP_ALLOW:-}" ]; then
   SSHP="$(sshd -T 2>/dev/null | awk '$1=="port"{print $2; exit}')"; SSHP="${SSHP:-22}"
