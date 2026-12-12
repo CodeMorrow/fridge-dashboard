@@ -1,4 +1,4 @@
-import { readCapped } from '../http-util.js';
+import { getText } from '../http-util.js';
 
 // National Weather Service (api.weather.gov, US only, no key). It gives words ("Mostly Sunny"), not codes, in 12-hour day and night
 // periods for 7 days plus an hourly forecast. We turn the words into the same icon names the page draws (web/src/icons.js).
@@ -37,9 +37,7 @@ export function nwsIcon(text, pop, day) {
 
 let grid = null; // the forecast URLs for this place; they do not change, so look them up once
 async function getJson(url, what) {
-  const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) throw new Error(what + ' HTTP ' + res.status);
-  return JSON.parse(await readCapped(res, 3_000_000, what));
+  return JSON.parse(await getText(url, what, 3_000_000, UA));
 }
 
 // -> { daily: { 'YYYY-MM-DD': { hi, lo, pop, icon, nIcon } }, hourly: { 'YYYY-MM-DDTHH:00': { temp, icon } } }; the page words each icon itself (icons.js)

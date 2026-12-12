@@ -14,3 +14,13 @@ export async function readCapped(res, maxBytes, what = 'response') {
   }
   return Buffer.concat(chunks).toString('utf8');
 }
+
+export const FETCH_MS = 10_000; // every upstream call gives up after this
+
+// GET `url` and return its body (at most maxBytes) as text. Errors are named after `what` and never carry the URL (an iCal URL is a secret).
+export async function getText(url, what, maxBytes, headers) {
+  let res;
+  try { res = await fetch(url, { headers, signal: AbortSignal.timeout(FETCH_MS) }); } catch { throw new Error(what + ' fetch failed'); }
+  if (!res.ok) throw new Error(what + ' HTTP ' + res.status);
+  return readCapped(res, maxBytes, what);
+}
