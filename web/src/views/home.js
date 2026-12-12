@@ -2,7 +2,7 @@ import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime
 import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
-import { wico, clock, pill, roundBtn, box, openItems, sortedOpen, problems, oldNote } from './shared.js';
+import { wico, clock, pill, roundBtn, box, openItems, sortedOpen, problems, oldNote, weatherOld } from './shared.js';
 import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
 import { eventSheet, dinnerSheet, problemsSheet } from './sheets.js';
 import { SEASON_ICONS } from '../season-icons.js';
@@ -103,7 +103,7 @@ export function home(dark) {
   const gm = games(st.calendar.events), kick = gameStarts(st.calendar.events);
   const byDay = bucketByDay(st.calendar.events.filter((e) => !isGame(e)), days[0], days[6]); // Intl date lookups once per event, not per day
   const old = oldNote();
-  return h('div', { class: 'screen' + (old ? ' old' : '') },
+  return h('div', { class: 'screen' + (old ? ' old' : weatherOld() ? ' wold' : '') },
     h('div', { class: 'hdr' },
       h('h1', null, 'Next 7 days'),
       S.season && h('span', { class: 'ico season', html: SEASON_ICONS[S.season.id] }), // the holiday's picture, beside the title
