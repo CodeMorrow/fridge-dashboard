@@ -12,7 +12,6 @@ export function createMockLists(seed) {
   reset();
   const find = (name, id) => { const it = lists[name].items.find((i) => i.id === id); if (!it) throw notFound(); return it; };
   return {
-    kind: 'mock',
     names: Object.keys(seed),
     status: () => 'mock',
     reset,
@@ -92,7 +91,6 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
   }
 
   return {
-    kind: 'todoist',
     names,
     status: () => status,
     async snapshot() {

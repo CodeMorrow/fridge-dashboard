@@ -2,7 +2,7 @@
 const fmts = Object.create(null); // no prototype: a TZID like "constructor" must not find an inherited key
 const fmt = (zone) => fmts[zone] || (fmts[zone] = new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: false }));
 const parts = (ms, zone) => { const o = {}; fmt(zone || 'America/Chicago').formatToParts(ms).forEach((x) => { o[x.type] = x.value; }); return o; };
-const pad = (n) => String(n).padStart(2, '0');
+export const pad = (n) => String(n).padStart(2, '0');
 
 export const keyOf = (ms) => { const o = parts(ms); return `${o.year}-${pad(o.month)}-${pad(o.day)}`; };
 export const hourMinOf = (ms) => { const o = parts(ms); return [+o.hour % 24, +o.minute]; }; // Chicago wall clock

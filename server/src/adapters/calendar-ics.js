@@ -1,11 +1,10 @@
 // Google Calendar "secret address in iCal format" (read only). The URL is a credential: never log it or put it in an error message.
 import ICAL from 'ical.js';
 import { Worker } from 'node:worker_threads';
-import { addKey, dayStart, wallToUtc, zoneFor, knownZone } from '../tz.js';
+import { addKey, dayStart, wallToUtc, zoneFor, knownZone, pad } from '../tz.js';
 import { cached } from '../cache.js';
 import { readCapped } from '../http-util.js';
 
-const pad = (n) => String(n).padStart(2, '0');
 const dateStr = (t) => `${t.year}-${pad(t.month)}-${pad(t.day)}`;
 const MAX_HITS = 1000; // events one series may add to one window (a FREQ=SECONDLY rule would otherwise emit hundreds of thousands)
 const MAX_OUT = 5000; // and events returned for one window in total
