@@ -155,7 +155,7 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
         let next, n = 0;
         while ((next = it.next())) {
           const ms = next.toJSDate().getTime();
-          if (ms > to + 30 * 864e5) break;
+          if (ms > to + 864e5) break; // a day of slack for zones; moved instances are added below on their own dates, so none are lost past the window
           if (++n > MAX_ITER) { logOnce('iter:' + uidOf(ev.component), `calendar: stopped expanding series ${uidOf(ev.component)} after ${MAX_ITER} occurrences`); break; }
           if (ms < from - dur - 864e5) continue; // long before the window: skip without building the occurrence (cheap)
           if (hits.length >= MAX_HITS) { logOnce('hits:' + uidOf(ev.component), `calendar: series ${uidOf(ev.component)} produced more than ${MAX_HITS} events in one window; the rest were dropped`); break; }
