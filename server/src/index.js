@@ -67,6 +67,8 @@ function backupNote() {
   return `Nightly backup failed: last good one ${days} day${days === 1 ? '' : 's'} ago`;
 }
 export const attention = () => [gcal && gcal.signedIn() === 'expired' ? 'Google sign-in failed: calendar edits are off' : null, lists.signedOut && lists.signedOut() ? "Lists can't reach Todoist: they may be behind your phone" : null, backupNote()].filter(Boolean);
+// A 502 carries Google's or Todoist's own text (it can quote a calendar id, derived from the secret iCal address): journal only, fixed text to the LAN.
+export const publicError = (err) => { if (err.status !== 502) return err.message; logProblem('upstream', err); return "Google or Todoist didn't answer"; };
 export const resetEvents = () => events && events.reset && events.reset();
 
 const sendJson = (res, status, body) => {
@@ -340,7 +342,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
   } catch (err) {
     if (err.code === 'ECONNRESET' || res.destroyed || (res.socket && res.socket.destroyed)) return; // the client went away mid-request: nothing to answer, nothing to log
     if (err.status === 413) { res.setHeader('connection', 'close'); res.once('finish', () => req.destroy()); } // stop reading the rest of a body we refused
-    if (err.status) return sendJson(res, err.status, { error: err.message });
+    if (err.status) return sendJson(res, err.status, { error: publicError(err) });
     console.error(err);
     sendJson(res, 500, { error: 'server error' });
   }
