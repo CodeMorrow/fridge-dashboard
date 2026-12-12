@@ -30,10 +30,18 @@ if [ "$APP_DIR" = /opt/fridge-dashboard ] && command -v systemctl >/dev/null && 
 fi
 
 say "restoring $(wc -l <<<"$listing" | tr -d ' ') entries from $archive into $APP_DIR"
-tar -xzf "$archive" -C "$APP_DIR" --no-same-owner --no-same-permissions
-cd "$APP_DIR/server"
+# Extract into a fresh root-owned folder, never over server/, which the service user can write: tar, chown and chmod would follow links planted there.
+tmp=$(mktemp -d "$APP_DIR/server/.restore.XXXXXX"); trap 'rm -rf "$tmp"' EXIT
+tar -xzf "$archive" -C "$tmp" --no-same-owner --no-same-permissions
+cd "$tmp/server"
 chown "$OWNER:$OWNER" .env && chmod 600 .env   # the service must read it; nobody else may
 [ -f displays.json ] && chmod 644 displays.json
 [ -d team-logos ] && find team-logos -type d -exec chmod 755 {} + && find team-logos -type f -exec chmod 644 {} +   # served to the frame
 if [ -d data ]; then chown -R "$OWNER:$OWNER" data && chmod 700 data && find data -type f -exec chmod 600 {} +; fi
+# Planted links are removed (find does not follow them), so the copy below overwrites real files only.
+for n in .env displays.json team-logos data; do
+  [ -e "$n" ] || continue
+  [ ! -e "$APP_DIR/server/$n" ] && [ ! -L "$APP_DIR/server/$n" ] || find "$APP_DIR/server/$n" -type l -delete
+  cp -Rp "$n" "$APP_DIR/server/"
+done
 say "done; now: sudo systemctl start fridge-dashboard, then check /api/health"

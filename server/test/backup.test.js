@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, readdirSync, existsSync, statSync, rmSync, utimesSync } from 'node:fs';
+import { copyFileSync, lstatSync, chmodSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, readdirSync, existsSync, statSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -175,5 +175,29 @@ test('a good run stamps server/data/last-backup for the frame; a refused run doe
     const r = t.run();
     assert.equal(r.status, 0, r.stderr);
     assert.ok(Date.now() - statSync(stamp).mtimeMs < 60e3);
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
+
+test('backup and restore never follow a link planted in server/data', () => {
+  const t = setup();
+  try {
+    const outside = join(t.root, 'outside'); writeFileSync(outside, 'keep');
+    const old = new Date(Date.now() - 86400e3); utimesSync(outside, old, old); chmodSync(outside, 0o644);
+    const data = join(t.root, 'app', 'server', 'data'); mkdirSync(data);
+    writeFileSync(join(data, 'dinners.json'), '{}');
+    const unchanged = () => { const s = statSync(outside); assert.equal(readFileSync(outside, 'utf8'), 'keep'); assert.equal(s.mtimeMs, old.getTime()); assert.equal(s.mode & 0o777, 0o644); };
+    assert.equal(t.run().status, 0);
+    const arc = join(t.root, 'good.tar.gz'); copyFileSync(join(t.out, t.list()[0]), arc);
+    rmSync(join(data, 'last-backup')); symlinkSync(outside, join(data, 'last-backup')); // planted before the stamp
+    assert.equal(t.run().status, 0);
+    unchanged();
+    assert.ok(!lstatSync(join(data, 'last-backup')).isSymbolicLink());
+    symlinkSync(outside, join(data, 'dinners.json.bak')); // links planted after the backup
+    rmSync(join(data, 'dinners.json')); symlinkSync(outside, join(data, 'dinners.json'));
+    const r = restore(join(t.root, 'app'), arc);
+    assert.equal(r.status, 0, r.stderr);
+    unchanged();
+    assert.equal(readFileSync(join(data, 'dinners.json'), 'utf8'), '{}');
+    assert.equal(statSync(join(data, 'dinners.json')).mode & 0o777, 0o600);
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });
