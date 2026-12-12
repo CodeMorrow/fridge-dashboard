@@ -20,10 +20,12 @@ export const repeatChoices = (ev, toOther, day) => ({ one: !toOther, all: day ==
 export const timeKey = (d) => (d.allDay ? 'day' + d.len : d.s + '-' + d.e);
 
 // What to do about each problem (home's red pill). The notes come from staleText() and the server's attention(); matched by how they start.
-const FIXES = [[/^(Offline|Out of date)/, 'The screen shows the last good data. Check that the mini is on and the Wi-Fi works.'],
+// Written for the family, not the owner: no mini, server or file names (the owner's fix steps are in the README and deploy/CHECKLIST.md).
+const FIXES = [[/^(Offline|Out of date)/, "The screen shows the last good data and catches up on its own. If it's still like this tomorrow, tell John."],
   [/^Some events missing/, 'A calendar did not answer; everything else is up to date. It usually fixes itself.'],
-  [/^Google sign-in/, 'Run the Google sign-in helper on the laptop (README, Google sign-in).'],
-  [/^Nightly backup/, 'Check the backup timer on the mini (deploy/CHECKLIST.md, step 6).']];
+  [/^Google sign-in/, 'Adding and changing events is paused. Tell John.'],
+  [/^Lists can't reach Todoist/, 'The lists here may be behind your phone. Tell John.'],
+  [/^Nightly backup/, 'Tell John.']];
 export function problemsSheet(list) {
   const fix = (t) => (FIXES.filter((f) => f[0].test(t))[0] || [])[1];
   openSheet(h('div', { class: 'sheet', style: 'width:760px' }, h('h2', null, list.length === 1 ? 'Something needs fixing' : list.length + ' things need fixing'),

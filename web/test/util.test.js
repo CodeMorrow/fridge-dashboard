@@ -138,6 +138,12 @@ test('monthCell: games always show, events fill the room in time order with them
   assert.deepEqual(d.lines.map(name), ['Holiday', 'Ten', 'husker']);
   assert.equal(d.more, 0);
   assert.deepEqual(monthCell(5, k, evs, ['husker', 'packer'], {}).lines.map(name), ['husker', 'packer']); // tags fill the cell: no events, no "more"
+  // a 6-row month: one entry shows as it is; more than one, games counted, is only "N events"
+  const one = monthCell(6, k, evs.slice(0, 1), [], {});
+  assert.deepEqual([one.lines.map(name), one.more, one.all], [['Ten'], 0, undefined]);
+  assert.deepEqual(monthCell(6, k, [], ['husker'], kick).lines.map(name), ['husker']);
+  for (const [e, g] of [[evs.slice(0, 2), []], [[], ['husker', 'packer']], [evs.slice(0, 1), ['husker']], [evs, ['husker']]])
+    assert.deepEqual(monthCell(6, k, e, g, kick), { lines: [], more: e.length + g.length, all: true });
 });
 
 test('wallTime: a Chicago day and minutes become the right instant, across daylight saving and past midnight', async () => {
