@@ -438,7 +438,7 @@ try {
   await clickText('Delete', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Delete Piano lesson?'`, 'confirm');
   await clickText('Delete', '.sheet .act'); await wait(`!document.querySelector('.sheet')`, 'day view after delete');
   // polled, not read once: on CI the redraw or toast can land a frame after the sheet closes (failed twice on main)
-  const deleted = await until(() => ev(`![...document.querySelectorAll('.tev')].find((b) => b.textContent.startsWith('Piano')) && !!document.querySelector('.toast.undo')`), 2000, 'delete').catch(() => false);
+  const deleted = await until(() => ev(`![...document.querySelectorAll('.tev')].find((b) => b.textContent.startsWith('Piano')) && !!document.querySelector('.toast.undo')`), 1000, 'delete').catch((e) => { if (died) throw e; return false; }); // a dead server or Chrome still aborts the run
   ok('calendar: a confirmed delete leaves the Day view at once, with an Undo toast', deleted, deleted ? '' : await ev(`'piano row: ' + !![...document.querySelectorAll('.tev')].find((b) => b.textContent.startsWith('Piano')) + ', toast: ' + !!document.querySelector('.toast.undo')`));
   await clickText('Month', '.hdr .btn'); await wait(`(document.querySelector('h1') || {}).textContent === 'October 2026'`, 'month');
   ok('calendar: the month it came from drops it at once too', (await ev(`document.querySelector('.cell[aria-label^="Thursday, October 22"]').getAttribute('aria-label').endsWith('4 events')`)));
