@@ -18,11 +18,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Shell scripts (syntax, shellcheck, Node pin matches .nvmrc)
+      - name: Shell scripts (syntax, shellcheck, Node pin and checksum match .nvmrc and nodejs.org)
         run: |
           for f in deploy/*.sh tools/frame/*.sh; do bash -n "$f"; done
           shellcheck deploy/*.sh tools/frame/*.sh
           grep -q "NODE_VERSION:-v$(cat .nvmrc)}" deploy/install-linux.sh
+          sha=$(sed -n 's/^NODE_SHA256="${NODE_SHA256:-\([0-9a-f]\{64\}\)}".*/\1/p' deploy/install-linux.sh)
+          curl -fsSL "https://nodejs.org/dist/v$(cat .nvmrc)/SHASUMS256.txt" | grep -qx "$sha  node-v$(cat .nvmrc)-linux-x64.tar.xz"
       - run: npm ci
       - run: npm test
       - run: npm run build

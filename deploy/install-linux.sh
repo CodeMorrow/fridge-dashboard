@@ -4,11 +4,14 @@
 # Safe to re-run: it updates the code, keeps server/.env, and restarts the service.
 # Optional firewall (skipped unless BOTH are set; read the note below first):
 #   sudo SSH_ALLOW=192.168.1.0/24 APP_ALLOW=192.168.50.0/24 deploy/install-linux.sh
-# Other settings: NODE_VERSION (default below), APP_DIR (default /opt/fridge-dashboard), BACKUP_DIR (default /var/backups/fridge-dashboard; a custom one must already exist, or set BACKUP_CREATE_DIR=1).
+# Other settings: NODE_VERSION and NODE_SHA256 (defaults below), APP_DIR (default /opt/fridge-dashboard), BACKUP_DIR (default /var/backups/fridge-dashboard; a custom one must already exist, or set BACKUP_CREATE_DIR=1).
 set -euo pipefail
 unset NODE_ENV   # a NODE_ENV=production in root's shell would make npm ci skip the build tools
 
 NODE_VERSION="${NODE_VERSION:-v24.21.0}"   # keep in step with CI: .nvmrc is the source (CI checks this); bump on purpose
+# sha256 of that version's node-*-linux-x64.tar.xz, from nodejs.org/dist/<version>/SHASUMS256.txt when it was pinned (CI checks it).
+# Pinned here so a tampered download fails even if the same server also serves a matching checksum list. Another NODE_VERSION needs its own NODE_SHA256.
+NODE_SHA256="${NODE_SHA256:-fd8e59d5a511510f6a298afb548f18c7d2b1be404d8b4a27d94fbe49f56cb2d6}"
 APP_DIR="${APP_DIR:-/opt/fridge-dashboard}"
 SVC=fridge-dashboard
 # Nightly backups; point at the hard drive. A re-run without BACKUP_DIR keeps the value already in the unit.
@@ -46,8 +49,7 @@ if [ "$(/usr/local/bin/node -v 2>/dev/null || true)" != "$NODE_VERSION" ]; then
   tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
   base="https://nodejs.org/dist/$NODE_VERSION"; tar="node-$NODE_VERSION-linux-x64.tar.xz"
   curl -fsSL "$base/$tar" -o "$tmp/$tar"
-  curl -fsSL "$base/SHASUMS256.txt" -o "$tmp/SHASUMS256.txt"
-  (cd "$tmp" && grep " $tar\$" SHASUMS256.txt | sha256sum -c -) || die "Node download failed its checksum"
+  echo "$NODE_SHA256  $tmp/$tar" | sha256sum -c - >/dev/null || die "Node download does not match NODE_SHA256 (set NODE_SHA256 too when you change NODE_VERSION)"
   rm -rf "/usr/local/lib/node-$NODE_VERSION"; mkdir -p "/usr/local/lib/node-$NODE_VERSION"
   tar -xJf "$tmp/$tar" -C "/usr/local/lib/node-$NODE_VERSION" --strip-components=1
   for b in node npm npx; do ln -sf "/usr/local/lib/node-$NODE_VERSION/bin/$b" "/usr/local/bin/$b"; done
