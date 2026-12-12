@@ -38,7 +38,7 @@ try {
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
     if (d.method === 'Runtime.exceptionThrown') pageErrs.push(String((d.params.exceptionDetails.exception || {}).description || d.params.exceptionDetails.text).slice(0, 300));
-    else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') pageErrs.push(d.params.args.map((a) => a.description || a.value).join(' ').slice(0, 300));
+    else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') pageErrs.push(d.params.args.map((a) => a.description || String(a.value)).join(' ').slice(0, 300));
     else if (d.id && waits[d.id]) waits[d.id](d); else if (d.method && onEvent) onEvent(d);
   };
   await sleep(500); if (died) throw new Error(died + ' (ports in use?)'); // if we lost the port race, the checks above hit someone else's server/Chrome
@@ -487,6 +487,7 @@ try {
   if (died) throw new Error(died + ' (ports in use?)'); // results above are not trustworthy
 } catch (e) {
   console.error('e2e could not complete:', e.message);
+  pageErrs.forEach((x) => console.error('  page error: ' + x)); // a step that timed out: did the page throw?
   fails++;
 } finally { cleanup(); }
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
