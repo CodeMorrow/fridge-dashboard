@@ -23,7 +23,7 @@ const DIST = here('../../web/dist');
 const LOGOS = here('../team-logos');
 const dinners = createDinners(process.env.DINNERS_FILE || (process.env.NODE_ENV === 'test' ? join(tmpdir(), 'fridge-dinners-' + process.pid + '.json') : here('../data/dinners.json'))); // tests never touch server/data
 const loadJson = async (p) => JSON.parse(await readFile(here(p), 'utf8'));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8' };
 
 // displays.json is re-read on every display request (a reload picks up edits). A copy that no longer reads or validates is
 // ignored, logged once, and the last good one keeps being served: a typo must not blank the fridge. The first read must succeed.
