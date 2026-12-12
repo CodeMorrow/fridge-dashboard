@@ -37,7 +37,7 @@ try {
   let onEvent = null;
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
-    if (d.method === 'Runtime.exceptionThrown') pageErrs.push(String((d.params.exceptionDetails.exception || {}).description || d.params.exceptionDetails.text).slice(0, 300));
+    if (d.method === 'Runtime.exceptionThrown') pageErrs.push(String(((x) => x.description || ('value' in x ? 'Uncaught ' + x.value : ''))(d.params.exceptionDetails.exception || {}) || d.params.exceptionDetails.text).slice(0, 300)); // throw "x" has no description: keep the value
     else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') pageErrs.push(d.params.args.map((a) => a.description || String(a.value)).join(' ').slice(0, 300));
     else if (d.id && waits[d.id]) waits[d.id](d); else if (d.method && onEvent) onEvent(d);
   };
