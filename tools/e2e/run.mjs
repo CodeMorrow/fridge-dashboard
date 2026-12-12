@@ -340,7 +340,7 @@ try {
   // ---------- data too old: home and night fade and say since when
   await patchState((body) => { body.stale = Object.assign({}, body.stale, { calendar: true }); body.asOf = Object.assign({}, body.asOf, { calendar: new Date(Date.parse(body.now) - 7 * 36e5).toISOString() }); }); // 7 h before the server's own (pinned) clock
   await open('/?view=home');
-  ok('too old: a calendar 7 h stale fades home and says since when, over the week', (await ev(`(() => { const m = document.querySelector('.screen.old > .oldmsg'); if (!m) return false; const r = m.getBoundingClientRect(); return /^Not updated since /.test(m.textContent) && getComputedStyle(document.querySelector('.week')).opacity === '0.3' && r.left > 0 && r.right < 1280; })()`)));
+  ok('too old: a calendar 7 h stale fades home and says since when, over the week', (await ev(`(() => { const m = document.querySelector('.screen.old > .oldmsg'); if (!m) return false; const r = m.getBoundingClientRect(); return /^Not updated since /.test(m.textContent) && getComputedStyle(document.querySelector('.week')).opacity === '0.3' && getComputedStyle(document.querySelector('.hdr')).opacity === '1' && r.left > 0 && r.right < 1280; })()`)));
   await open('/?view=night&theme=dark');
   ok('too old: night says it too', (await ev(`!!document.querySelector('.screen.old > .oldmsg')`)));
   await unpatch();
