@@ -3,10 +3,14 @@
 /* Chrome 61 floor: no flex gap, no inset, no min()/clamp(). Spacing between flex children uses .hs / .vs. */
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0E1519; }
 body { -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; touch-action: manipulation; font-family: 'DM Sans', system-ui, sans-serif; }
-#stage { --dim: .6; position: absolute; left: 0; top: 0; width: 1280px; transform-origin: 0 0; background: var(--bg); color: var(--tx); overflow: hidden; transition: background-color 1s, color 1s, filter 1s; }
-#stage.dim { filter: brightness(var(--dim)); } /* night layout only; the frame's backlight is already low */
+#stage { position: absolute; left: 0; top: 0; width: 1280px; transform-origin: 0 0; background: var(--bg); color: var(--tx); overflow: hidden; transition: background-color 1s, color 1s; }
 .t-light { --bg: #EEF1F6; --sf: #FFFFFF; --alt: #E3E9F3; --ln: #D2D9E5; --tx: #141C2A; --mu: #4C586C; --dg: #B3261E; --ua: #82ADFF; --uo: #0B1B3F; }
 .t-dark { --bg: #0E1519; --sf: #18222A; --alt: #202C35; --ln: #2C3A45; --tx: #E9F0F4; --mu: #A5B3BD; --dg: #FF8F86; --ua: #1D5FD6; --uo: #FFFFFF; }
+/* the night layout (theme.js applyTheme, night): a darker palette instead of a brightness filter on the whole stage, which repainted it
+   every clock tick and took muted text to 3.4:1. Text 7.8:1, muted 5.0:1, red notes 5.0:1 on a card (season.test.js checks). */
+.t-dark.dim { --bg: #06090B; --sf: #0A0F13; --alt: #10171C; --ln: #1A242B; --tx: #9EA6AB; --mu: #7A848A; --dg: #BF6B64; }
+.dim .wi { --sunc: #957019; --rainc: #2E658A; --boltc: #957019; } /* the icons' own colors at about 60%, like the filter did */
+.dim .ico.season { opacity: .6; }
 .hs { display: flex; align-items: center; }
 .hs > * + * { margin-left: var(--g, 12px); }
 .vs { display: flex; flex-direction: column; }

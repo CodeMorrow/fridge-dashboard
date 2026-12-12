@@ -126,3 +126,30 @@ test('every theme is readable: text on the accent, accent on its tint, the page 
   }
   S.season = null;
 });
+
+test('night layout: no filter, a darker palette; text, muted, red notes and every accent stay 4.5:1 on a card', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../src/styles/app.css', import.meta.url), 'utf8');
+  assert.ok(!/filter:\s*brightness/.test(css), 'no brightness filter on the stage');
+  const block = css.match(/\.t-dark\.dim \{([^}]*)\}/)[1];
+  const v = (n) => block.match(new RegExp('--' + n + ':\\s*(#[0-9A-Fa-f]{6})'))[1];
+  const lum = (x) => { const c = [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16) / 255).map((q) => (q <= 0.03928 ? q / 12.92 : Math.pow((q + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  for (const n of ['tx', 'mu', 'dg']) for (const bg of ['sf', 'bg']) assert.ok(ratio(v(n), v(bg)) >= 4.5, n + ' on ' + bg);
+  S.profile = profile();
+  S.game = 'husker';
+  for (const id of [null].concat(Object.keys(SEASONS))) {
+    S.season = id ? SEASONS[id] : null;
+    const s = stage();
+    applyTheme(s, true, true);
+    assert.equal(s.className, 't-dark dim');
+    assert.equal('--bg' in s.style.p || '--sf' in s.style.p || '--mu' in s.style.p, false, (id || 'game day') + ': the night neutrals win');
+    assert.ok(ratio(s.style.p['--ac'], v('sf')) >= 4.5, (id || 'game day') + ' accent on a night card');
+    assert.ok(ratio(s.style.p['--on'], s.style.p['--ac']) >= 4.5, (id || 'game day') + ' text on the night accent');
+    assert.ok(ratio(s.style.p['--ac'], s.style.p['--soft']) >= 4.5 && ratio(v('mu'), s.style.p['--soft']) >= 4.5, (id || 'game day') + ' accent and muted on the night tint');
+    applyTheme(s, false, true);
+    assert.equal(s.className, 't-light', 'night only darkens the dark theme');
+  }
+  S.season = null;
+  S.game = null;
+});

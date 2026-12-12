@@ -65,7 +65,7 @@ function render() {
   if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => fitCards(app)); // text grows a few px once a font face is in: fit again
   if (shown.view === N.view && shown.params === N.params) [].forEach.call(app.querySelectorAll('.js-scroll'), (x, i) => { x.scrollTop = tops[i] || 0; }); // a data refresh keeps your place; navigating resets it
   shown = { view: N.view, params: N.params };
-  stage.classList.toggle('dim', N.view === 'night'); // any touch leaves night, so the dim lifts with it
+  if ((dark && N.view === 'night') !== stage.classList.contains('dim')) theme(); // any touch leaves night, so the night palette lifts with it
   tickClock();
 }
 N.render = render;
@@ -79,6 +79,7 @@ function tickClock() {
   }
 }
 
+const theme = () => applyTheme(stage, dark, N.view === 'night');
 const idleView = () => (dark ? 'night' : 'home');
 const idleFor = () => Date.now() - N.lastTouch;
 const idleLimit = () => idleLimitMs(N.view, IDLE_MS);
@@ -86,7 +87,7 @@ const bootedAt = Date.now();
 
 function setDark(v) {
   dark = v;
-  applyTheme(stage, dark);
+  theme();
   if (N.view === 'home' || N.view === 'night') go(idleView()); else render();
 }
 
@@ -115,7 +116,7 @@ function syncGame() {
   const g = gameToday();
   if (g === S.game) return;
   S.game = g;
-  applyTheme(stage, dark);
+  theme();
 }
 
 function tick() {
@@ -125,7 +126,7 @@ function tick() {
     dayKey = k;
     S.game = gameToday();
     S.season = seasonToday();
-    applyTheme(stage, dark);
+    theme();
     if (N.view === 'home' || N.view === 'night') render();
     // and read the new day's data now, not at the next minute's poll: the week's 7th day, countdowns, the trash chip, tonight's
     // dinner; its redraw also moves the Today mark on the Day and Month views (softRender, never while typing). refreshSoon: a poll
@@ -167,7 +168,7 @@ async function boot() {
     if (Q.get('layout')) S.profile.listLayout = { groceries: Q.get('layout'), todos: Q.get('layout') }; // demo: grouped | columns | agenda
     dark = Q.get('theme') ? Q.get('theme') === 'dark' : wantDark(now());
     if (Q.get('theme')) manual = { dark, was: wantDark(now()) };
-    applyTheme(stage, dark);
+    theme();
     N.view = Q.get('view') || idleView();
     const lname = Q.get('list') || 'groceries';
     N.params = { list: lname, text: Q.get('text') || '', title: 'Add to ' + (lname === 'todos' ? 'To do' : 'Groceries'), goLabel: 'Add', suggest: lname === 'groceries' };
