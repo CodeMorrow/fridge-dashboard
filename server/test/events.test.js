@@ -10,7 +10,7 @@ const json = (status, body) => new Response(body === null ? null : JSON.stringif
 // A tiny stand-in for Google's token endpoint and Calendar API v3 (shapes from the official reference: items, recurringEventId,
 // originalStartTime, 204 on delete, 410 for an event already deleted).
 function fakeGoogle() {
-  const f = { events: [], calls: [], patches: [], tokens: 0, fail: null, grant: true, expire: false };
+  const f = { events: [], calls: [], patches: [], tokens: 0, fail: null, lose: 0, grant: true, expire: false };
   f.fetch = async (url, init) => {
     const u = new URL(url), method = init.method || 'GET';
     if (u.hostname === 'oauth2.googleapis.com') {
@@ -27,7 +27,13 @@ function fakeGoogle() {
     const m = path.match(/^\/calendars\/([^/]+)\/events(?:\/([^/]+)(\/instances|\/move)?)?$/);
     const cal = m[1], id = m[2], live = (e) => e.cal === cal && e.status !== 'cancelled';
     if (!id && method === 'GET') return json(200, { items: f.events.filter((e) => live(e) && e.iCalUID === u.searchParams.get('iCalUID')) });
-    if (!id && method === 'POST') { const e = { id: 'n' + f.events.length, cal, iCalUID: 'n@google.com', ...body }; f.events.push(e); return json(200, e); }
+    if (!id && method === 'POST') {
+      if (body.id && f.events.some((x) => x.id === body.id)) return json(409, { error: { message: 'The requested identifier already exists.' } });
+      const e = { id: 'n' + f.events.length, cal, iCalUID: 'n@google.com', ...body };
+      f.events.push(e);
+      if (f.lose) { f.lose--; throw new TypeError('fetch failed'); } // saved, but the reply never arrives
+      return json(200, e);
+    }
     const e = f.events.find((x) => x.cal === cal && x.id === id);
     if (!e) return json(404, { error: { message: 'Not Found' } });
     if (e.status === 'cancelled') return json(410, { error: { message: 'Resource has been deleted' } });
@@ -118,6 +124,16 @@ test('repeating "all" with the same time of day and length sends only the title 
   assert.equal(f.patches.at(-1).end.dateTime, '2026-09-01T23:45:00.000Z');
   await store.update(ref, { calendar: 'Family', title: 'Soccer!', allDay: true, start: '2026-10-20', end: '2026-10-21' }, 'all'); // timed -> all day: times go
   assert.equal(f.patches.at(-1).start.date, '2026-09-01');
+});
+
+test('add: a lost reply is tried again with the same id; Google already has it (409), so one copy, no error', async () => {
+  const { f, store } = setup();
+  const n = f.events.length;
+  f.lose = 1;
+  await store.add(timed('2026-10-22T14:00:00Z', '2026-10-22T15:00:00Z'));
+  assert.equal(f.events.length, n + 1);
+  assert.match(f.events[n].id, /^[0-9a-f]{32}$/);
+  assert.equal(f.calls.filter((c) => c.startsWith('POST')).length, 2);
 });
 
 test('Google failures: 5xx is a 502, an expired access token is renewed once, a revoked sign-in says so', async () => {
