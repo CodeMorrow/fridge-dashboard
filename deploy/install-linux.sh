@@ -21,6 +21,35 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
+# The swap's exclusions: never copied in or out, and kept in $APP_DIR by --delete (team logos via the P rule).
+KEEP=(--filter='P /server/team-logos/' --exclude /server/team-logos --exclude /server/data --exclude .env --exclude /backups --exclude /tools/frame/backups --exclude /.complete)
+PREV="${APP_DIR%/}.prev"
+# .complete marks a whole copy: an interrupted one (Ctrl-C, ssh drop, disk full) has none and is never restored.
+save_prev() { rm -f "$PREV/.complete" && rsync -a --delete "${KEEP[@]}" "$APP_DIR/" "$PREV/" && touch "$PREV/.complete"; }
+wait_healthy() {
+  local _
+  for _ in $(seq 1 30); do curl -fsS "http://$CHECK_HOST:$PORT/api/health" >/dev/null 2>&1 && return 0; sleep 1; done
+  return 1
+}
+# A new version that fails after the stop (health check included) is replaced by the copy saved in $PREV.
+rollback() {
+  say "the new version failed: putting the previous one back"
+  systemctl stop "$SVC" 2>/dev/null || true
+  rsync -a --delete --chown=root:root "${KEEP[@]}" "$PREV/" "$APP_DIR/" || { echo "ERROR: could not copy $PREV back; the service is stopped" >&2; return; }
+  systemctl restart "$SVC" || { echo "ERROR: the previous version did not start either; the service is stopped" >&2; return; }
+  if [ -z "${CHECK_HOST:-}" ]; then echo "Previous version restarted (not health-checked: the failure came before the port was read)."
+  elif wait_healthy; then echo "Service is up (previous version)."
+  else journalctl -u "$SVC" -n 30 --no-pager || true; echo "ERROR: the previous version did not answer either; see the log above" >&2; return; fi
+  echo "ERROR: deploy FAILED and was rolled back; fix it and deploy again" >&2
+}
+on_exit() {
+  local rc=$?
+  set +e
+  if [ "$rc" -ne 0 ] && [ -n "${swapping:-}" ]; then
+    if [ -n "${have_prev:-}" ]; then rollback; else echo "ERROR: no saved version to put back; the service is stopped or broken" >&2; fi
+  fi
+  rm -rf "${stage:-}" "${tmp:-}"
+}
 
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo $0"
 case "$BACKUP_DIR" in /*) ;; *) die "BACKUP_DIR must be an absolute path";; esac
@@ -62,18 +91,25 @@ id fridge >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell /usr
 mkdir -p "$APP_DIR"
 # Build in a scratch copy while the old version keeps serving: a failed install or build leaves it running untouched.
 # Never copy secrets, dumps, backups, git history or build output from the checkout.
-stage="$(mktemp -d)"; trap 'rm -rf "$stage" "${tmp:-}"' EXIT
+stage="$(mktemp -d)"; trap on_exit EXIT
 rsync -a --exclude /server/data --exclude /server/team-logos \
   --exclude /.git --exclude /node_modules --exclude .env --exclude /backups --exclude /design --exclude /web/dist \
   --exclude /tools/frame/backups --exclude '*.dump' --exclude '*.img' --exclude '*.bin' "$SRC/" "$stage/"
 # --ignore-scripts: no package's install script runs as root (esbuild's only checks its binary, which comes from @esbuild/linux-x64).
 (cd "$stage" && npm ci --ignore-scripts --no-audit --no-fund && npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund)
-# Stop only to swap, so the live service never runs on a half-replaced tree; a failure below leaves it stopped, with the error shown.
+# $PREV holds the last version that passed the health check (code only: KEEP leaves out .env, dinners and logos), refreshed
+# below after a good deploy, so a re-run after a failed rollback can't overwrite it with a broken tree. None yet: save the running one.
+if [ ! -f "$PREV/.complete" ] && [ -f "$APP_DIR/package.json" ]; then
+  say "saving the running version to $PREV"
+  save_prev
+fi
+[ -f "$PREV/.complete" ] && have_prev=1
+# Stop only to swap, so the live service never runs on a half-replaced tree; a failure from here to the health check puts $PREV back.
+swapping=1
 systemctl stop "$SVC" 2>/dev/null || true
 # Keep the target's own .env, dinners (server/data) and team logos (git-ignored, the owner's own files): excluded and protected
 # from --delete. Code ends up root-owned.
-rsync -a --delete --chown=root:root --filter='P /server/team-logos/' --exclude /server/data --exclude .env --exclude /backups \
-  --exclude /tools/frame/backups "$stage/" "$APP_DIR/"
+rsync -a --delete --chown=root:root "${KEEP[@]}" "$stage/" "$APP_DIR/"
 cd "$APP_DIR"
 
 if [ ! -f server/.env ]; then
@@ -199,13 +235,11 @@ HOST="$(env_get HOST)"; HOST="${HOST:-127.0.0.1}"
 CHECK_HOST="$HOST"; [ "$HOST" = 0.0.0.0 ] && CHECK_HOST=127.0.0.1
 
 say "health check on http://$CHECK_HOST:$PORT/api/health"
-ok=
-for _ in $(seq 1 30); do
-  if curl -fsS "http://$CHECK_HOST:$PORT/api/health" >/dev/null 2>&1; then ok=1; break; fi
-  sleep 1
-done
-[ -n "$ok" ] || { journalctl -u "$SVC" -n 30 --no-pager || true; die "the service did not answer; see the log above"; }
+wait_healthy || { journalctl -u "$SVC" -n 30 --no-pager || true; die "the service did not answer; see the log above"; }
+swapping=
 echo "Service is up."
+say "saving this version to $PREV (put back if a later deploy fails)"
+save_prev || echo "WARNING: could not save this version to $PREV (a later rollback uses an older copy, or the next deploy saves the running version first)"
 
 if [ -n "${SSH_ALLOW:-}" ] && [ -n "${APP_ALLOW:-}" ]; then
   SSHP="$(sshd -T 2>/dev/null | awk '$1=="port"{print $2; exit}')"; SSHP="${SSHP:-22}"
