@@ -601,3 +601,12 @@ test('lists: a refused token (401/403) is reported as signed out; an outage or a
     }
   } finally { quiet.mock.restore(); }
 });
+
+test('lists: one refused list keeps the signed-out note up while the other list reads fine', async () => {
+  const quiet = mock.method(console, 'error', () => {});
+  try {
+    const f = fakeTodoist(), real = f.fetch;
+    f.fetch = async (u, i) => (String(u).includes('project_id=pg') && String(u).includes('/tasks?') ? new Response('{"error":"forbidden"}', { status: 403 }) : real(u, i));
+    const l = setup(f).lists; await l.snapshot(); assert.equal(l.signedOut(), true);
+  } finally { quiet.mock.restore(); }
+});
