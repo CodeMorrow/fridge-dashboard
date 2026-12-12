@@ -2,7 +2,8 @@ import { test, before, after, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import net from 'node:net';
-import { server, resetLists, resetWriteBudget, writeAllowed, writeBudgetSize } from '../src/index.js';
+import { server, resetLists, resetWriteBudget, writeAllowed, writeBudgetSize, publicError } from '../src/index.js';
+import { resetProblemLog } from '../src/log.js';
 import { config } from '../src/config.js';
 
 let port;
@@ -163,4 +164,15 @@ test('a body that is a JSON object with dangerous keys cannot pollute anything',
   const r = await raw('/api/lists/groceries/items', { method: 'POST', headers: H, body: '{"content":"Safe","__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}}}' });
   assert.equal(r.status, 201);
   assert.equal({}.polluted, undefined);
+});
+
+test('a 502 answers with fixed text and logs the upstream detail (it can quote a calendar id)', () => {
+  const quiet = console.error, seen = [];
+  console.error = (...a) => seen.push(a.join(' '));
+  try {
+    assert.equal(publicError(Object.assign(new Error('google: Not Found: secret-cal-id@group.calendar.google.com'), { status: 502 })), "Google or Todoist didn't answer");
+    assert.equal(seen.length, 1);
+    assert.match(seen[0], /^upstream: google: Not Found: secret-cal-id/);
+    assert.equal(publicError(Object.assign(new Error('Too many changes, wait a moment'), { status: 429 })), 'Too many changes, wait a moment'); // our own text is shown as is
+  } finally { console.error = quiet; resetProblemLog(); }
 });
