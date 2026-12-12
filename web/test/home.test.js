@@ -99,6 +99,8 @@ test('calendar not loading: its own note with since when (or none known), not al
   assert.equal(calDown(), true);
   const { oldSince } = await import('../src/views/shared.js');
   assert.equal(oldSince(), null); // no events shown, so nothing fades: the empty days say "Calendar not loading"
+  S.st.calendar = { events: [{ title: 'kept by the page' }] };
+  assert.equal(oldSince(), at); // events kept from before the server restarted: those fade as usual
   S.st = { stale: { calendar: true, lists: true }, down: { calendar: true }, asOf: { calendar: null, lists: at } };
   assert.deepEqual(problems(), ['Calendar not loading', 'Lists out of date · updated ' + ageText(at, now())]);
   S.offline = true;

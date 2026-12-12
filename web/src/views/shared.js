@@ -49,10 +49,11 @@ export const attentionNotes = () => (S.st.attention || []).map((t) => h('div', {
 // Data this old (a source stale, or the mini offline) is likely wrong: home and night fade and say since when, rather than look current.
 // Old weather alone leaves the events and lists alone: only home's temperatures fade (weatherOld).
 const OLD_MS = 6 * 36e5;
-// A calendar that is not loading shows no events to fade: its empty days say so instead (home dayCard).
+// A calendar that is not loading with no events to show has nothing to fade: its empty days say so instead (home dayCard). Events the
+// page kept from before (store.js refresh, after a server restart mid-outage) do fade.
 function oldOf(keys) {
   const st = S.st;
-  const t = (S.offline ? keys : keys.filter((k) => st.stale && st.stale[k] && !(k === 'calendar' && calDown()))).map((k) => Date.parse((st.asOf && st.asOf[k]) || '')).filter((x) => x === x); // no data yet: nothing to fade
+  const t = (S.offline ? keys : keys.filter((k) => st.stale && st.stale[k] && !(k === 'calendar' && calDown() && !(st.calendar && st.calendar.events.length)))).map((k) => Date.parse((st.asOf && st.asOf[k]) || '')).filter((x) => x === x); // no data yet: nothing to fade
   if (!t.length) return null;
   const oldest = Math.min.apply(null, t);
   return now() - oldest > OLD_MS ? new Date(oldest).toISOString() : null;
