@@ -142,10 +142,12 @@ try {
   await clickText('Save', '.act'); await until(async () => (await byName('Bread')).sectionId === 's3', 10000, 'Bread moved on server');
   ok('edit sheet: moving an item to another store saves', (await byName('Bread')).sectionId === 's3');
   await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await wait(`!!document.querySelector('.sheet')`, 'edit sheet');
+  await clickText('Costco', '.sheet .chip2'); await wait(`[...document.querySelectorAll('.sheet .chip2.sel')].some((x) => x.textContent.trim() === 'Costco')`, 'Costco selected (unsaved)');
   await clickText('Delete', '.act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Delete \u201cBread\u201d?'`, 'delete confirm');
   ok('delete: asks first, nothing removed yet', !!(await ev(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`)) && !!(await byName('Bread')));
   await clickText('Cancel', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit item'`, 'back to edit sheet');
-  ok('delete: Cancel returns to the edit sheet, Bread kept', !!(await byName('Bread')) && !(await ev(`!!document.querySelector('.toast.undo')`)));
+  ok('delete: Cancel returns to the edit sheet with the unsaved draft, Bread kept', !!(await byName('Bread')) && (await byName('Bread')).sectionId === 's3' && !(await ev(`!!document.querySelector('.toast.undo')`))
+    && (await ev(`[...document.querySelectorAll('.sheet .chip2.sel')].map((x) => x.textContent.trim()).join()`)) === 'Costco');
   await clickText('Delete', '.act'); await wait(`!!document.querySelector('.sheet h2') && document.querySelector('.sheet h2').textContent.startsWith('Delete')`, 'delete confirm');
   await clickText('Delete', '.sheet .act'); await wait(`!!document.querySelector('.toast.undo')`, 'undo toast');
   ok('delete: the row leaves at once, an Undo toast shows, the server is not called yet', !(await ev(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`)) && (await ev(`!!document.querySelector('.toast.undo')`)) && !!(await byName('Bread')));
