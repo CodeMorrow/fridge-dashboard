@@ -2,7 +2,7 @@
 import { cached } from './cache.js';
 import { dayStart, keyOf, addKey } from './tz.js';
 import { apiError } from './adapters/todoist.js';
-import { logProblem } from './log.js';
+import { logProblem, logOk } from './log.js';
 
 const notFound = () => apiError(404, 'no such item');
 
@@ -58,7 +58,7 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
     let active;
     try { active = await td.activeTasks(projects[name]); refused.delete(name); } catch (e) { if (e.status === 401 || e.status === 403) refused.add(name); throw e; }
     const done = await donePromise;
-    if (doneErr) logProblem('todoist done ' + name, doneErr); // not when open tasks failed too: that failure is already logged
+    if (doneErr) logProblem('todoist done ' + name, doneErr); else logOk('todoist done ' + name); // not when open tasks failed too: that failure is already logged
     let m;
     try { m = await getMeta(name); } catch { m = { viewStyle: 'list', sections: [] }; } // shown as one plain list until the layout loads
     // a task in a section we don't know (created on a phone): refetch the sections, but at most every 30 s (an archived section would repeat this forever)
@@ -101,7 +101,7 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
       const lists = {};
       let bad = 0, stale = false;
       results.forEach((r, i) => {
-        if (r.status === 'fulfilled') { lists[names[i]] = r.value.value; stale = stale || r.value.stale; } else { bad++; lists[names[i]] = { projectId: projects[names[i]], viewStyle: 'list', sections: [], items: [] }; logProblem('todoist ' + names[i], r.reason); }
+        if (r.status === 'fulfilled') { lists[names[i]] = r.value.value; stale = stale || r.value.stale; if (!r.value.stale) logOk('todoist ' + names[i]); } else { bad++; lists[names[i]] = { projectId: projects[names[i]], viewStyle: 'list', sections: [], items: [] }; logProblem('todoist ' + names[i], r.reason); }
       });
       status = bad === names.length ? 'down' : bad || stale ? 'stale' : 'ok';
       const ats = results.filter((r) => r.status === 'fulfilled').map((r) => r.value.at).filter(Boolean);

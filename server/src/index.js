@@ -356,5 +356,5 @@ server.maxConnections = 200;
 if (import.meta.url === `file://${process.argv[1]}`) {
   // A HOST this machine does not (yet) have, or a taken port: one clear line, then systemd retries with a growing wait.
   server.once('error', (e) => { console.error(`cannot start: listen on ${config.host}:${config.port} failed (${e.code}): ${e.code === 'EADDRNOTAVAIL' ? "HOST is not one of this machine's addresses (yet); check HOST in server/.env and the router's DHCP reservation" : e.code === 'EADDRINUSE' ? 'something else is using this port' : e.message}`); process.exit(1); });
-  server.listen(config.port, config.host, () => console.log(`fridge-dashboard on http://${config.host}:${config.port}`));
+  server.listen(config.port, config.host, () => console.log(`fridge-dashboard on http://${config.host}:${config.port}; weather ${config.weatherLive ? 'live' : 'sample'}, calendars ${config.ical.map((c) => c.name).join(', ') || 'sample'}, lists ${config.todoist ? 'Todoist' : 'sample'}, calendar edits ${gcal ? 'Google' : events ? 'sample' : 'off'}`)); // names only, never the secret addresses
 }

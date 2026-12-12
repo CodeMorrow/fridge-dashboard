@@ -7,7 +7,7 @@ import { cached } from '../src/cache.js';
 import { parseIcalUrls, parseTeams, teamFeeds, num } from '../src/config.js';
 import { dayStart, keyOf, addKey, wallToUtc, zoneFor, knownZone } from '../src/tz.js';
 import { createData, foldShared } from '../src/data.js';
-import { resetProblemLog } from '../src/log.js';
+import { resetProblemLog, logProblem, logOk } from '../src/log.js';
 
 const fixture = (n) => readFileSync(new URL(`./fixtures/${n}.ics`, import.meta.url), 'utf8');
 const run = (n, from, to) => expand(parseIcs(fixture(n)), from, to, 'Family');
@@ -353,6 +353,24 @@ test('a repeating failure is logged once, briefly (not on every poll)', async ()
     for (let i = 0; i < 6; i++) await data.events('2026-10-01', '2026-10-31');
     assert.equal(seen.length, 1);
     assert.ok(seen[0].length < 220);
+  } finally { globalThis.fetch = real; console.error = quiet; }
+});
+
+test('a source that comes back is logged once as ok again; one that never failed logs nothing', async () => {
+  const real = globalThis.fetch, quiet = console.error, seen = [];
+  console.error = (...m) => seen.push(m.join(' '));
+  resetProblemLog();
+  let down = true;
+  globalThis.fetch = async (url) => { if (down && String(url).includes('a.ics')) throw new Error('boom'); return new Response(fixture('allday')); };
+  try {
+    const data = createData({ weatherLive: false, ical: [{ name: 'Fam', url: 'https://x.test/a.ics' }, { name: 'Other', url: 'https://x.test/b.ics' }] }, { weather: {}, calendar: { events: [] } });
+    await data.events('2026-10-01', '2026-10-31');
+    down = false;
+    for (let i = 0; i < 3; i++) { data.refresh(); await data.events('2026-10-01', '2026-10-31'); }
+    assert.deepEqual(seen, ['calendar Fam: calendar fetch failed', 'calendar Fam: ok again']);
+    // flapping within the hour (one window failing while another succeeds): the problem and its ok line are not repeated every poll
+    for (let i = 0; i < 3; i++) { logProblem('calendar Fam', new Error('calendar fetch failed')); logOk('calendar Fam'); }
+    assert.deepEqual(seen, ['calendar Fam: calendar fetch failed', 'calendar Fam: ok again']);
   } finally { globalThis.fetch = real; console.error = quiet; }
 });
 

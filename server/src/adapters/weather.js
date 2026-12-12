@@ -1,6 +1,6 @@
 import { getText } from '../http-util.js';
 import { fetchNws, overlay } from './nws.js';
-import { logProblem } from '../log.js';
+import { logProblem, logOk } from '../log.js';
 
 // Open-Meteo (no API key). CC BY 4.0: the page shows "Weather data by Open-Meteo.com". nws.js overlays the National Weather Service on top of it.
 export function wmoText(code) {
@@ -51,5 +51,5 @@ export function normalize(j) {
 export async function fetchWeather(cfg) {
   const w = normalize(JSON.parse(await getText(weatherUrl(cfg), 'weather', 1_000_000)));
   // NWS (US only) has better sky words and temperatures; if it is down or the place is outside the US, Open-Meteo alone is shown
-  try { return overlay(w, await fetchNws(cfg)); } catch (err) { logProblem('weather nws', err); return w; }
+  try { const o = overlay(w, await fetchNws(cfg)); logOk('weather nws'); return o; } catch (err) { logProblem('weather nws', err); return w; }
 }

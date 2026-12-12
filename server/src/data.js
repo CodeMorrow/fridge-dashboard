@@ -2,7 +2,7 @@
 import { cached } from './cache.js';
 import { fetchWeather, EMPTY_WEATHER } from './adapters/weather.js';
 import { calendarSource } from './adapters/calendar-ics.js';
-import { logProblem } from './log.js';
+import { logProblem, logOk } from './log.js';
 
 // One event on several people's calendars (same title, start and end; each person's copy has its own UID) shows once:
 // the first copy is kept, with every calendar it is on in `calendars` and the other copies' names in `also`; a missing location comes from a later copy and differing
@@ -38,6 +38,7 @@ export function createData(cfg, mock) {
       try {
         const r = await liveWeather();
         status.weather = r.stale ? 'stale' : 'ok';
+        if (!r.stale) logOk('weather');
         return r;
       } catch (err) {
         status.weather = 'down';
@@ -53,7 +54,7 @@ export function createData(cfg, mock) {
       }
       const results = await Promise.allSettled(sources.map((s) => s(fromKey, toKey)));
       const ok = results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
-      results.forEach((r, i) => { if (r.status === 'rejected' && !quiet) logProblem('calendar ' + cfg.ical[i].name, r.reason); });
+      results.forEach((r, i) => { if (quiet) return; if (r.status === 'rejected') logProblem('calendar ' + cfg.ical[i].name, r.reason); else if (!r.value.stale) logOk('calendar ' + cfg.ical[i].name); });
       const stale = ok.length < results.length || ok.some((r) => r.stale);
       if (!quiet) status.calendar = ok.length === 0 ? 'down' : stale ? 'stale' : 'ok';
       // an event from a team's schedule feed (cfg.teams: lower-cased calendar name -> team id) is that team's game
