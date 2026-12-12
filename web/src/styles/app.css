@@ -232,6 +232,7 @@ svg { flex: none; }
 .notes .stale { display: block; font-size: 20px; margin-top: 4px; white-space: normal; } /* night: every note under the date */
 .screen.old > :not(.hdr) { opacity: .3; } /* data over 6 h old (shared.js oldNote): the data fades (home keeps its header and clock) and one message says since when */
 .screen.old > .oldmsg { opacity: 1; position: absolute; left: 240px; right: 240px; top: 260px; z-index: 4; pointer-events: none; padding: 28px 32px; border-radius: 24px; background: var(--sf); border: 3px solid var(--dg); text-align: center; font-size: 22px; color: var(--mu); }
+.screen.wold .icp { opacity: .35; } /* only the weather is over 6 h old (shared.js weatherOld): just the temperatures fade */
 .oldmsg b { display: block; font-size: 32px; font-weight: 700; color: var(--dg); margin-bottom: 8px; }
 .broken { position: absolute; left: 24px; bottom: 16px; z-index: 4; pointer-events: none; padding: 8px 14px; border-radius: 10px; background: var(--sf); font-size: 22px; }
 

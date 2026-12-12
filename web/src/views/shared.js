@@ -29,7 +29,9 @@ export function staleText() {
   if (!S.offline && !bad.length) return st.partial && st.partial.calendar ? 'Some events missing' : null;
   const times = (S.offline ? ['weather', 'calendar', 'lists'] : bad).map((k) => (st.asOf && st.asOf[k]) || null);
   const oldest = times.some((t) => !t) ? null : times.sort()[0];
-  return (S.offline ? 'Offline' : 'Out of date') + ' · ' + (oldest ? 'updated ' + ageText(oldest, now()) : 'no data yet');
+  // name the sources when only some are out of date: "Weather out of date", "Calendar and lists out of date"
+  const what = S.offline ? 'Offline' : bad.length === 3 ? 'Out of date' : bad.map((k, i) => (i ? k : k[0].toUpperCase() + k.slice(1))).join(' and ') + ' out of date';
+  return what + ' · ' + (oldest ? 'updated ' + ageText(oldest, now()) : 'no data yet');
 }
 
 // Something on the mini a person has to fix (server attention(), e.g. an expired Google sign-in): there is no other alert.
@@ -41,14 +43,17 @@ export const problems = () => [staleText()].concat(S.st.attention || []).filter(
 export const attentionNotes = () => (S.st.attention || []).map((t) => h('div', { class: 'stale' }, t));
 
 // Data this old (a source stale, or the mini offline) is likely wrong: home and night fade and say since when, rather than look current.
+// Old weather alone leaves the events and lists alone: only home's temperatures fade (weatherOld).
 export const OLD_MS = 6 * 36e5;
-export function oldSince() {
-  const st = S.st, all = ['weather', 'calendar', 'lists'];
-  const t = (S.offline ? all : all.filter((k) => st.stale && st.stale[k])).map((k) => Date.parse((st.asOf && st.asOf[k]) || '')).filter((x) => x === x); // no data yet: nothing to fade
+function oldOf(keys) {
+  const st = S.st;
+  const t = (S.offline ? keys : keys.filter((k) => st.stale && st.stale[k])).map((k) => Date.parse((st.asOf && st.asOf[k]) || '')).filter((x) => x === x); // no data yet: nothing to fade
   if (!t.length) return null;
   const oldest = Math.min.apply(null, t);
   return now() - oldest > OLD_MS ? new Date(oldest).toISOString() : null;
 }
+export const oldSince = () => oldOf(S.offline ? ['weather', 'calendar', 'lists'] : ['calendar', 'lists']);
+export const weatherOld = () => !!oldOf(['weather']);
 export function oldNote() {
   const since = oldSince();
   return since && h('div', { class: 'oldmsg' }, h('b', null, 'Not updated since ' + ageText(since, now())), h('div', null, "These events and lists may be wrong. If it's still like this tomorrow, tell John."));

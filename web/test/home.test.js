@@ -101,3 +101,16 @@ test('too old: a stale source (or offline) older than 6 h fades the screen with 
   S.st = { stale: {}, asOf: {} }; assert.equal(oldSince(), null); // no data yet
   S.offline = false;
 });
+
+test('weather alone out of date: the note names it, and only the temperatures fade, never the events and lists', async () => {
+  const { oldSince, weatherOld, staleText } = await import('../src/views/shared.js');
+  const ago = (h) => new Date(Date.now() - h * 36e5).toISOString();
+  S.offline = false;
+  S.st = { stale: { weather: true }, asOf: { weather: ago(9), calendar: ago(0), lists: ago(0) } };
+  assert.equal(oldSince(), null); assert.equal(weatherOld(), true); assert.ok(/^Weather out of date · updated /.test(staleText()));
+  S.st = { stale: { weather: true }, asOf: { weather: ago(2), calendar: ago(0), lists: ago(0) } }; assert.equal(weatherOld(), false);
+  S.st = { stale: { weather: true, lists: true }, asOf: { weather: ago(1), calendar: ago(0), lists: ago(1) } }; assert.ok(/^Weather and lists out of date/.test(staleText()));
+  S.st = { stale: { calendar: true, lists: true }, asOf: { weather: ago(0), calendar: ago(1), lists: ago(1) } }; assert.ok(/^Calendar and lists out of date/.test(staleText()));
+  S.st = { stale: { weather: true, calendar: true, lists: true }, asOf: { weather: ago(1), calendar: ago(1), lists: ago(1) } }; assert.ok(/^Out of date · /.test(staleText()));
+  S.offline = true; assert.ok(/^Offline · /.test(staleText())); S.offline = false;
+});

@@ -385,6 +385,11 @@ try {
   await open('/?view=night&theme=dark');
   ok('too old: night says it too', (await ev(`!!document.querySelector('.screen.old > .oldmsg')`)));
   await unpatch();
+  await patchState((body) => { body.stale = Object.assign({}, body.stale, { weather: true }); body.asOf = Object.assign({}, body.asOf, { weather: new Date(Date.parse(body.now) - 9 * 36e5).toISOString() }); });
+  await open('/?view=home');
+  ok('weather only, 9 h old: the pill names it, only the temperatures fade, events and lists stay', (await ev(`(() => { const t = document.querySelector('.hdr .warnp .t'); return !!t && /^Weather out of date · updated /.test(t.textContent) && !document.querySelector('.oldmsg') && !!document.querySelector('.screen.wold')
+    && getComputedStyle(document.querySelector('.icp')).opacity === '0.35' && getComputedStyle(document.querySelector('.week')).opacity === '1'; })()`)));
+  await unpatch();
   await open('/?view=home');
   ok('too old: fresh data, no fade', (await ev(`!!document.querySelector('.week') && !document.querySelector('.screen.old')`)));
 
