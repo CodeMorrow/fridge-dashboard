@@ -1,7 +1,7 @@
 import { toasts } from './dom-stub.js';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { S, setState, refresh, saveEvent, removeEvent, calVersion, resetHolds } from '../src/store.js';
+import { S, setState, refresh, saveEvent, removeEvent, calVersion, resetHolds, calendar } from '../src/store.js';
 import { pulse } from '../src/theme.js';
 
 // A fake server: the feed is what /api/state returns; /api/events answers 200, or 500 when `fail` is set.
@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 globalThis.fetch = async (url, init = {}) => {
   const method = init.method || 'GET';
-  if (method === 'GET') return new Response(JSON.stringify({ now: new Date().toISOString(), lists: { groceries: { items: [] } }, calendar: { events: feed } }));
+  if (method === 'GET') return new Response(JSON.stringify({ now: new Date().toISOString(), lists: { groceries: { items: [] } }, calendar: { events: feed }, events: feed })); // events: an /api/calendar read
   sent.push(method + ' ' + JSON.parse(init.body).title);
   return new Response(fail ? '{"error":"nope"}' : '{"ok":true}', { status: fail ? 500 : 200 });
 };
@@ -247,4 +247,16 @@ test('a delete stays hidden while a lagging feed still has it, whatever other da
   const real = Date.now;
   try { Date.now = () => real() + 8 * 60000 + 1; await refresh(); } finally { Date.now = real; }
   assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15']); // after the hold, the feed is believed
+});
+
+test('a day read that lands during the Undo wait does not bring the deleted event back; after Undo it shows again', async () => {
+  const day = calendar('2026-10-21', '2026-10-21'); // the Day view's own read, still out when the delete is tapped
+  const p = removeEvent(S.st.calendar.events[0], null, [S.st.calendar.events], 5000);
+  assert.deepEqual(titles(await day), []); // the feed still has it: the Undo wait must hide it too
+  const { toastEls } = await import('./dom-stub.js');
+  const btn = (function find(e) { if (e.on && e.on.click) return e; for (const k of e.kids || []) { const f = find(k); if (f) return f; } return null; })(toastEls[toastEls.length - 1]);
+  btn.on.click();
+  await p;
+  assert.deepEqual(sent, []); // Undo: nothing sent
+  assert.deepEqual(titles(await calendar('2026-10-22', '2026-10-22')), ['Dentist 12:15']); // and a later read shows it again
 });

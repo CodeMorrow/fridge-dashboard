@@ -315,12 +315,15 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
   // after the delete: any copy of a shared event (a lagging feed may fold them with another copy first, or show one alone)
   const copies = [{ calendar: ev.calendarName, uid: ev.uid, rid: ev.rid }].concat(ev.also || []);
   const hitAny = (e) => copies.some((r) => e.calendarName === r.calendar && e.uid === r.uid && (scope === 'all' || (e.rid || null) === (r.rid || null)));
+  const hold = { hit: hitAny, at: Date.now() }; // hidden from the tap, not once sent: a day or month read landing during the Undo wait must not draw it again
+  hidden.push(hold);
   const taken = [];
   arrays.filter((a, i) => a && arrays.indexOf(a) === i).forEach((a) => { for (let i = a.length - 1; i >= 0; i--) if (hit(a[i])) taken.push([a, a.splice(i, 1)[0]]); });
   const dropped = pend.filter((p) => hit(p.ev)); // a saved event still waiting for the feed: the overlay would draw it again
   pend = pend.filter((p) => !hit(p.ev));
   dropped.forEach((p) => { p.gone = true; });
   const restore = () => { // the views sort by time; a save that failed during the wait isn't drawn again
+    hidden = hidden.filter((d) => d !== hold);
     const back = (t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); };
     taken.forEach((t) => { // a copy whose save failed meanwhile: the original goes back instead
       const f = dropped.filter((p) => p.failed && p.ev === t[1])[0];
@@ -340,7 +343,7 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
       clearTimeout(timer);
       if (bar) bar.close();
       release();
-      try { await write(() => req('DELETE', '/api/events', body, EVENT_MS)); hidden.push({ hit: hitAny, at: Date.now() }); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title); emit('local'); }
+      try { await write(() => req('DELETE', '/api/events', body, EVENT_MS)); hold.at = Date.now(); if (hidden.indexOf(hold) < 0) hidden.push(hold); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title); emit('local'); } // the hold restarts once Google has it
       resolve();
     };
     if (!ms) return commit();
