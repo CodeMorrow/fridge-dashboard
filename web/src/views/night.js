@@ -4,13 +4,14 @@ import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
 import { wico, openItems, staleNote, attentionNotes, oldNote } from './shared.js';
 import { SEASON_ICONS } from '../season-icons.js';
+import { isGame, gameTag } from '../theme.js';
 
 // Simple, dark idle layout. Next up = what's left today, else "Coming up": the next three days grouped by date,
 // an empty day folded into its date line. Both fill the space of 4 rows + "+N more" (5 rows at the 1280x720 stage).
 const ROWS = 4;
 // shortcut: room is counted in half rows (an .nrow is 57px, an .nday date line about 27px); measure the DOM if either grows.
 const ROOM = 2 * (ROWS + 1);
-function nextUp(d) {
+export function nextUp(d) {
   const today = keyOf(d), ev = S.st.calendar.events;
   const left = (bucketByDay(ev, today, today)[today] || []).filter((e) => e.allDay || new Date(e.end) > d);
   if (left.length) return { label: 'Next up · Later today', rows: (left.length <= ROWS ? left : left.slice(0, ROWS - 1)).map(evRow), more: left.length <= ROWS ? 0 : left.length - ROWS + 1 };
@@ -28,7 +29,8 @@ function nextUp(d) {
   });
   return { label: 'Coming up', rows, more };
 }
-const evRow = (e) => h('div', { class: 'nrow' }, h('span', { class: 't' }, evTime(e)), h('span', { class: 'n' }, e.title));
+// a game shows as its team tag, as on home and month (the feed's titles are long and carry scores)
+const evRow = (e) => h('div', { class: 'nrow' }, h('span', { class: 't' }, evTime(e)), h('span', { class: 'n' }, isGame(e) ? gameTag(e.team) : e.title));
 
 const stat = (label, value, grow) => h('div', { class: 'card', style: 'flex:' + (grow || 1) + ' 1 0;min-width:0' }, h('div', { class: 'lab2' }, label), h('div', { class: 'v' }, value));
 
