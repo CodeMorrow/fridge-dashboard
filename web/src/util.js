@@ -155,14 +155,14 @@ export function monthCell(rows, k, evs, ids, kick) {
 }
 
 export function toast(msg) {
-  const el = h('div', { class: 'toast' }, msg);
+  const el = h('div', { class: 'toast', role: 'status', 'aria-live': 'polite' }, msg); // read out by TalkBack, not only seen
   document.getElementById('stage').appendChild(el);
   setTimeout(() => el.remove(), 4500); // long enough to read a "Couldn't …" from across the kitchen
 }
 
 // A toast with an Undo button and a bar that drains over `ms`. Returns { close } so the caller can remove it early.
 export function undoToast(msg, onUndo, ms) {
-  const el = h('div', { class: 'toast undo' }, h('span', null, msg),
+  const el = h('div', { class: 'toast undo', role: 'status', 'aria-live': 'polite' }, h('span', null, msg),
     h('button', { class: 'btn', type: 'button', onclick: onUndo }, 'Undo'),
     h('div', { class: 'bar', style: 'animation-duration:' + ms + 'ms' }));
   document.getElementById('stage').appendChild(el);

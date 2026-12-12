@@ -139,6 +139,7 @@ try {
   await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await wait(`!!document.querySelector('.sheet')`, 'edit sheet');
   ok('edit sheet: store chips shown, content scrolls, Close/actions pinned', (await ev(`(() => { const s = document.querySelector('.sheet'); const b = s.querySelector('.sbody'); const a = s.querySelector('.act'); return document.querySelectorAll('.sheet .chip2').length >= 4 && getComputedStyle(b).overflowY === 'auto' && a.getBoundingClientRect().bottom <= s.getBoundingClientRect().bottom; })()`)));
   await clickText("Trader Joe's", '.sheet .chip2'); await wait(`[...document.querySelectorAll('.sheet .chip2.sel')].some((x) => x.textContent.trim() === "Trader Joe's")`, "Trader Joe's selected");
+  ok('a sheet is a dialog to a screen reader, still after it redraws', await ev(`document.querySelector('.scrim').getAttribute('role') === 'dialog' && !!document.querySelector('.scrim > .sheet')`));
   await clickText('Save', '.act'); await until(async () => (await byName('Bread')).sectionId === 's3', 10000, 'Bread moved on server');
   ok('edit sheet: moving an item to another store saves', (await byName('Bread')).sectionId === 's3');
   await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await wait(`!!document.querySelector('.sheet')`, 'edit sheet');
@@ -150,6 +151,7 @@ try {
     && (await ev(`[...document.querySelectorAll('.sheet .chip2.sel')].map((x) => x.textContent.trim()).join()`)) === 'Costco');
   await clickText('Delete', '.act'); await wait(`!!document.querySelector('.sheet h2') && document.querySelector('.sheet h2').textContent.startsWith('Delete')`, 'delete confirm');
   await clickText('Delete', '.sheet .act'); await wait(`!!document.querySelector('.toast.undo')`, 'undo toast');
+  ok('the Undo toast is a polite live region, so it is read out', await ev(`(() => { const t = document.querySelector('.toast.undo'); return t.getAttribute('role') === 'status' && t.getAttribute('aria-live') === 'polite'; })()`));
   ok('delete: the row leaves at once, an Undo toast shows, the server is not called yet', !(await ev(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`)) && (await ev(`!!document.querySelector('.toast.undo')`)) && !!(await byName('Bread')));
   await clickText('Undo', '.toast button'); await wait(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`, 'Bread row back');
   ok('delete: Undo brings the row back and it was never deleted', !!(await byName('Bread')) && !!(await ev(`[...document.querySelectorAll('.lrow')].some((r) => r.textContent.includes('Bread'))`)));
