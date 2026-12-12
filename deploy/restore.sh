@@ -30,18 +30,26 @@ if [ "$APP_DIR" = /opt/fridge-dashboard ] && command -v systemctl >/dev/null && 
 fi
 
 say "restoring $(wc -l <<<"$listing" | tr -d ' ') entries from $archive into $APP_DIR"
-# Extract into a fresh root-owned folder, never over server/, which the service user can write: tar, chown and chmod would follow links planted there.
+# Extract into a fresh root-owned folder, never over server/data (the service user can write it): tar, chown and chmod would follow links planted there.
 tmp=$(mktemp -d "$APP_DIR/server/.restore.XXXXXX"); trap 'rm -rf "$tmp"' EXIT
 tar -xzf "$archive" -C "$tmp" --no-same-owner --no-same-permissions
 cd "$tmp/server"
 chown "$OWNER:$OWNER" .env && chmod 600 .env   # the service must read it; nobody else may
 [ -f displays.json ] && chmod 644 displays.json
 [ -d team-logos ] && find team-logos -type d -exec chmod 755 {} + && find team-logos -type f -exec chmod 644 {} +   # served to the frame
-if [ -d data ]; then chown -R "$OWNER:$OWNER" data && chmod 700 data && find data -type f -exec chmod 600 {} +; fi
-# Planted links are removed (find does not follow them), so the copy below overwrites real files only.
-for n in .env displays.json team-logos data; do
-  [ -e "$n" ] || continue
-  [ ! -e "$APP_DIR/server/$n" ] && [ ! -L "$APP_DIR/server/$n" ] || find "$APP_DIR/server/$n" -type l -delete
-  cp -Rp "$n" "$APP_DIR/server/"
-done
+# data/ is the one folder the service user can write: build the merged copy here (current files, then the backup's over them),
+# then swap it in by renames in server/ (root-only), which never follow links. Links in the current data/ are copied as links (-P) and dropped.
+if [ -d data ]; then
+  mkdir merged
+  [ ! -d "$APP_DIR/server/data" ] || cp -RPp "$APP_DIR/server/data/." merged/
+  find merged -type l -delete
+  cp -Rp data/. merged/
+  chown -R "$OWNER:$OWNER" merged && chmod 700 merged && find merged -type f -exec chmod 600 {} +
+fi
+# server/ itself is root-owned, so these three can't hold planted links; the copy just overwrites.
+for n in .env displays.json team-logos; do [ ! -e "$n" ] || cp -Rp "$n" "$APP_DIR/server/"; done
+if [ -d merged ]; then
+  [ ! -e "$APP_DIR/server/data" ] && [ ! -L "$APP_DIR/server/data" ] || mv "$APP_DIR/server/data" old-data
+  mv merged "$APP_DIR/server/data"   # data/ is gone by now, so this is a plain rename
+fi
 say "done; now: sudo systemctl start fridge-dashboard, then check /api/health"

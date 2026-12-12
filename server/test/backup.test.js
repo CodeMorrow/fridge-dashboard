@@ -194,10 +194,14 @@ test('backup and restore never follow a link planted in server/data', () => {
     assert.ok(!lstatSync(join(data, 'last-backup')).isSymbolicLink());
     symlinkSync(outside, join(data, 'dinners.json.bak')); // links planted after the backup
     rmSync(join(data, 'dinners.json')); symlinkSync(outside, join(data, 'dinners.json'));
+    writeFileSync(join(data, 'since.json'), 'new'); // a real file added after the backup stays
     const r = restore(join(t.root, 'app'), arc);
     assert.equal(r.status, 0, r.stderr);
     unchanged();
     assert.equal(readFileSync(join(data, 'dinners.json'), 'utf8'), '{}');
     assert.equal(statSync(join(data, 'dinners.json')).mode & 0o777, 0o600);
+    assert.equal(readFileSync(join(data, 'since.json'), 'utf8'), 'new');
+    assert.ok(!existsSync(join(data, 'dinners.json.bak')) && !lstatSync(data).isSymbolicLink());
+    assert.deepEqual(readdirSync(join(t.root, 'app', 'server')).filter((n) => n.startsWith('.restore')), []); // the temp folder is gone
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });

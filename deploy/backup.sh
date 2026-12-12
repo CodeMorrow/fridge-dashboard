@@ -40,7 +40,7 @@ prune_failed=0
 find "$BACKUP_DIR" -maxdepth 1 -type f -name 'fridge-backup-*.tar.gz' | sort -r | tail -n +"$((KEEP + 1))" | xargs -r rm -f || prune_failed=1
 # The new archive is safe by now; failing here makes the unit show as failed instead of the disk slowly filling unseen.
 [ "$prune_failed" = 0 ] || die "could not prune old archives (the new backup was written)"
-# rm first: the service user can write data/, and touch would follow a planted link to a system file (BSD touch -h will not create, so no -h).
+# The service user can write data/: remove the old stamp, then create a new one with noclobber (O_EXCL), which fails on a link planted in between.
 # The server shows "Nightly backup failed" on the frame when this stamp is over 26 h old (see attention() in server/src/index.js).
-[ ! -d "$APP_DIR/server/data" ] || { rm -f "$APP_DIR/server/data/last-backup" && touch "$APP_DIR/server/data/last-backup"; } || die "could not stamp $APP_DIR/server/data/last-backup (the new backup was written)"
+[ ! -d "$APP_DIR/server/data" ] || { rm -f "$APP_DIR/server/data/last-backup" && (set -C; : > "$APP_DIR/server/data/last-backup"); } || die "could not stamp $APP_DIR/server/data/last-backup (the new backup was written)"
 say "done; $(find "$BACKUP_DIR" -maxdepth 1 -name 'fridge-backup-*.tar.gz' | wc -l) archive(s) in $BACKUP_DIR"
