@@ -1,6 +1,7 @@
 import { toasts } from './dom-stub.js';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { resetToasts } from '../src/util.js';
 import { S, setState, refresh, saveEvent, removeEvent, calVersion, resetHolds, calendar } from '../src/store.js';
 import { pulse } from '../src/theme.js';
 
@@ -12,13 +13,13 @@ beforeEach(() => {
   resetHolds();
   feed = [dentist]; fail = false; sent = [];
   setState({ lists: { groceries: { items: [] } }, calendar: { events: feed.slice() } });
-  toasts.length = 0;
+  toasts.length = 0; resetToasts();
 });
 globalThis.fetch = async (url, init = {}) => {
   const method = init.method || 'GET';
   if (method === 'GET') return new Response(JSON.stringify({ now: new Date().toISOString(), lists: { groceries: { items: [] } }, calendar: { events: feed }, events: feed })); // events: an /api/calendar read
   sent.push(method + ' ' + JSON.parse(init.body).title);
-  return new Response(fail ? '{"error":"nope"}' : '{"ok":true}', { status: fail ? 500 : 200 });
+  return new Response(fail ? '{"error":"nope"}' : '{"ok":true}', { status: fail ? (fail === true ? 500 : fail) : 200 });
 };
 const titles = (a) => a.map((e) => e.title + ' ' + e.start.slice(11, 16)).sort();
 const add = { calendar: 'Family', title: 'Piano', allDay: false, start: T('16:00'), end: T('17:00') };
@@ -57,7 +58,7 @@ test('a failed save rolls back: the add is gone, an edited event is back as it w
   await saveEvent('PATCH', { calendar: 'Family', uid: 'u1', rid: null, to: 'Family', scope: null, title: 'Dentist', allDay: false, start: T('14:00'), end: T('15:00') }, [month], dentist);
   assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15']);
   assert.deepEqual(titles(month), ['Dentist 12:15']);
-  assert.deepEqual(toasts, ["Couldn't save Piano", "Couldn't save Dentist"]);
+  assert.deepEqual(toasts, ["Couldn't save PianoTry again", "Couldn't save DentistTry again"]);
   await refresh();
   assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15']); // nothing left waiting in the overlay
 });
@@ -177,6 +178,24 @@ test('in order: the first saved, the second fails: the first edit shows', async 
   assert.deepEqual(await twoEdits([0, 1], [true, false]), ['Dentist 14:00']);
   feed = [Object.assign({}, dentist, { start: T('14:00'), end: T('15:00') })];
   await refresh();
+});
+
+test('calendar edits not set up (503): says to tell John, no Try again', async () => {
+  fail = 503;
+  await saveEvent('POST', Object.assign({}, add), []);
+  assert.deepEqual(toasts, ["Calendar edits aren't set up yet. Tell John."]);
+});
+
+test('Try again on a failed add sends it again and it shows', async () => {
+  fail = true;
+  await saveEvent('POST', Object.assign({}, add), []);
+  assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15']);
+  fail = false;
+  const { toastEls } = await import('./dom-stub.js');
+  toastEls[toastEls.length - 1].kids[1].on.click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15', 'Piano 16:00']);
+  assert.deepEqual(sent, ['POST Piano', 'POST Piano']);
 });
 
 test('deleted while its edit is still saving, then the save fails: it stays gone; Undo does not draw the failed edit again', async () => {
