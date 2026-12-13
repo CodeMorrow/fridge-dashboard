@@ -2,7 +2,7 @@ import { h, keyOf, addKey, deg, parts, bucketByDay, evTime, longDate, monthDay, 
 import { wx, wxNight, dayIcon, nightIcon, labelOf } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
-import { wico, openItems, staleNote, attentionNotes, oldNote } from './shared.js';
+import { wico, openItems, staleNote, attentionNotes, oldNote, calDown } from './shared.js';
 import { SEASON_ICONS } from '../season-icons.js';
 import { isGame, gameTag } from '../theme.js';
 
@@ -59,7 +59,8 @@ export function night() {
         h('div', { class: 'card' + (nu.empty ? ' none' : ' grow'), style: 'padding:24px 28px;border-radius:22px' }, // nothing planned: the card shrinks to its one line
           h('div', { class: 'lab', style: 'font-size:16px' }, nu.label),
           h('div', { style: 'margin-top:8px' },
-            nu.empty && [h('div', { style: 'font-size:28px;font-weight:500' }, 'Nothing planned'), h('div', { style: 'font-size:20px;color:var(--mu);margin-top:8px' }, 'through ' + nu.empty)],
+            nu.empty && (calDown() ? h('div', { style: 'font-size:28px;font-weight:500' }, 'Calendar not loading') // nothing could be read: not a free week
+              : [h('div', { style: 'font-size:28px;font-weight:500' }, 'Nothing planned'), h('div', { style: 'font-size:20px;color:var(--mu);margin-top:8px' }, 'through ' + nu.empty)]),
             nu.rows,
             nu.more > 0 && h('button', { class: 'btn nrow', type: 'button', style: 'width:100%', onclick: (e) => { e.stopPropagation(); go('home'); } },
               h('span', { class: 'n', style: 'color:var(--ac);font-weight:700' }, '+' + nu.more + ' more ›'))))),
