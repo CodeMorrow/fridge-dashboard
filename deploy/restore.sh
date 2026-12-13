@@ -33,7 +33,15 @@ fi
 
 say "restoring $(wc -l <<<"$listing" | tr -d ' ') entries from $archive into $APP_DIR"
 # Extract into a fresh root-owned folder, never over server/data (the service user can write it): tar, chown and chmod would follow links planted there.
-tmp=$(mktemp -d "$APP_DIR/server/.restore.XXXXXX"); trap 'rm -rf "$tmp"' EXIT
+tmp=$(mktemp -d "$APP_DIR/server/.restore.XXXXXX")
+# The live data/ waits beside $tmp, never in it, while the restored copy takes its place: a stop between the two renames
+# (an error, Ctrl-C, a dropped ssh) puts it back instead of deleting it with $tmp.
+old="$tmp.old"
+cleanup() {
+  rm -rf "$tmp"
+  if [ -d "$old" ] && [ ! -e "$APP_DIR/server/data" ]; then mv "$old" "$APP_DIR/server/data" && echo "ERROR: stopped part way; server/data is as it was before the restore" >&2; fi
+}
+trap cleanup EXIT
 tar -xzf "$archive" -C "$tmp" --no-same-owner --no-same-permissions
 cd "$tmp/server"
 chown "$OWNER:$OWNER" .env && chmod 600 .env   # the service must read it; nobody else may
@@ -51,7 +59,8 @@ fi
 # server/ itself is root-owned, so these three can't hold planted links; the copy just overwrites.
 for n in .env displays.json team-logos; do [ ! -e "$n" ] || cp -Rp "$n" "$APP_DIR/server/"; done
 if [ -d merged ]; then
-  [ ! -e "$APP_DIR/server/data" ] && [ ! -L "$APP_DIR/server/data" ] || mv "$APP_DIR/server/data" old-data
+  [ ! -e "$APP_DIR/server/data" ] && [ ! -L "$APP_DIR/server/data" ] || mv "$APP_DIR/server/data" "$old"
   mv merged "$APP_DIR/server/data"   # data/ is gone by now, so this is a plain rename
+  rm -rf "$old"
 fi
 say "done; now: sudo systemctl start fridge-dashboard, then check /api/health"
