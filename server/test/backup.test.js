@@ -220,7 +220,7 @@ test('restore: a failed swap puts the old data back instead of deleting it', () 
     chmodSync(join(bin, 'mv'), 0o755);
     const r = spawnSync('bash', [restoreScript, join(t.out, t.list()[0])], { env: { ...process.env, APP_DIR: join(t.root, 'app'), OWNER: owner, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8', timeout: 20000 });
     assert.notEqual(r.status, 0);
-    assert.match(r.stderr, /as it was before the restore, but \.env, displays\.json and team-logos already came from the archive/);
+    assert.match(r.stderr, /as it was before the restore, but whatever the archive held of \.env, displays\.json and team-logos is already in place/);
     assert.equal(readFileSync(join(data, 'dinners.json'), 'utf8'), '{"2026-12-12":"Soup"}');
     assert.deepEqual(readdirSync(join(t.root, 'app', 'server')).filter((n) => n.startsWith('.restore')), []);
   } finally { rmSync(t.root, { recursive: true, force: true }); }

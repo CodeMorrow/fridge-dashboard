@@ -285,7 +285,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     const isWrite = req.method !== 'GET' && req.method !== 'HEAD';
     if (isWrite && req.headers['x-dashboard'] !== '1') return sendJson(res, 403, { error: 'missing x-dashboard header' });
     // clientlog has its own brake below: a page stuck in an error loop must not use up the household's saves
-    if (isWrite && pathname !== '/api/clientlog' && !writeAllowed(req.socket.remoteAddress)) return sendJson(res, 429, { error: 'Too many changes, wait a moment' });
+    if (isWrite && !(req.method === 'POST' && pathname === '/api/clientlog') && !writeAllowed(req.socket.remoteAddress)) return sendJson(res, 429, { error: 'Too many changes, wait a moment' });
     if (req.method === 'GET' && pathname === '/api/health') {
       const today = keyOf(Date.now()); // real date: the point is to warm the caches, MOCK_NOW is not involved
       // The statuses are set when a source is read, so read each one (cached, so cheap): right after a restart they would otherwise say "down" until a display polls.
