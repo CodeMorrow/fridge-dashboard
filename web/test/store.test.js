@@ -465,4 +465,7 @@ test('a list add that may have landed (a 5xx, a dropped connection) gets no Try 
   fail = 'PATCH'; // an edit after a 5xx still gets one: sending it again changes nothing twice
   await rename('groceries', 'a', 'Oat milk');
   assert.equal(toasts[2], "Couldn't save that changeTry again");
+  fail = 'POST'; code = 503; // the server says nothing reached Todoist: Try again is safe
+  await addItem('groceries', 'Spelt');
+  assert.equal(toasts[3], "Couldn't add SpeltTry again");
 });
