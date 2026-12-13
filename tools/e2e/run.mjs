@@ -140,7 +140,7 @@ try {
   await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await wait(`!!document.querySelector('.sheet')`, 'edit sheet');
   ok('edit sheet: store chips shown, content scrolls, Close/actions pinned', (await ev(`(() => { const s = document.querySelector('.sheet'); const b = s.querySelector('.sbody'); const a = s.querySelector('.act'); return document.querySelectorAll('.sheet .chip2').length >= 4 && getComputedStyle(b).overflowY === 'auto' && a.getBoundingClientRect().bottom <= s.getBoundingClientRect().bottom; })()`)));
   await clickText("Trader Joe's", '.sheet .chip2'); await wait(`[...document.querySelectorAll('.sheet .chip2.sel')].some((x) => x.textContent.trim() === "Trader Joe's")`, "Trader Joe's selected");
-  ok('a sheet is a dialog to a screen reader, still after it redraws', await ev(`document.querySelector('.scrim').getAttribute('role') === 'dialog' && !!document.querySelector('.scrim > .sheet')`));
+  ok('a sheet is a dialog to a screen reader, named by its heading, still after it redraws', await ev(`(() => { const s = document.querySelector('.scrim'), t = s.querySelector('h2'); return s.getAttribute('role') === 'dialog' && !!document.querySelector('.scrim > .sheet') && !!t && s.getAttribute('aria-label') === t.textContent && !!t.textContent; })()`));
   await clickText('Save', '.act'); await until(async () => (await byName('Bread')).sectionId === 's3', 10000, 'Bread moved on server');
   ok('edit sheet: moving an item to another store saves', (await byName('Bread')).sectionId === 's3');
   await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Bread')).querySelector('.edit').click()`); await wait(`!!document.querySelector('.sheet')`, 'edit sheet');
@@ -375,7 +375,7 @@ try {
   // ---------- problems: every note in one red pill on home, listed in a sheet, and all under the date at night
   await patchState((body) => { body.attention = ["Can't add or change events here", "The nightly backup didn't run"]; });
   await open('/?view=home');
-  ok('problems: two notes make one "2 problems ›" pill in the home header, inside the screen', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'); if (!p) return false; const r = p.getBoundingClientRect(); return p.textContent === '2 problems ›' && r.right <= 1280 && r.height >= 55.5 && !document.querySelector('.hdr .stale'); })()`)));
+  ok('problems: two notes make one "2 problems ›" pill in the home header, inside its slot', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'); if (!p) return false; const r = p.getBoundingClientRect(); return p.textContent === '2 problems›' && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && r.height >= 55.5 && !document.querySelector('.hdr .stale'); })()`)));
   await ev(`document.querySelector('.hdr .warnp').click()`); await wait(`!!document.querySelector('.sheet .prob')`, 'problems sheet');
   ok('problems: the pill opens a sheet with each note and what to do', (await ev(`(() => { const r = [...document.querySelectorAll('.sheet .prob')]; return document.querySelector('.sheet h2').textContent === '2 things need fixing' && r.length === 2 && /calendar app on your phone/.test(r[0].textContent) && /Tell John/.test(r[1].textContent); })()`)));
   await open('/?view=night&theme=dark');
@@ -402,6 +402,11 @@ try {
   ok('calendar not loading: the day header says so', (await ev(calNote)));
   await open('/?view=night&theme=dark');
   ok('calendar not loading: the night card says so, not "Nothing planned"', (await ev(`(() => { const t = document.body.textContent; return /Calendar not loading/.test(document.querySelector('.card.none').textContent) && !/Nothing planned/.test(t); })()`)));
+  await unpatch();
+  await patchState((body) => { const t = new Date(Date.parse(body.now) - 30 * 36e5).toISOString(); body.stale = Object.assign({}, body.stale, { calendar: true, lists: true }); body.asOf = Object.assign({}, body.asOf, { calendar: t, lists: t }); });
+  await open('/?view=home&season=christmas');
+  ok('a note too long for the header ends in "…" inside its slot and keeps its "›"', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'), t = p && p.querySelector('.t'); if (!t) return false;
+    const r = p.getBoundingClientRect(), c = p.lastChild.getBoundingClientRect(); return t.scrollWidth > t.clientWidth && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && p.lastChild.textContent === '›' && c.right <= r.right; })()`)));
   await unpatch();
   await open('/?view=home');
   ok('too old: fresh data, no fade', (await ev(`!!document.querySelector('.week') && !document.querySelector('.screen.old')`)));

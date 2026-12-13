@@ -1,6 +1,5 @@
 {
   "fridge": {
-    "layout": "C",
     "accent": {
       "light": "#1D5FD6",
       "dark": "#82ADFF"

@@ -24,7 +24,7 @@ test('state matches the contract shape', async () => {
 
 test('display profile found and unknown 404s', async () => {
   const fridge = await (await fetch(`${base}/api/display/fridge`)).json();
-  assert.equal(fridge.layout, 'C');
+  assert.equal(fridge.accent.light, '#1D5FD6');
   assert.deepEqual(fridge.teams, [{ id: 'husker', priority: 1 }, { id: 'packer', priority: 2 }]); // the page picks the winner of a two-game day
   assert.equal((await fetch(`${base}/api/display/nope`)).status, 404);
   for (const k of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) assert.equal((await fetch(`${base}/api/display/${k}`)).status, 404, k); // inherited keys are not displays
@@ -293,6 +293,18 @@ test('a source too slow for /api/state is sent empty and stale, until its first 
   assert.deepEqual(await capped('t1', Promise.resolve({ value: [1], stale: false, at: 5 }), [], 20), { value: [1], stale: false, at: 5 });
   // e.g. a write reset the cache and the refetch is slow: wait for it, never an older or empty copy
   assert.deepEqual(await capped('t1', slow({ value: [2], stale: false, at: 6 }, 60), [], 20), { value: [2], stale: false, at: 6 });
+});
+
+test('clientlog: at most 5 a minute per device, apart from its list and calendar budget', async () => {
+  resetWriteBudget(); resetProblemLog();
+  const log = mock.method(console, 'error', () => {});
+  try {
+    const codes = [];
+    for (let i = 0; i < 7; i++) codes.push((await call('POST', '/api/clientlog', { msg: 'boom ' + (i % 2) })).status); // alternating: dedupe alone would log each
+    assert.deepEqual(codes, [200, 200, 200, 200, 200, 429, 429]);
+    assert.equal(log.mock.calls.length, 5);
+    assert.equal((await call('PUT', '/api/dinner/2026-10-21', { name: '' })).status, 200); // saves still go through
+  } finally { log.mock.restore(); resetWriteBudget(); }
 });
 
 test('clientlog: a page error lands in the server log once, cleaned, and needs the write header', async () => {

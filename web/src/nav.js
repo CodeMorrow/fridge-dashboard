@@ -15,7 +15,8 @@ export function openSheet(el) {
   const swap = !!N.sheetEl;
   closeSheet();
   // role on the scrim: form sheets redraw by replacing the .sheet inside it. No aria-modal: it would hide the toasts (outside the scrim) from a screen reader.
-  const scrim = h('div', { class: 'scrim' + (swap ? ' swap' : ''), role: 'dialog', onclick: (e) => { if (e.target === scrim) closeSheet(); } }, el);
+  const title = el.querySelector('h2'); // named by its heading, so TalkBack says more than "dialog"
+  const scrim = h('div', { class: 'scrim' + (swap ? ' swap' : ''), role: 'dialog', 'aria-label': title ? title.textContent : null, onclick: (e) => { if (e.target === scrim) closeSheet(); } }, el);
   const stage = document.getElementById('stage');
   el.classList.add('in');
   stage.appendChild(scrim);

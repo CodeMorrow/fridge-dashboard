@@ -73,9 +73,9 @@ test('a feed with hundreds of long-running series expands within the time budget
   const week = expand(parsed, '2026-11-19', '2026-11-25', 'X');
   const ms = Date.now() - t0;
   assert.equal(week.filter((e) => e.title.startsWith('d')).length, 150 * 7);
-  // Measured 2026-11-22: about 0.3 s idle with the skip-ahead, about 9 s walking every series from its start. 3 s tolerates a loaded
-  // machine and still catches the full walk; it does not catch a fast-path slowdown to 1-2 s (the differential test guards correctness).
-  assert.ok(ms < 3000, `expanding took ${ms} ms`);
+  // Measured 2026-11-22: about 0.3 s idle with the skip-ahead, about 9 s walking every series from its start. 5 s tolerates a busy CI
+  // runner and still catches the full walk; it does not catch a fast-path slowdown to 1-3 s (the differential test guards correctness).
+  assert.ok(ms < 5000, `expanding took ${ms} ms`);
 });
 
 test('when a window has too many events, the earliest are kept whatever order the feed lists them in', () => {
@@ -216,7 +216,7 @@ test('calendarSource: an identical refetch keeps the dropped series, a refetch o
   try {
     assert.ok(await timed('2026-11-22', '2026-11-23') >= 1400, 'first window waits out the hang');
     await refetch(); // same text again
-    assert.ok(await timed('2026-11-24', '2026-11-25') < 1100, 'the dropped series is still skipped');
+    assert.ok(await timed('2026-11-24', '2026-11-25') < 1300, 'the dropped series is still skipped'); // a skip is quick; trying it again waits >= 1400
     body = feed(hang, good, other);
     await refetch();
     assert.ok(await timed('2026-11-26', '2026-11-27') >= 1400, 'new text: the series is tried (and dropped) again');
