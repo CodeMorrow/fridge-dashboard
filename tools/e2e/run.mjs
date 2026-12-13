@@ -372,6 +372,10 @@ try {
   await sleep(4500); // beyond 3x: someone really left
   ok('keyboard: an abandoned draft is dropped after a longer idle time', (await ev(`!document.querySelector('.kbd') && !!document.querySelector('.week')`)));
 
+  // ---------- header chips: a narrow slot (logo + season picture on the real frame) cuts the countdown with "…", never the game chip
+  await open('/?view=home&game=husker');
+  ok('header chips: in a narrow slot the countdown ends in an ellipsis inside the slot, the game chip stays whole', (await ev(`(() => { const s = document.querySelector('.hdr .hs'); s.style.flex = '0 0 380px'; const g = s.querySelector('.chip:not(.soft):not(.next)'), c = s.querySelector('.chip.soft'); if (!g || !c) return false; return /in \\d+ days$/.test(c.textContent) && c.scrollWidth > c.clientWidth && getComputedStyle(c).textOverflow === 'ellipsis' && c.getBoundingClientRect().right <= s.getBoundingClientRect().right + 0.5 && g.scrollWidth <= g.clientWidth; })()`)));
+
   // ---------- problems: every note in one red pill on home, listed in a sheet, and all under the date at night
   await patchState((body) => { body.attention = ["Can't add or change events here", "The nightly backup didn't run"]; });
   await open('/?view=home');
