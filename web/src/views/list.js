@@ -118,8 +118,8 @@ export function list() {
       addItem(name, q, sec);
       toast('Added ' + q + (secs.length ? ' to ' + secName(sec) : ''));
     } }, q));
-    const filters = FILTERS.map((f) => h('button', { class: 'btn chip2' + (f[0] === filter ? ' sel' : ''), type: 'button', onclick: () => go('list', { list: name, filter: f[0], sec, showDone: N.params.showDone }) }, f[1]));
-    const stores = secs.concat([{ id: null, name: 'Other' }]).map((s) => h('button', { class: 'btn chip2' + (s.id === sec ? ' sel' : ''), type: 'button', onclick: () => go('list', { list: name, filter, sec: s.id, showDone: N.params.showDone }) }, s.name));
+    const filters = FILTERS.map((f) => h('button', { class: 'btn chip2' + (f[0] === filter ? ' sel' : ''), 'aria-pressed': String(f[0] === filter), type: 'button', onclick: () => go('list', { list: name, filter: f[0], sec, showDone: N.params.showDone }) }, f[1]));
+    const stores = secs.concat([{ id: null, name: 'Other' }]).map((s) => h('button', { class: 'btn chip2' + (s.id === sec ? ' sel' : ''), 'aria-pressed': String(s.id === sec), type: 'button', onclick: () => go('list', { list: name, filter, sec: s.id, showDone: N.params.showDone }) }, s.name));
     return h('div', { class: 'card none vs', style: 'width:340px;padding:20px;--g:16px;overflow:hidden' },
       secs.length > 0 && h('div', { class: 'lab' }, 'Add to'),
       secs.length > 0 && h('div', { class: 'wrap' }, stores),
