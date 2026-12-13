@@ -17,7 +17,8 @@ import { createMockEvents, createGoogleEvents, updateCopies, removeCopies } from
 import { keyOf, addKey } from './tz.js';
 
 // Only the last ~400 days (and all future ones) go to the screen so the poll stays small; the file keeps everything.
-const sentWeek = (m, today) => Object.fromEntries(Object.entries(m).filter(([k]) => k >= addKey(today, -400)));
+// shortcut: a day further back shows "Nothing planned" and a save there replaces its stored dinner; send that day's dinner on demand if anyone pages back over a year.
+const sentWeek = (m, today) => { const from = addKey(today, -400); return Object.fromEntries(Object.entries(m).filter(([k]) => k >= from)); };
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const DIST = here('../../web/dist');
 const LOGOS = here('../team-logos');
@@ -113,7 +114,7 @@ const isDate = (v) => v === null || validKey(v); // a real calendar date (2026-0
 // Anyone on the LAN can change the lists (no login, by design). A cheap brake: at most config.writeLimit changes a minute per client.
 // ranges: the same brake, counted apart and twice as loose, on /api/calendar windows (each new one costs a worker thread and a feed
 // parse; the Day view fetches one per day, so flipping through days quickly must not hit it).
-const writes = new Map(), ranges = new Map();
+const writes = new Map(), ranges = new Map(), pageLogs = new Map();
 export function writeAllowed(ip, m = writes, limit = config.writeLimit) {
   const t = performance.now(); // monotonic: a wall clock stepped back (NTP, DST fix) must not lock clients out
   // Map order is the order of each client's latest write, so idle clients sit at the front: drop them from there and stop at the first active one.
@@ -126,7 +127,7 @@ export function writeAllowed(ip, m = writes, limit = config.writeLimit) {
   return true;
 }
 
-export const resetWriteBudget = () => { writes.clear(); ranges.clear(); }; // tests only
+export const resetWriteBudget = () => { writes.clear(); ranges.clear(); pageLogs.clear(); }; // tests only
 export const writeBudgetSize = () => writes.size; // tests only
 
 // PUT /api/dinner/<date> { name }: set that day's dinner; an empty or missing name clears it.
@@ -323,6 +324,8 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     // POST /api/clientlog { msg, src, line, view }: an error on a page, into the server log (journalctl); the frame's console is unread.
     // A write (header, JSON, write budget); logProblem cuts it to 160 characters and drops repeats within the hour.
     if (req.method === 'POST' && pathname === '/api/clientlog') {
+      // its own brake as well: a page sends at most 5 a load, so more is a loop or another device filling the journal
+      if (!writeAllowed(req.socket.remoteAddress, pageLogs, 5)) return sendJson(res, 429, { error: 'too many page errors, wait a moment' });
       const b = await readBody(req);
       const s = (v, n) => String(v ?? '').replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, n); // LAN input: no control characters in the log
       logProblem('page', { message: `[${s(b.view, 20)} ${s(b.src, 60)}:${s(b.line, 12)}] ${s(b.msg, 160)}` });

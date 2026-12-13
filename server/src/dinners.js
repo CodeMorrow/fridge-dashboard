@@ -25,7 +25,10 @@ export function createDinners(file) {
     try { j = JSON.parse(text); } catch (e) { j = null; logProblem('dinners', e); }
     // keep a damaged file instead of overwriting it; a stamped name so a second corruption keeps the first copy, and a failed rename fails loudly like an unreadable file
     if (!j || typeof j !== 'object' || Array.isArray(j)) { await rename(file, `${file}.bad-${new Date().toISOString().replace(/[:.]/g, '-')}`); return {}; }
-    return clean(j);
+    const kept = clean(j), dropped = Object.keys(j).length - Object.keys(kept).length;
+    // left out of the map, so the next save writes the file without them: say so in the journal (the nightly backup still has them)
+    if (dropped) logProblem('dinners', { message: dropped + ' entries not of the form "YYYY-MM-DD": "name" were left out' });
+    return kept;
   }
   // one shared read, so a state request and a first save cannot each load and clobber the other
   const load = () => (map ? Promise.resolve(map) : (loading ??= read().then((m) => { map = m; loading = null; return m; }, (e) => { loading = null; throw e; })));
