@@ -56,10 +56,12 @@ test('a damaged file that cannot be moved aside fails loudly instead of being ov
   } finally { chmodSync(sub, 0o700); }
 });
 
-test('junk entries in the file are ignored', async () => {
+test('junk entries in the file are ignored, and the journal says how many', async (t) => {
   const f = join(dir, 'd.json');
   writeFileSync(f, JSON.stringify({ '2026-12-01': 'Soup', 'nope': 'x', '2026-12-02': 5, '2026-12-03': '  ' }));
+  const log = t.mock.method(console, 'error', () => {});
   assert.deepEqual(await createDinners(f).all(), { '2026-12-01': 'Soup' });
+  assert.ok(log.mock.calls.some((c) => /^dinners: 3 entries not of the form/.test(c.arguments.join(' '))));
 });
 
 test('recent: newest first, distinct, capped', () => {

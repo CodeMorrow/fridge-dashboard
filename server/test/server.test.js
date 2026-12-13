@@ -295,6 +295,18 @@ test('a source too slow for /api/state is sent empty and stale, until its first 
   assert.deepEqual(await capped('t1', slow({ value: [2], stale: false, at: 6 }, 60), [], 20), { value: [2], stale: false, at: 6 });
 });
 
+test('clientlog: at most 5 a minute per device, apart from its list and calendar budget', async () => {
+  resetWriteBudget(); resetProblemLog();
+  const log = mock.method(console, 'error', () => {});
+  try {
+    const codes = [];
+    for (let i = 0; i < 7; i++) codes.push((await call('POST', '/api/clientlog', { msg: 'boom ' + (i % 2) })).status); // alternating: dedupe alone would log each
+    assert.deepEqual(codes, [200, 200, 200, 200, 200, 429, 429]);
+    assert.equal(log.mock.calls.length, 5);
+    assert.equal((await call('PUT', '/api/dinner/2026-10-21', { name: '' })).status, 200); // saves still go through
+  } finally { log.mock.restore(); resetWriteBudget(); }
+});
+
 test('clientlog: a page error lands in the server log once, cleaned, and needs the write header', async () => {
   resetProblemLog();
   const log = mock.method(console, 'error', () => {});
