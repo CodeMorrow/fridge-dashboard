@@ -462,6 +462,7 @@ try {
   for (const k of ['Y', 'o', 'g', 'a']) await clickText(k, '.key');
   await clickText('Done', '.key'); await wait(`(document.querySelector('.sheet .input') || {}).textContent === 'Yoga'`, 'add sheet again');
   await clickText('John', '.sheet .chip2');
+  await wait(`[...document.querySelectorAll('.sheet .chip2[aria-pressed="true"]')].map((c) => c.textContent).join() === 'John'`, 'John announced as pressed, Family no longer');
   await ev(`document.querySelector('[aria-label="Start later"]').click()`); await ev(`document.querySelector('[aria-label="End later"]').click()`);
   // __first: how Yoga was first drawn, printed if the pulse is missed (CI flake until the sheet read the lists on screen at Save, see the held read above)
   await ev(`window.__pulsed = false; window.__first = ''; window.__t0 = Date.now(); new MutationObserver(() => { if (document.querySelector('.tev.pulse')) window.__pulsed = true; const y = !window.__first && [...document.querySelectorAll('.tev')].find((b) => b.textContent.startsWith('Yoga')); if (y) window.__first = 'Yoga first drawn ' + (y.classList.contains('pulse') ? '' : 'NOT ') + 'pulsing, ' + (Date.now() - window.__t0) + ' ms after Save was armed'; }).observe(document.body, { subtree: true, childList: true, attributes: true })`);
