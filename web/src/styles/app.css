@@ -36,7 +36,7 @@ h1.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the Day v
 .card { background: var(--sf); border: 1px solid var(--ln); border-radius: 20px; box-sizing: border-box; transition: background-color 1s, border-color 1s; }
 .lab { font-size: 18px; font-weight: 500; color: var(--ac); }
 .lab2 { font-size: 18px; font-weight: 500; color: var(--mu); }
-.chip { background: var(--ac); color: var(--on); border-radius: 20px; padding: 8px 16px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.chip { background: var(--ac); color: var(--on); border-radius: 20px; padding: 8px 16px; font-size: 18px; font-weight: 700; white-space: nowrap; }
 .chip.soft { background: var(--soft); color: var(--ac); }
 .chip.next { display: flex; max-width: 420px; } /* a long title is cut, the time never is */
 .chip.next .nt { overflow: hidden; text-overflow: ellipsis; min-width: 0; margin-right: 4px; }
@@ -110,7 +110,7 @@ svg { flex: none; }
 /* month */
 .wdrow, .mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-gap: 8px; }
 .mgrid { grid-template-rows: repeat(var(--rows, 5), minmax(0, 1fr)); flex: 1 1 0; min-height: 0; }
-.wd { font-size: 16px; font-weight: 500; color: var(--mu); text-align: center; }
+.wd { font-size: 18px; font-weight: 500; color: var(--mu); text-align: center; }
 .cell { background: var(--sf); border: 1px solid var(--ln); border-radius: 14px; padding: 8px; overflow: hidden; box-sizing: border-box; min-width: 0; }
 /* the cell is a <button>, and Chrome before ~83 ignores display:flex on a button (chips ran past the edge, no ellipsis), so the flex column is an inner span */
 .ci { display: flex; flex-direction: column; height: 100%; min-width: 0; }
@@ -154,7 +154,7 @@ svg { flex: none; }
 /* an event shared by several people: one stripe each, side by side (theme.js draws them as --st, --sw wide) */
 .evb.pm { background: var(--st) no-repeat; padding-left: calc(var(--sw) + 8px); box-sizing: border-box; }
 .ev.pm { background-image: var(--st); padding-left: calc(var(--sw) + 4px); }
-.nday { font-size: 16px; color: var(--mu); margin-top: 8px; } /* night "Coming up" date line */
+.nday { font-size: 18px; color: var(--mu); margin-top: 8px; } /* night "Coming up" date line */
 .ico.season.night { position: absolute; right: 8px; top: 12px; } /* night: the holiday picture large in the corner right of the clock (12:59 PM still clears it) */
 .ico.season.night svg { width: 150px; height: 150px; }
 .ico.season svg { width: 44px; height: 44px; } /* the holiday picture beside the title (a Noto drawing, see tools/season-icons) */
@@ -176,7 +176,7 @@ svg { flex: none; }
 .lrow .main > * + * { margin-left: 16px; }
 .lrow .name { font-size: 28px; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .edit { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 28px; color: var(--mu); flex: none; }
-.due { font-size: 16px; font-weight: 700; padding: 4px 16px; border-radius: 16px; background: var(--alt); color: var(--mu); white-space: nowrap; }
+.due { font-size: 18px; font-weight: 700; padding: 4px 16px; border-radius: 16px; background: var(--alt); color: var(--mu); white-space: nowrap; }
 .due.soon { background: var(--soft); color: var(--ac); }
 .chip2 { display: flex; align-items: center; min-height: 56px; padding: 0 20px; border-radius: 28px; background: var(--alt); font-size: 20px; font-weight: 500; }
 .chip2.sel { background: var(--ac); color: var(--on); font-weight: 700; }
@@ -212,7 +212,7 @@ svg { flex: none; }
 .act.dng.quiet { border-color: transparent; padding: 0 16px; } /* Delete/Remove on a sheet: red text, lighter than Edit and Close; the confirm sheet keeps the outline */
 .input { display: flex; align-items: center; height: 76px; padding: 0 24px; border-radius: 20px; border: 3px solid var(--ac); box-sizing: border-box; background: var(--bg); font-size: 32px; font-weight: 500; overflow: hidden; white-space: nowrap; }
 .kv { font-size: 22px; line-height: 1.35; }
-.kv b { display: block; font-size: 16px; font-weight: 500; color: var(--mu); margin-bottom: 4px; }
+.kv b { display: block; font-size: 18px; font-weight: 500; color: var(--mu); margin-bottom: 4px; }
 .agenda { overflow-y: auto; }
 .pillb { display: block; height: 56px; line-height: 56px; text-align: center; padding: 0 24px; border-radius: 28px; background: var(--soft); color: var(--ac); font-size: 18px; font-weight: 700; white-space: nowrap; flex: none; }
 .toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--tx); color: var(--bg); padding: 16px 32px; border-radius: 30px; font-size: 20px; font-weight: 700; z-index: 9; max-width: 900px; }
@@ -277,7 +277,7 @@ svg { flex: none; }
 .hrl span { position: absolute; right: 100%; top: -10px; width: 76px; padding-right: 12px; text-align: right; font-size: 18px; line-height: 20px; color: var(--mu); }
 .tev { position: absolute; box-sizing: border-box; border: 2px solid var(--sf); border-radius: 10px; background: var(--soft); color: var(--tx); padding: 4px 12px; text-align: left; overflow: hidden; display: flex; align-items: flex-start; flex-wrap: wrap; }
 .tev b { font-size: 20px; margin-right: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.tev .mu { font-size: 16px; line-height: 26px; white-space: nowrap; }
+.tev .mu { font-size: 18px; line-height: 26px; white-space: nowrap; }
 .tev .gtag { margin-right: 8px; }
 .tev.pp { border-left: 6px solid var(--pc); }
 .tev.pm { background-image: var(--st); background-repeat: no-repeat; padding-left: calc(var(--sw) + 12px); }
