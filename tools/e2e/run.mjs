@@ -393,6 +393,16 @@ try {
   ok('weather only, 9 h old: the pill names it, only the temperatures fade, events and lists stay', (await ev(`(() => { const t = document.querySelector('.hdr .warnp .t'); return !!t && /^Weather out of date · updated /.test(t.textContent) && !document.querySelector('.oldmsg') && !!document.querySelector('.screen.wold')
     && getComputedStyle(document.querySelector('.icp')).opacity === '0.35' && getComputedStyle(document.querySelector('.week')).opacity === '1'; })()`)));
   await unpatch();
+  // calendar not loading: no view may read as a free week
+  await patchState((body) => { body.down = { calendar: true }; body.stale = Object.assign({}, body.stale, { calendar: true }); body.calendar = Object.assign({}, body.calendar, { events: [] }); });
+  const calNote = `[...document.querySelectorAll('.hdr .stale')].some((s) => s.textContent === 'Calendar not loading')`;
+  await open('/?view=month');
+  ok('calendar not loading: the month header says so', (await ev(calNote)));
+  await ev(`[...document.querySelectorAll('.hdr .pill')].find((b) => b.textContent === 'Today').click()`); await wait(`!!document.querySelector('.tl')`, 'day view');
+  ok('calendar not loading: the day header says so', (await ev(calNote)));
+  await open('/?view=night&theme=dark');
+  ok('calendar not loading: the night card says so, not "Nothing planned"', (await ev(`(() => { const t = document.body.textContent; return /Calendar not loading/.test(document.querySelector('.card.none').textContent) && !/Nothing planned/.test(t); })()`)));
+  await unpatch();
   await open('/?view=home');
   ok('too old: fresh data, no fade', (await ev(`!!document.querySelector('.week') && !document.querySelector('.screen.old')`)));
 

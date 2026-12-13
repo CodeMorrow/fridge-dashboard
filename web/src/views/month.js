@@ -1,7 +1,7 @@
 import { h, keyOf, gameStarts, monthCell, addKey, dow, dayNum, bucketByDay, fmtTime, longDate, MONTHS_LONG, DAYS, pad } from '../util.js';
 import { now } from '../store.js';
 import { N, go } from '../nav.js';
-import { clock, pill, roundBtn, loadCalendar } from './shared.js';
+import { clock, pill, roundBtn, loadCalendar, calDown } from './shared.js';
 import { games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
 import { holidayIdFor, HOLIDAY_NAMES } from '../season.js';
 import { SEASON_ICONS } from '../season-icons.js';
@@ -58,7 +58,7 @@ export function month() {
       roundBtn('right', 'Next month', go2(1)),
       pill(null, 'Today', () => { const t = keyOf(now()); go('day', { k: t, from: ym === t.slice(0, 7) ? params : { ym: t.slice(0, 7) } }); }), // read the clock at the tap: this view can stay open past midnight
       h('div', { class: 'grow' }),
-      params.failed && h('span', { class: 'stale' }, "Couldn't load events"),
+      params.failed ? h('span', { class: 'stale' }, "Couldn't load events") : calDown() && h('span', { class: 'stale' }, 'Calendar not loading'), // an empty month is not a free month
       clock()),
     h('div', { class: 'wdrow' }, DAYS.map((d) => h('div', { class: 'wd' }, d))),
     h('div', { class: 'mgrid', style: '--rows:' + rows }, cells));

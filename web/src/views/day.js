@@ -2,7 +2,7 @@ import { h, keyOf, addKey, deg, longDate, fmtTime, minutesOf, eventsOn } from '.
 import { dayIcon, wxText } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
-import { ico, wico, clock, pill, roundBtn, loadCalendar } from './shared.js';
+import { ico, wico, clock, pill, roundBtn, loadCalendar, calDown } from './shared.js';
 import { eventSheet, eventForm, dinnerSheet } from './sheets.js';
 import { games, isGame, gameTag, gameStyle, gameLogo, teamTint, people, personAttrs } from '../theme.js';
 import { holidayIdFor } from '../season.js';
@@ -71,7 +71,7 @@ export function day() {
       k === today ? h('span', { class: 'chip soft' }, 'Today') : pill(null, 'Today', () => go('day', { k: keyOf(now()), from: p.from })), // read the clock at the tap
       roundBtn('right', 'Next day', step(1)),
       h('div', { class: 'grow' }),
-      p.failed && h('span', { class: 'stale' }, "Couldn't load events"),
+      p.failed ? h('span', { class: 'stale' }, "Couldn't load events") : calDown() && h('span', { class: 'stale' }, 'Calendar not loading'), // an empty day is not a free day
       p.from ? pill('left', 'Month', () => go('month', p.from)) : pill('left', 'Week', () => go('home')),
       clock()),
     h('div', { class: 'hs grow', style: '--g:16px;align-items:stretch;flex:1 1 0;min-height:0' },
