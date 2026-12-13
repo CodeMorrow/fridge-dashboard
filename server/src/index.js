@@ -284,7 +284,8 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     // Writes need a custom header: a web page on another site can't send it without a CORS preflight, which we never grant (CSRF).
     const isWrite = req.method !== 'GET' && req.method !== 'HEAD';
     if (isWrite && req.headers['x-dashboard'] !== '1') return sendJson(res, 403, { error: 'missing x-dashboard header' });
-    if (isWrite && !writeAllowed(req.socket.remoteAddress)) return sendJson(res, 429, { error: 'Too many changes, wait a moment' });
+    // clientlog has its own brake below: a page stuck in an error loop must not use up the household's saves
+    if (isWrite && !(req.method === 'POST' && pathname === '/api/clientlog') && !writeAllowed(req.socket.remoteAddress)) return sendJson(res, 429, { error: 'Too many changes, wait a moment' });
     if (req.method === 'GET' && pathname === '/api/health') {
       const today = keyOf(Date.now()); // real date: the point is to warm the caches, MOCK_NOW is not involved
       // The statuses are set when a source is read, so read each one (cached, so cheap): right after a restart they would otherwise say "down" until a display polls.
@@ -322,7 +323,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
       return profile ? sendJson(res, 200, { ...profile, teams: parseTeams(profile, d[1]).map(({ id, priority }) => ({ id, priority })) }) : sendJson(res, 404, { error: 'unknown display' });
     }
     // POST /api/clientlog { msg, src, line, view }: an error on a page, into the server log (journalctl); the frame's console is unread.
-    // A write (header, JSON, write budget); logProblem cuts it to 160 characters and drops repeats within the hour.
+    // A write (header, JSON; not the household's write budget); logProblem cuts it to 160 characters and drops repeats within the hour.
     if (req.method === 'POST' && pathname === '/api/clientlog') {
       // its own brake as well: a page sends at most 5 a load, so more is a loop or another device filling the journal
       if (!writeAllowed(req.socket.remoteAddress, pageLogs, 5)) return sendJson(res, 429, { error: 'too many page errors, wait a moment' });

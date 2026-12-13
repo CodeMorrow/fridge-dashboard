@@ -41,8 +41,8 @@ cleanup() {
   rm -rf "$tmp"
   [ -d "$old" ] || return 0
   if [ -e "$APP_DIR/server/data" ]; then rm -rf "$old"   # the swap was done; only the old copy's removal was cut short
-  elif mv "$old" "$APP_DIR/server/data"; then echo "ERROR: stopped part way; server/data is as it was before the restore" >&2
-  else echo "ERROR: stopped part way; the data from before the restore is in $old: move it to $APP_DIR/server/data" >&2; fi
+  elif mv "$old" "$APP_DIR/server/data"; then echo "ERROR: stopped part way; server/data is as it was before the restore, but whatever the archive held of .env, displays.json and team-logos is already in place" >&2
+  else echo "ERROR: stopped part way; the data from before the restore is in $old: move it to $APP_DIR/server/data (whatever the archive held of .env, displays.json and team-logos is already in place)" >&2; fi
 }
 trap cleanup EXIT
 tar -xzf "$archive" -C "$tmp" --no-same-owner --no-same-permissions

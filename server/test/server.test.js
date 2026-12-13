@@ -300,10 +300,10 @@ test('clientlog: at most 5 a minute per device, apart from its list and calendar
   const log = mock.method(console, 'error', () => {});
   try {
     const codes = [];
-    for (let i = 0; i < 7; i++) codes.push((await call('POST', '/api/clientlog', { msg: 'boom ' + (i % 2) })).status); // alternating: dedupe alone would log each
-    assert.deepEqual(codes, [200, 200, 200, 200, 200, 429, 429]);
+    for (let i = 0; i < 35; i++) codes.push((await call('POST', '/api/clientlog', { msg: 'boom ' + (i % 2) })).status); // alternating: dedupe alone would log each
+    assert.deepEqual(codes, [...Array(5).fill(200), ...Array(30).fill(429)]);
     assert.equal(log.mock.calls.length, 5);
-    assert.equal((await call('PUT', '/api/dinner/2026-10-21', { name: '' })).status, 200); // saves still go through
+    assert.equal((await call('PUT', '/api/dinner/2026-10-21', { name: '' })).status, 200); // 35 reports (more than the 30 a minute) leave the saves untouched
   } finally { log.mock.restore(); resetWriteBudget(); }
 });
 
