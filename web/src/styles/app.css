@@ -219,6 +219,7 @@ svg { flex: none; }
 .toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--tx); color: var(--bg); padding: 16px 32px; border-radius: 30px; font-size: 20px; font-weight: 700; z-index: 9; max-width: 900px; }
 .toast.undo { display: flex; align-items: center; padding: 8px 8px 8px 28px; overflow: hidden; } /* no flex gap: Chrome 61 ignores it; the button carries the space */
 .toast ~ .toast { bottom: 112px; } /* a later toast sits above the first: neither covers the other's Undo or Try again */
+.toast ~ .toast ~ .toast { bottom: 196px; } /* and a third above that; more than three at once has not happened */
 .toast.undo .btn { margin-left: 16px; min-height: 56px; padding: 0 32px; border-radius: 28px; border: 0; background: var(--ua); color: var(--uo); font-size: 22px; font-weight: 700; }
 .toast.undo .bar { position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: var(--ua); animation: drain linear forwards; }
 @keyframes drain { from { width: 100%; } to { width: 0; } }
