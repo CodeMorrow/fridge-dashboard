@@ -375,7 +375,7 @@ try {
   // ---------- problems: every note in one red pill on home, listed in a sheet, and all under the date at night
   await patchState((body) => { body.attention = ["Can't add or change events here", "The nightly backup didn't run"]; });
   await open('/?view=home');
-  ok('problems: two notes make one "2 problems ›" pill in the home header, inside the screen', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'); if (!p) return false; const r = p.getBoundingClientRect(); return p.textContent === '2 problems ›' && r.right <= 1280 && r.height >= 55.5 && !document.querySelector('.hdr .stale'); })()`)));
+  ok('problems: two notes make one "2 problems ›" pill in the home header, inside its slot', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'); if (!p) return false; const r = p.getBoundingClientRect(); return p.textContent === '2 problems›' && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && r.height >= 55.5 && !document.querySelector('.hdr .stale'); })()`)));
   await ev(`document.querySelector('.hdr .warnp').click()`); await wait(`!!document.querySelector('.sheet .prob')`, 'problems sheet');
   ok('problems: the pill opens a sheet with each note and what to do', (await ev(`(() => { const r = [...document.querySelectorAll('.sheet .prob')]; return document.querySelector('.sheet h2').textContent === '2 things need fixing' && r.length === 2 && /calendar app on your phone/.test(r[0].textContent) && /Tell John/.test(r[1].textContent); })()`)));
   await open('/?view=night&theme=dark');
@@ -392,6 +392,11 @@ try {
   await open('/?view=home');
   ok('weather only, 9 h old: the pill names it, only the temperatures fade, events and lists stay', (await ev(`(() => { const t = document.querySelector('.hdr .warnp .t'); return !!t && /^Weather out of date · updated /.test(t.textContent) && !document.querySelector('.oldmsg') && !!document.querySelector('.screen.wold')
     && getComputedStyle(document.querySelector('.icp')).opacity === '0.35' && getComputedStyle(document.querySelector('.week')).opacity === '1'; })()`)));
+  await unpatch();
+  await patchState((body) => { const t = new Date(Date.parse(body.now) - 30 * 36e5).toISOString(); body.stale = Object.assign({}, body.stale, { calendar: true, lists: true }); body.asOf = Object.assign({}, body.asOf, { calendar: t, lists: t }); });
+  await open('/?view=home&season=christmas');
+  ok('a note too long for the header ends in "…" inside its slot and keeps its "›"', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'), t = p && p.querySelector('.t'); if (!t) return false;
+    const r = p.getBoundingClientRect(), c = p.lastChild.getBoundingClientRect(); return t.scrollWidth > t.clientWidth && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && p.lastChild.textContent === '›' && c.right <= r.right; })()`)));
   await unpatch();
   await open('/?view=home');
   ok('too old: fresh data, no fade', (await ev(`!!document.querySelector('.week') && !document.querySelector('.screen.old')`)));

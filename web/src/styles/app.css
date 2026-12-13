@@ -222,7 +222,7 @@ svg { flex: none; }
 .toast.undo .bar { position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: var(--ua); animation: drain linear forwards; }
 @keyframes drain { from { width: 100%; } to { width: 0; } }
 .stale { font-size: 18px; font-weight: 700; color: var(--dg); white-space: nowrap; }
-.pill.warnp { color: var(--dg); border-color: var(--dg); flex: none; max-width: 520px; } /* home: whatever is wrong, one pill (sheets.js problemsSheet) */
+.pill.warnp { color: var(--dg); border-color: var(--dg); flex: none; max-width: 100%; } /* home: whatever is wrong, one pill (sheets.js problemsSheet); never wider than its slot, so a long note ends in "…" and keeps its "›" */
 .warnp .t { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dot { display: block; width: 12px; height: 12px; border-radius: 6px; background: var(--dg); margin-right: 10px; flex: none; }
 .prob { display: flex; align-items: flex-start; font-size: 22px; line-height: 1.35; }

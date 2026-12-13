@@ -93,7 +93,7 @@ function listCard(list, title) {
 function problemsPill() {
   const p = problems();
   return p.length > 0 && h('button', { class: 'btn pill warnp', type: 'button', onclick: () => problemsSheet(p) },
-    h('span', { class: 'dot' }), h('span', { class: 't' }, p.length === 1 ? p[0] : p.length + ' problems'), ' ›');
+    h('span', { class: 'dot' }), h('span', { class: 't' }, p.length === 1 ? p[0] : p.length + ' problems'), h('span', null, '›')); // an element, so .pill spaces it and it never shrinks away
 }
 
 export function home(dark) {
