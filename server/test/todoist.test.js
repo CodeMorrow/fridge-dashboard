@@ -424,7 +424,7 @@ test('lists: a POST cut off at its deadline is still found (the recovery read ha
     if (init.method === 'POST' && posts++ === 0) { f.calls.push('POST /tasks'); return json(429, { error: 'Rate limit exceeded', error_extra: { retry_after: 0.01 } }); }
     return real(url, init);
   };
-  await assert.rejects(lists.add('groceries', 'Eggs'), (e) => e.status === 502);
+  await assert.rejects(lists.add('groceries', 'Eggs'), (e) => e.status === 503); // nothing created: the page may offer Try again
   assert.equal(f.calls.filter((c) => c === 'POST /tasks').length, 2, 'one POST for Milk, one for Eggs');
   assert.equal(f.tasks.filter((t) => t.content === 'Eggs').length, 0);
 });
@@ -435,7 +435,7 @@ test('lists: a slow sections refresh cannot eat the add\'s time (the section che
   f.fetch = async (url, init) => (/\/sections/.test(url) ? new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(init.signal.reason))) : real(url, init));
   const lists = createTodoistLists(createTodoist({ token: TOKEN, fetchFn: (u, i) => f.fetch(u, i) }), { groceries: 'pg', todos: 'pt' }, NOW, { sectionMs: 100 });
   const t0 = Date.now();
-  await assert.rejects(lists.sectionOk('groceries', 'sA'), (e) => e.status === 502);
+  await assert.rejects(lists.sectionOk('groceries', 'sA'), (e) => e.status === 503); // nothing was sent: the page may offer Try again
   assert.ok(Date.now() - t0 < 1000, `took ${Date.now() - t0} ms`);
 });
 
@@ -466,7 +466,7 @@ test('lists: an empty edit makes no Todoist calls; sections that never loaded re
   const real = g.fetch;
   g.fetch = async (url, init) => (/\/(projects|sections)/.test(new URL(url).pathname) ? new Response('{}', { status: 500 }) : real(url, init));
   const { lists: l2 } = setup(g);
-  await assert.rejects(l2.sectionOk('groceries', 'sA'), (e) => e.status === 502);
+  await assert.rejects(l2.sectionOk('groceries', 'sA'), (e) => e.status === 503);
   assert.equal(await l2.sectionOk('groceries', null), true);
   const snap = (await l2.snapshot()).value.groceries; // the page still gets its items, as one plain list
   assert.equal(snap.sections.length, 0);

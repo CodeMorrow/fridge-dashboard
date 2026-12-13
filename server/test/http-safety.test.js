@@ -166,12 +166,13 @@ test('a body that is a JSON object with dangerous keys cannot pollute anything',
   assert.equal({}.polluted, undefined);
 });
 
-test('a 502 answers with fixed text and logs the upstream detail (it can quote a calendar id)', () => {
+test('a 502 or 503 answers with fixed text and logs the upstream detail (it can quote a calendar id)', () => {
   const quiet = console.error, seen = [];
   console.error = (...a) => seen.push(a.join(' '));
   try {
     assert.equal(publicError(Object.assign(new Error('google: Not Found: secret-cal-id@group.calendar.google.com'), { status: 502 })), "Google or Todoist didn't answer");
-    assert.equal(seen.length, 1);
+    assert.equal(publicError(Object.assign(new Error('sections unavailable: todoist: Forbidden'), { status: 503 })), "Google or Todoist didn't answer"); // a 503 (nothing was sent) carries Todoist's text too
+    assert.equal(seen.length, 2);
     assert.match(seen[0], /^upstream: google: Not Found: secret-cal-id/);
     assert.equal(publicError(Object.assign(new Error('Too many changes, wait a moment'), { status: 429 })), 'Too many changes, wait a moment'); // our own text is shown as is
   } finally { console.error = quiet; resetProblemLog(); }

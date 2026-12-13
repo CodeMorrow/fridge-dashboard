@@ -79,7 +79,8 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
   names.forEach((n) => { caches[n] = cached(55_000, () => load(n)); });
 
   // translate upstream failures: a missing task is a 404, anything else is "bad gateway" (the page rolls back and shows a toast)
-  const wrap = async (fn) => { try { return await fn(); } catch (e) { throw apiError(e.status === 404 ? 404 : 502, e.status === 404 ? 'no such item' : 'todoist: ' + e.message); } };
+  // 503: Todoist surely has nothing new (the page may offer Try again on an add); 502: it may have (the page must not).
+  const wrap = async (fn) => { try { return await fn(); } catch (e) { throw apiError(e.status === 404 ? 404 : e.unsent ? 503 : 502, e.status === 404 ? 'no such item' : 'todoist: ' + e.message); } };
   const has = (r, id) => r.value.items.some((i) => i.id === id);
   // A miss may mean another phone just added the task, so we refetch once. At most one forced refetch per list every 30 s:
   // otherwise a client sending made-up ids could burn the family's Todoist request budget.
@@ -114,7 +115,7 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
       const late = AbortSignal.timeout(limits.sectionMs);
       const inTime = (p) => Promise.race([p, new Promise((_, rej) => { late.throwIfAborted(); late.addEventListener('abort', () => rej(late.reason)); })]);
       let m;
-      try { m = await inTime(getMeta(name)); } catch (e) { throw apiError(502, 'sections unavailable: ' + e.message); } // not "unknown section": we simply can't tell right now
+      try { m = await inTime(getMeta(name)); } catch (e) { throw apiError(503, 'sections unavailable: ' + e.message); } // not "unknown section": we simply can't tell right now; 503: nothing was sent
       if (!m.sections.some((s) => s.id === sid) && mayForce('sectionOk:' + name)) { meta[name].reset(); try { m = await inTime(getMeta(name)); } catch { /* keep what we had */ } }
       return m.sections.some((s) => s.id === sid);
     },
@@ -133,6 +134,7 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
       try { known = new Set((await td.activeTasks(projects[name], { signal: AbortSignal.any([deadline, AbortSignal.timeout(limits.baselineMs)]) })).map((t) => t.id)); } catch { /* no baseline: no recovery */ }
       let t;
       try { t = await td.add(content, projects[name], sectionId, { signal: deadline }); } catch (e) {
+        if (e.status === 429) e.unsent = true; // Todoist refused it: nothing was created
         if ((e.status >= 400 && e.status < 500) || !known) throw e;
         let mine = [];
         try { mine = (await td.activeTasks(projects[name], { signal: AbortSignal.timeout(limits.recoverMs) })).filter((x) => x.content === content && (x.section_id || null) === (sectionId || null) && !known.has(x.id)); } catch { /* still unreachable */ }

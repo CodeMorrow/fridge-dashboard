@@ -66,8 +66,8 @@ function backupNote() {
   return age > 26 * 36e5 ? "The nightly backup didn't run" : null;
 }
 export const attention = () => [gcal && gcal.signedIn() === 'expired' ? "Can't add or change events here" : null, lists.signedOut && lists.signedOut() ? 'Lists may be behind your phone' : null, backupNote()].filter(Boolean);
-// A 502 carries Google's or Todoist's own text (it can quote a calendar id, derived from the secret iCal address): journal only, fixed text to the LAN.
-export const publicError = (err) => { if (err.status !== 502) return err.message; logProblem('upstream', err); return "Google or Todoist didn't answer"; };
+// A thrown 502 or 503 carries Google's or Todoist's own text (it can quote a calendar id, derived from the secret iCal address): journal only, fixed text to the LAN.
+export const publicError = (err) => { if (err.status !== 502 && err.status !== 503) return err.message; logProblem('upstream', err); return "Google or Todoist didn't answer"; };
 export const resetEvents = () => events && events.reset && events.reset();
 
 const sendJson = (res, status, body) => {

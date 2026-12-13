@@ -117,9 +117,10 @@ export function findOrGone(l, id, what) { const it = find(l, id); if (!it) gone(
 const isTemp = (it) => String(it.id).indexOf('tmp') === 0;
 // A failed write's Try again: the same call from the start (a delete without the Undo wait). Not for a 4xx: sending it again gets the same no.
 // Not for an add whose reply never came (timeout, aborted): it may have landed, and a second one would be a duplicate. A list add also
-// not after a dropped connection or a 5xx: the server finds a landed Todoist add only when it can tell it apart (lists.js add). An event
-// add keeps its Try again there: the server sends its own event id twice, and a lost reply's duplicate is the known limit.
-const retry = (e, f, add) => { const m = e && e.message; return /HTTP 4/.test(m) || (add && /timeout|aborted/.test(m)) || (add === 'list' && /network|HTTP 5/.test(m)) ? undefined : f; };
+// not after a dropped connection or a 5xx: the server finds a landed Todoist add only when it can tell it apart (lists.js add), except a
+// 503, which says nothing reached Todoist. An event add keeps its Try again there: the server sends its own event id twice, and a lost
+// reply's duplicate is the known limit.
+const retry = (e, f, add) => { const m = e && e.message; return /HTTP 4/.test(m) || (add && /timeout|aborted/.test(m)) || (add === 'list' && /network|HTTP 5(?!03)/.test(m)) ? undefined : f; };
 
 export async function addItem(list, content, sectionId) {
   const tmp = { id: 'tmp' + ++seq, content, checked: false, sectionId: sectionId || null, parentId: null };
