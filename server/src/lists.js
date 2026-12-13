@@ -29,7 +29,7 @@ export function createMockLists(seed) {
 }
 
 // Todoist: active tasks plus today's completed ones (shown struck through so a mis-tap is easy to undo, even if the
-// check-off happened on a phone). 30 s cache, refetched right after any write, last good copy served if Todoist is down.
+// check-off happened on a phone). 55 s cache, refetched right after any write, last good copy served if Todoist is down.
 export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) {
   const limits = { addMs: 19_000, baselineMs: 4_000, recoverMs: 4_000, sectionMs: 2_000, ...limitsIn };
   const names = Object.keys(projects);
