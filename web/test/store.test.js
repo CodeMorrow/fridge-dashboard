@@ -454,3 +454,15 @@ test('a section the restarted server has not loaded yet (stale, no asOf) keeps w
   await refresh();
   assert.equal(items().length, 0);
 });
+
+test('a list add that may have landed (a 5xx, a dropped connection) gets no Try again: a second one could be a duplicate', async () => {
+  fail = 'POST'; code = 502;
+  await addItem('groceries', 'Bread');
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => { throw new TypeError('connection reset'); }; // the XHR stub turns this into onerror ("network")
+  try { await addItem('groceries', 'Rye'); } finally { globalThis.fetch = real; }
+  assert.deepEqual(toasts, ["Couldn't add Bread", "Couldn't add Rye"]);
+  fail = 'PATCH'; // an edit after a 5xx still gets one: sending it again changes nothing twice
+  await rename('groceries', 'a', 'Oat milk');
+  assert.equal(toasts[2], "Couldn't save that changeTry again");
+});
