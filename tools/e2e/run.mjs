@@ -455,6 +455,7 @@ try {
   await clickText('Add event', '.act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'New event'`, 'add sheet');
   await until(() => heldDay, 5000, "the Day view's own read held"); await send('Fetch.continueRequest', { requestId: heldDay }); await unpatch();
   ok('calendar: the add sheet starts on Family at 9:00 AM to 10:00 AM', (await ev(`document.querySelector('.sheet .chip2.sel').textContent + '|' + [...document.querySelectorAll('.sheet span')].map((s) => s.textContent).filter((t) => /M$/.test(t)).join()`)) === 'Family|9:00 AM,10:00 AM');
+  ok('calendar: the chosen person is announced as pressed, the others as not', await ev(`[...document.querySelectorAll('.sheet .chip2')].every((c) => c.getAttribute('aria-pressed') === String(c.classList.contains('sel'))) && document.querySelector('.sheet .chip2[aria-pressed="true"]').textContent === 'Family'`));
   await clickText('Save', '.sheet .act'); await sleep(200);
   ok('calendar: Save without a name stays on the sheet', (await ev(`document.querySelector('.sheet h2').textContent`)) === 'New event');
   await clickText('Type a name…', '.sheet .input'); await wait(`!!document.querySelector('.kbd')`, 'keyboard');
