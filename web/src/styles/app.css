@@ -154,7 +154,7 @@ svg { flex: none; }
 /* an event shared by several people: one stripe each, side by side (theme.js draws them as --st, --sw wide) */
 .evb.pm { background: var(--st) no-repeat; padding-left: calc(var(--sw) + 8px); box-sizing: border-box; }
 .ev.pm { background-image: var(--st); padding-left: calc(var(--sw) + 4px); }
-.nday { font-size: 18px; color: var(--mu); margin-top: 8px; } /* night "Coming up" date line */
+.nday { font-size: 16px; color: var(--mu); margin-top: 8px; } /* night "Coming up" date line; 16 px: night.js ROOM counts it as about 27 px (night labels stay 16) */
 .ico.season.night { position: absolute; right: 8px; top: 12px; } /* night: the holiday picture large in the corner right of the clock (12:59 PM still clears it) */
 .ico.season.night svg { width: 150px; height: 150px; }
 .ico.season svg { width: 44px; height: 44px; } /* the holiday picture beside the title (a Noto drawing, see tools/season-icons) */
