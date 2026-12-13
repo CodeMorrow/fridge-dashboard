@@ -38,6 +38,7 @@ h1.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the Day v
 .lab2 { font-size: 18px; font-weight: 500; color: var(--mu); }
 .chip { background: var(--ac); color: var(--on); border-radius: 20px; padding: 8px 16px; font-size: 18px; font-weight: 700; white-space: nowrap; }
 .chip.soft { background: var(--soft); color: var(--ac); }
+.hs > .chip.soft { min-width: 96px; overflow: hidden; text-overflow: ellipsis; } /* home header: a countdown ends in "…" rather than mid-word; the game chip keeps its width */
 .chip.next { display: flex; max-width: 420px; } /* a long title is cut, the time never is */
 .chip.next .nt { overflow: hidden; text-overflow: ellipsis; min-width: 0; margin-right: 4px; }
 .mu { color: var(--mu); }
