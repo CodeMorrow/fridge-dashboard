@@ -207,3 +207,21 @@ test('backup and restore never follow a link planted in server/data', () => {
     assert.deepEqual(readdirSync(join(t.root, 'app', 'server')).filter((n) => n.startsWith('.restore')), []); // the temp folder is gone
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });
+
+test('restore: a failed swap puts the old data back instead of deleting it', () => {
+  const t = setup();
+  try {
+    const data = join(t.root, 'app', 'server', 'data'); mkdirSync(data);
+    writeFileSync(join(data, 'dinners.json'), '{"2026-12-11":"Tacos"}');
+    assert.equal(t.run().status, 0);
+    writeFileSync(join(data, 'dinners.json'), '{"2026-12-12":"Soup"}'); // the live copy, newer than the backup
+    const bin = join(t.root, 'bin'); mkdirSync(bin);
+    writeFileSync(join(bin, 'mv'), `#!/bin/sh\n[ "$1" = merged ] && exit 1\nexec ${spawnSync('which', ['mv'], { encoding: 'utf8' }).stdout.trim()} "$@"\n`); // the second rename fails
+    chmodSync(join(bin, 'mv'), 0o755);
+    const r = spawnSync('bash', [restoreScript, join(t.out, t.list()[0])], { env: { ...process.env, APP_DIR: join(t.root, 'app'), OWNER: owner, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8', timeout: 20000 });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /as it was before the restore/);
+    assert.equal(readFileSync(join(data, 'dinners.json'), 'utf8'), '{"2026-12-12":"Soup"}');
+    assert.deepEqual(readdirSync(join(t.root, 'app', 'server')).filter((n) => n.startsWith('.restore')), []);
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
