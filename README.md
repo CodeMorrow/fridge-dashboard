@@ -46,7 +46,7 @@ Open-Meteo is free for non-commercial use only ([terms](https://open-meteo.com/e
 
 The lists show open tasks plus today's completed ones, struck through; tap one to undo it. A check-off on a phone reaches the fridge within about two minutes (the page polls every 60 s), and changes made on the fridge show in the Todoist apps right away. Todoist sections show as stores on the Groceries screen. The layout follows the Todoist project's own layout: list becomes grouped, board becomes columns, calendar becomes grouped by due date. Items added on the fridge go to the store chosen on screen, and the pencil moves an item to another store.
 
-The server caches each list for 55 s, so one display costs about 4 Todoist requests a minute.
+The server caches each list for 55 s, so one display costs about 4 Todoist requests a minute, plus about 1 every 5 minutes for sections and layout.
 
 ### Calendar edits
 
@@ -64,7 +64,7 @@ If edits start failing with "sign in again", the refresh token was revoked, eith
 ## Display profile (`server/displays.json`)
 
 - `stageWidth` (default 1280): the layout width in px before scaling. A smaller number makes everything bigger.
-- `people`: `[{ "calendar": "Family", "light": "#7A4CC9", "dark": "#B596FF" }, ...]` gives each calendar (an `ICAL_URLS` name) a colored stripe on its events, one color per theme. Calendars not listed get no stripe and can't be edited. An event that appears on several calendars (same title, start and end) shows once, with one stripe per person. Colors are re-read on reload. Restart after adding, removing or renaming a person.
+- `people`: `[{ "calendar": "Family", "light": "#7A4CC9", "dark": "#B596FF" }, ...]` gives each calendar (an `ICAL_URLS` name) a colored stripe on its events, one color per theme. Calendars not listed get no stripe and can't be edited. An event that appears on several calendars (same title, start and end) shows once, with one stripe per person. Team games are never folded. Colors are re-read on reload, but which calendars can be edited is read once at start: restart after adding, removing or renaming a person (until then a new person's saves are refused with `unknown calendar`).
 - `teams`: `[{ "id": "husker", "calendar": "Huskers", "priority": 1 }, ...]` links a team's schedule feed (an `ICAL_URLS` name) to a `gameDay` entry. Every event in that feed is a game. The lower `priority` wins a day with two games. To add a team, add one `gameDay` entry, one `teams` entry and one `ICAL_URLS` name.
 - `gameDay.<id>`: `light` and `dark` (the accent and tint on game day), optional `soft` `{ light, dark }` (the pale tint), `label` (the header chip) and `tag` (the day tag).
 - `gameSchedule`: `[{ "date": "2026-11-28", "team": "husker" }]` adds a game by hand, for a team without a feed.
@@ -73,7 +73,7 @@ If edits start failing with "sign in again", the refresh token was revoked, eith
 - `theme`: `{ "source": "sun", "fallback": { "darkStart": "21:00", "darkEnd": "06:00" } }` switches to dark at sunset and back at sunrise, with fixed hours as the fallback.
 - `quickAdd`: the quick-add chips on the grocery list and keyboard.
 
-Team logos go in `server/team-logos/<team id>.png` (PNG, WebP or SVG content). This folder is git-ignored. The server checks `displays.json` at startup, and a bad entry stops it with a message naming the field. After startup, an invalid edit is ignored and the last good copy keeps being served.
+Team logos go in `server/team-logos/<team id>.png` (PNG, WebP or SVG content). They show beside the game tag on the week, in the month cell and next to the header chip. A team without a file shows no logo. This folder is git-ignored. The server checks `displays.json` at startup, and a bad entry stops it with a message naming the field. After startup, an invalid edit is ignored and the last good copy keeps being served.
 
 ## Countdowns and holiday themes
 
@@ -100,7 +100,7 @@ Install, health checks, backups, restore and secret rotation for the Mac mini (U
 
 ## Development
 
-**Demo flags** (query string): `?view=home|day|night|month|forecast|list|keyboard`, `?list=groceries|todos`, `?theme=light|dark`, `?game=<gameDay id>`, `?season=christmas|newyear|thanksgiving|valentines|easter|mothers|memorial|fathers|july4|labor|halloween`, `?now=2026-10-21T21:42:00-05:00`, `?sheet=event|dinner|edit`, `?layout=grouped|columns|agenda`, `?display=<profile>` (default `fridge`), `?text=Oat` (keyboard), `?idle=3` (shortens the 60 s auto-return). Using `?view=` turns the auto-return off. The page also reloads itself once a day while idle, between 03:00 and 06:00.
+**Demo flags** (query string): `?view=home|day|night|month|forecast|list|keyboard`, `?list=groceries|todos`, `?theme=light|dark`, `?game=<gameDay id>`, `?season=christmas|newyear|thanksgiving|valentines|easter|mothers|memorial|fathers|july4|labor|halloween`, `?now=2026-10-21T21:42:00-05:00`, `?sheet=event|dinner|edit`, `?layout=grouped|columns|agenda`, `?display=<profile>` (default `fridge`), `?text=Oat` (keyboard), `?idle=3` (shortens the 60 s auto-return). Using `?view=` without `?idle=` turns the auto-return off. The page also reloads itself once a day while idle, between 03:00 and 06:00.
 
 **Tests:** CI runs `npm test` and checks that `.nvmrc` matches the installer's pinned Node version. The calendar adapter tests run a second time under `TZ=Asia/Tokyo` to show they don't depend on the server's time zone.
 

@@ -20,7 +20,7 @@ export const repeatChoices = (ev, toOther, day) => ({ one: !toOther, all: day ==
 export const timeKey = (d) => (d.allDay ? 'day' + d.len : d.s + '-' + d.e);
 
 // What to do about each problem (home's red pill). The notes come from staleText() and the server's attention(); matched by how they start.
-// Written for the family, not the owner: no mini, server or file names (the owner's fix steps are in the README and deploy/CHECKLIST.md).
+// Written for the family, not the owner: no mini, server or file names (the owner's fix steps are in deploy/OPERATIONS.md and deploy/CHECKLIST.md).
 const FIXES = [[/^Offline|out of date ·/i, "The screen shows the last good data and catches up on its own. If it's still like this tomorrow, tell John."],
   [/^Calendar not loading/, "The calendar can't be read right now, so a day may look free when it isn't. Check your phone. If it's still like this tomorrow, tell John."],
   [/^Some events missing/, 'A calendar did not answer; everything else is up to date. It usually fixes itself.'],
