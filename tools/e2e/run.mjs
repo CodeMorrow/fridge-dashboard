@@ -246,9 +246,11 @@ try {
   ok('home: the empty part of a day card opens the day view', true);
   ok('day view: every event and button is a tap target (56 px)', (await ev(`[...document.querySelectorAll('.tev, .adrow, .hdr .btn, .pillb')].every((e) => e.getBoundingClientRect().height >= 55.5)`)));
   ok('day view: event boxes stay inside the timeline', (await ev(`(() => { const t = document.querySelector('.tl').getBoundingClientRect(); return [...document.querySelectorAll('.tev')].every((e) => { const r = e.getBoundingClientRect(); return r.top >= t.top - 1 && r.bottom <= t.bottom + 1 && r.left >= t.left - 1 && r.right <= t.right + 1; }); })()`)));
-  await ev(`document.querySelector('.tev').click()`); await wait(`!!document.querySelector('.sheet .kv')`, 'event sheet from the day view');
+  await ev(`(() => { const t = document.querySelector('.tev'); t.focus(); t.click(); })()`); await wait(`!!document.querySelector('.sheet .kv')`, 'event sheet from the day view');
   ok('day view: tapping an event opens its details', (await ev(`document.querySelector('.sheet h2').textContent === document.querySelector('.tev b').textContent`)));
+  ok('a sheet takes focus when it opens', await ev(`document.activeElement === document.querySelector('.scrim')`));
   await clickText('Close', '.sheet .act'); await wait(`!document.querySelector('.sheet')`, 'event sheet closed');
+  ok('closing a sheet puts focus back on what opened it', await ev(`document.activeElement === document.querySelector('.tev')`));
   ok('day view: Close goes back to the day view', (await ev(`document.querySelector('h1').textContent`)) === 'Thursday, October 22');
   await ev(`document.querySelector('.hdr .round[aria-label="Next day"]').click()`); await wait(`document.querySelector('h1').textContent === 'Friday, October 23'`, 'next day');
   ok('day view: the arrow steps to the next day', true);
