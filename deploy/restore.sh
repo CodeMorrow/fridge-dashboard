@@ -35,11 +35,14 @@ say "restoring $(wc -l <<<"$listing" | tr -d ' ') entries from $archive into $AP
 # Extract into a fresh root-owned folder, never over server/data (the service user can write it): tar, chown and chmod would follow links planted there.
 tmp=$(mktemp -d "$APP_DIR/server/.restore.XXXXXX")
 # The live data/ waits beside $tmp, never in it, while the restored copy takes its place: a stop between the two renames
-# (an error, Ctrl-C, a dropped ssh) puts it back instead of deleting it with $tmp.
+# (an error, Ctrl-C, a dropped ssh) puts it back instead of deleting it with $tmp. A kill -9 or power cut there leaves it in .restore.*.old.
 old="$tmp.old"
 cleanup() {
   rm -rf "$tmp"
-  if [ -d "$old" ] && [ ! -e "$APP_DIR/server/data" ]; then mv "$old" "$APP_DIR/server/data" && echo "ERROR: stopped part way; server/data is as it was before the restore" >&2; fi
+  [ -d "$old" ] || return 0
+  if [ -e "$APP_DIR/server/data" ]; then rm -rf "$old"   # the swap was done; only the old copy's removal was cut short
+  elif mv "$old" "$APP_DIR/server/data"; then echo "ERROR: stopped part way; server/data is as it was before the restore" >&2
+  else echo "ERROR: stopped part way; the data from before the restore is in $old: move it to $APP_DIR/server/data" >&2; fi
 }
 trap cleanup EXIT
 tar -xzf "$archive" -C "$tmp" --no-same-owner --no-same-permissions
