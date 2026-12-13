@@ -287,7 +287,7 @@ export function overlay(events) {
 }
 // `arrays` are the event lists on screen (as for removeEvent); `old` is the event being changed (none for an add).
 export async function saveEvent(method, body, arrays, old) {
-  let undo = null, held = null;
+  let undo = null, entry = null; // entry: this save's overlay (not the delete hold `held` above)
   if (body.scope !== 'all') {
     const ev = Object.assign({}, old, { title: body.title, allDay: body.allDay, start: body.start, end: body.end, saved: Date.now() });
     ev.calendarName = old ? body.to || old.calendarName : body.calendar;
@@ -307,7 +307,7 @@ export async function saveEvent(method, body, arrays, old) {
     });
     p.orig = prev ? prev.orig : taken; // the copies as the feed had them, before any of these edits
     pend.push(p);
-    held = p;
+    entry = p;
     undo = () => {
       // a later edit already replaced this one (each sends the whole event): nothing on screen to take back
       // or it was deleted meanwhile (removeEvent): the delete decides what shows
@@ -322,7 +322,7 @@ export async function saveEvent(method, body, arrays, old) {
     emit('local');
   }
   try { await write(() => req(method, '/api/events', body, EVENT_MS)); } catch (e) { if (undo) { undo(); forgetMonths(); emit('local'); } evFail(e, 'save ' + body.title, () => saveEvent(method, body, arrays, old), method === 'POST'); return; } // a month read meanwhile holds the failed event
-  if (held) held.at = Date.now(); // the wait for the feed (HOLD_MS) starts once Google has the change, however slow the save was
+  if (entry) entry.at = Date.now(); // the wait for the feed (HOLD_MS) starts once Google has the change, however slow the save was
   forgetMonths();
   toast('Saved ' + body.title);
 }

@@ -11,7 +11,7 @@ import { isGame, gameTag } from '../theme.js';
 const ROWS = 4;
 // shortcut: room is counted in half rows (an .nrow is 57px, an .nday date line about 27px); measure the DOM if either grows.
 const ROOM = 2 * (ROWS + 1);
-export function nextUp(d) {
+export function comingUp(d) {
   const today = keyOf(d), ev = S.st.calendar.events;
   const left = (bucketByDay(ev, today, today)[today] || []).filter((e) => e.allDay || new Date(e.end) > d);
   if (left.length) return { label: 'Next up · Later today', rows: (left.length <= ROWS ? left : left.slice(0, ROWS - 1)).map(evRow), more: left.length <= ROWS ? 0 : left.length - ROWS + 1 };
@@ -36,7 +36,7 @@ const stat = (label, value, grow) => h('div', { class: 'card', style: 'flex:' + 
 
 export function night() {
   const st = S.st, d = now(), p = parts(d), today = keyOf(d);
-  const nu = nextUp(d);
+  const nu = comingUp(d);
   const wx0 = weatherOf(st);
   const cur = wx0.current; // missing weather: dashes, not a crash
   const clear = cur.code <= 1;
