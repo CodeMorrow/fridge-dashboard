@@ -32,7 +32,7 @@ Rule for the whole phase: you are at the machine, we stop at the first surprise,
 1. `deploy/install-linux.sh`: Node 24 LTS, `fridge` user, `/opt/fridge-dashboard`, `npm ci`, web build, `npm prune --omit=dev`, systemd unit with `Restart=always`.
 2. `ufw`: SSH from the main network, dashboard port from the frame's network, SSH key login only.
 3. Nightly backup job.
-4. README section: reboot, restore, rotate secrets.
+4. Operations guide (`OPERATIONS.md`): reboot, restore, rotate secrets.
 
 ## F. After install
 1. `/api/health` answers from another machine; calendar, weather and Todoist show real data.

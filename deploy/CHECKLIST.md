@@ -17,7 +17,7 @@ Companion to `PREFLIGHT.md`. You are at the machine; stop at the first surprise;
 
 ## F. After install
 
-Install itself: `sudo deploy/install-linux.sh` from a checkout (add `SSH_ALLOW` and `APP_ALLOW` for the firewall; see README). Then fill in `/opt/fridge-dashboard/server/.env` (`sudoedit`), set `HOST` to the mini's LAN address (the default `127.0.0.1` answers only on the mini itself), restore logos (644), and `sudo systemctl restart fridge-dashboard`.
+Install itself: `sudo deploy/install-linux.sh` from a checkout (add `SSH_ALLOW` and `APP_ALLOW` for the firewall; see `OPERATIONS.md`). Then fill in `/opt/fridge-dashboard/server/.env` (`sudoedit`), set `HOST` to the mini's LAN address (the default `127.0.0.1` answers only on the mini itself), restore logos (644), and `sudo systemctl restart fridge-dashboard`.
 
 - [ ] **1. Health from another machine.** `curl http://<mini>:<port>/api/health`. Each source should read `ok` (not `down`, `stale` or `mock`). Open the page: calendar, weather and Todoist show real data. Allow a minute after a restart.
 - [ ] **1b. Sandbox.** The unit blocks some system calls (`SystemCallFilter`, set in `deploy/install-linux.sh`) and restricts a few other things. A blocked call fails with EPERM. On a default Ubuntu 26.04 nothing logs the denial (systemd, the kernel and journald's audit collection are all silent; checked in a VM), so a clean journal proves little. It usually shows as a source stuck at `down` or `stale`, and Node can abort on some failures, so a crash is possible too.
