@@ -33,11 +33,14 @@ jobs:
           shellcheck deploy/*.sh tools/frame/*.sh
           grep -q "NODE_VERSION:-v$(cat .nvmrc)}" deploy/install-linux.sh
           sha=$(sed -n 's/^NODE_SHA256="${NODE_SHA256:-\([0-9a-f]\{64\}\)}".*/\1/p' deploy/install-linux.sh)
-          # a wrong pin fails; nodejs.org not answering only warns, so an outage there does not turn every PR red
-          if sums=$(curl -fsSL --retry 2 "https://nodejs.org/dist/v$(cat .nvmrc)/SHASUMS256.txt"); then
-            grep -qx "$sha  node-v$(cat .nvmrc)-linux-x64.tar.xz" <<<"$sums"
+          # a wrong pin or a version nodejs.org doesn't have (404) fails; nodejs.org not answering only warns, so an outage there does not turn every PR red
+          code=$(curl -sSL --retry 2 --max-time 20 -o sums.txt -w '%{http_code}' "https://nodejs.org/dist/v$(cat .nvmrc)/SHASUMS256.txt") || code=000
+          if [ "$code" = 200 ]; then
+            grep -qx "$sha  node-v$(cat .nvmrc)-linux-x64.tar.xz" sums.txt
+          elif [ "$code" = 404 ]; then
+            echo "::error::nodejs.org has no v$(cat .nvmrc) (.nvmrc)"; exit 1
           else
-            echo "::warning::nodejs.org did not answer: the Node checksum in deploy/install-linux.sh was not checked"
+            echo "::warning::nodejs.org did not answer ($code): the Node checksum in deploy/install-linux.sh was not checked"
           fi
       - run: npm ci
       - run: npm test
