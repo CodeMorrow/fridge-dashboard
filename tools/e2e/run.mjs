@@ -414,6 +414,8 @@ try {
   await open('/?view=home');
   ok('weather only, 9 h old: the pill names it, only the temperatures fade, events and lists stay', (await ev(`(() => { const t = document.querySelector('.hdr .warnp .t'); return !!t && /^Weather out of date · updated /.test(t.textContent) && !document.querySelector('.oldmsg') && !!document.querySelector('.screen.wold')
     && getComputedStyle(document.querySelector('.icp')).opacity === '0.35' && getComputedStyle(document.querySelector('.week')).opacity === '1'; })()`)));
+  await open('/?view=forecast');
+  ok('forecast: weather 9 h old says so in the header and fades the pictures, as home does', (await ev(`!!document.querySelector('.screen.wold') && [...document.querySelectorAll('.hdr .stale')].some((x) => /^Weather/.test(x.textContent)) && getComputedStyle(document.querySelector('.icp')).opacity === '0.35'`)));
   await unpatch();
   // calendar not loading: no view may read as a free week
   await patchState((body) => { body.down = { calendar: true }; body.stale = Object.assign({}, body.stale, { calendar: true }); body.calendar = Object.assign({}, body.calendar, { events: [] }); });
@@ -453,7 +455,7 @@ try {
   // ---------- data the page doesn't expect: the state without any weather section must not blank a screen
   await patchState((body) => { delete body.weather; });
   await open('/?view=forecast');
-  ok('forecast: without weather data it shows a page, not a blank screen', (await ev(`!!document.querySelector('h1') && document.querySelector('h1').textContent === 'Forecast' && document.body.textContent.includes('No more hourly data')`)));
+  ok('forecast: without weather data it shows a page, not a blank screen', (await ev(`!!document.querySelector('h1') && document.querySelector('h1').textContent === 'Forecast' && document.body.textContent.includes("The weather isn't loading right now") && document.body.textContent.includes('No hourly weather right now')`)));
   await open('/?theme=dark&view=night');
   ok('night: without weather data it shows dashes, not a blank screen', (await ev(`!!document.querySelector('.bigclock') && document.body.textContent.includes('–')`)));
   await open('/?view=home');
