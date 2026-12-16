@@ -13,7 +13,8 @@ export function go(view, params) {
 // A sheet grows out of the spot just tapped (CSS .scrim > .in); one sheet replacing another keeps the backdrop still (.swap).
 export function openSheet(el) {
   const swap = !!N.sheetEl;
-  if (!swap) N.opener = document.activeElement; // a swap keeps the first opener: the old sheet's button is about to go
+  const a = document.activeElement; // a swap keeps the first opener: the old sheet's button is about to go. Nothing focused: the page
+  if (!swap && a && a !== document.body) N.opener = a; // just redrew (back from the keyboard), so the last opener stands
   closeSheet(false);
   // role on the scrim: form sheets redraw by replacing the .sheet inside it. No aria-modal: it would hide the toasts (outside the scrim) from a screen reader.
   const title = el.querySelector('h2'); // named by its heading, so TalkBack says more than "dialog"
@@ -33,6 +34,9 @@ export function openSheet(el) {
 export function closeSheet(refocus = true) {
   if (!N.sheetEl) return;
   N.sheetEl.remove(); N.sheetEl = null;
-  if (refocus && N.opener && N.opener.isConnected) N.opener.focus(); // back to the button that opened it, if a redraw has not replaced it
-  if (refocus) N.opener = null;
+  const o = refocus && N.opener;
+  if (!o) return;
+  // back to the button that opened it; if a redraw replaced it, to its twin (same kind, class and text)
+  const twin = o.isConnected ? o : [...document.querySelectorAll(o.tagName)].find((x) => x.className === o.className && x.textContent === o.textContent);
+  if (twin) twin.focus();
 }

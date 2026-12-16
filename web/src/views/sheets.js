@@ -69,7 +69,7 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
     }
   }
   let scrim;
-  const redraw = () => scrim.replaceChild(build(), scrim.firstChild);
+  const redraw = () => { scrim.replaceChild(build(), scrim.firstChild); scrim.focus(); }; // the tapped chip is gone: keep focus in the sheet
   const set = (f) => () => { f(); redraw(); };
   const here = { view: N.view, params: N.params };
   const again = (x) => { go(here.view, here.params); eventForm(k, ev, x, done, cancel, arrays); };
@@ -141,7 +141,7 @@ export function dinnerSheet(k, draft, back) {
   const old = (S.st.dinner.week || {})[k] || '';
   const d = draft || { name: old };
   let scrim;
-  const redraw = () => scrim.replaceChild(build(), scrim.firstChild);
+  const redraw = () => { scrim.replaceChild(build(), scrim.firstChild); scrim.focus(); }; // the tapped chip is gone: keep focus in the sheet
   back = back || closeSheet;
   function build() {
     const here = { view: N.view, params: N.params };
@@ -179,7 +179,7 @@ export function editSheet(list, id, draft) {
   const secs = S.st.lists[list].sections || [];
   const todo = list === 'todos';
   let scrim;
-  const redraw = () => scrim.replaceChild(build(), scrim.firstChild);
+  const redraw = () => { scrim.replaceChild(build(), scrim.firstChild); scrim.focus(); }; // the tapped chip is gone: keep focus in the sheet
 
   function build() {
     const today = keyOf(now());
