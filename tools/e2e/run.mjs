@@ -415,7 +415,12 @@ try {
   ok('weather only, 9 h old: the pill names it, only the temperatures fade, events and lists stay', (await ev(`(() => { const t = document.querySelector('.hdr .warnp .t'); return !!t && /^Weather out of date · updated /.test(t.textContent) && !document.querySelector('.oldmsg') && !!document.querySelector('.screen.wold')
     && getComputedStyle(document.querySelector('.icp')).opacity === '0.35' && getComputedStyle(document.querySelector('.week')).opacity === '1'; })()`)));
   await open('/?view=forecast');
-  ok('forecast: weather 9 h old says so in the header and fades the pictures, as home does', (await ev(`!!document.querySelector('.screen.wold') && [...document.querySelectorAll('.hdr .stale')].some((x) => /^Weather/.test(x.textContent)) && getComputedStyle(document.querySelector('.icp')).opacity === '0.35'`)));
+  ok('forecast: weather 9 h old says so in the header and fades the pictures, as home does', (await ev(`(() => { const t = document.querySelector('.hdr .warnp .t'); return !!document.querySelector('.screen.wold') && !!t && /^Weather out of date/.test(t.textContent) && getComputedStyle(document.querySelector('.icp')).opacity === '0.35'; })()`)));
+  ok('forecast: weather merely old does not say it isn\'t loading', (await ev(`!document.body.textContent.includes("isn't loading")`)));
+  await unpatch();
+  await patchState((body) => { body.down = { calendar: true }; body.stale = Object.assign({}, body.stale, { calendar: true, weather: true }); body.asOf = Object.assign({}, body.asOf, { weather: new Date(Date.parse(body.now) - 9 * 36e5).toISOString() }); });
+  await open('/?view=forecast');
+  ok('forecast: calendar down + weather old shows "2 problems" and the clock stays in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), t = hd.querySelector('.warnp .t'), c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(); return !!t && t.textContent === '2 problems' && hd.scrollWidth <= hd.clientWidth && c.right <= r.right && c.top >= r.top && c.bottom <= r.bottom; })()`)));
   await unpatch();
   // calendar not loading: no view may read as a free week
   await patchState((body) => { body.down = { calendar: true }; body.stale = Object.assign({}, body.stale, { calendar: true }); body.calendar = Object.assign({}, body.calendar, { events: [] }); });
@@ -448,6 +453,10 @@ try {
   await open('/?theme=dark&view=night&now=2027-03-09T21:30'); // far from the sample week: nothing in the next three days
   ok('night: three empty days make one "Nothing planned" line in a card that shrinks to fit', (await ev(`(() => { const c = [...document.querySelectorAll('.night .card')].find((x) => /Coming up/.test(x.textContent)); return !!c && !c.classList.contains('grow') && /Nothing planned/.test(c.textContent) && /through Friday, March 12/.test(c.textContent) && !c.querySelector('.nday'); })()`)));
 
+  await patchState((body) => { const t = new Date(Date.parse(body.now) - 30 * 36e5).toISOString(); body.stale = Object.assign({}, body.stale, { calendar: true, lists: true }); body.asOf = Object.assign({}, body.asOf, { calendar: t, lists: t }); });
+  await open('/?view=forecast');
+  ok('forecast: one long note ends in "…" left of the clock, and the clock stays in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), t = hd.querySelector('.warnp .t'), p = hd.querySelector('.warnp').getBoundingClientRect(), c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(); return !!t && /^Calendar and lists out of date/.test(t.textContent) && t.scrollWidth > t.clientWidth && getComputedStyle(t).textOverflow === 'ellipsis' && p.right <= c.left && hd.scrollWidth <= hd.clientWidth && c.right <= r.right; })()`)));
+  await unpatch();
   await open('/?view=forecast&season=christmas');
   ok('forecast: the place name comes from the display profile', (await ev(`[...document.querySelectorAll('.hdr .mu')].some((e) => e.textContent === 'Omaha, NE')`)));
   ok('forecast: in a holiday theme the weather icons keep plain colors and the bars take the accent', (await ev(`(() => { const st = getComputedStyle(document.getElementById('stage')), ac = document.createElement('i'); ac.style.color = st.getPropertyValue('--ac'); document.body.appendChild(ac); const a = getComputedStyle(ac).color; ac.remove(); const ic = getComputedStyle(document.querySelector('.frow .icp')).color, hr = getComputedStyle(document.querySelector('.hrow > span')).color, fill = getComputedStyle(document.querySelector('.fill')).backgroundColor; return ic === st.color && hr === st.color && fill === a && ic !== a; })()`)));
