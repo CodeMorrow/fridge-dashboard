@@ -1,12 +1,9 @@
 name: CI
 
-# docs-only changes skip CI: private-repo Actions minutes are capped
 on:
   pull_request:
-    paths-ignore: ['**.md']
   push:
     branches: [main]
-    paths-ignore: ['**.md']
 
 permissions:
   contents: read
@@ -61,7 +58,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0   # the scan reads the PR's or push's commit range; it needs those commits present
-      # Scans only the commits in the PR or push, not history already on main. Red does not block a merge (no branch protection on this plan).
+      # Scans only the commits in the PR or push, not history already on main. Required on main: red blocks the merge.
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
