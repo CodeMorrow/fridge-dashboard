@@ -454,8 +454,8 @@ try {
   ok('night: three empty days make one "Nothing planned" line in a card that shrinks to fit', (await ev(`(() => { const c = [...document.querySelectorAll('.night .card')].find((x) => /Coming up/.test(x.textContent)); return !!c && !c.classList.contains('grow') && /Nothing planned/.test(c.textContent) && /through Friday, March 12/.test(c.textContent) && !c.querySelector('.nday'); })()`)));
 
   await patchState((body) => { const t = new Date(Date.parse(body.now) - 30 * 36e5).toISOString(); body.stale = Object.assign({}, body.stale, { calendar: true, lists: true }); body.asOf = Object.assign({}, body.asOf, { calendar: t, lists: t }); });
-  await open('/?view=forecast&season=christmas');
-  ok('forecast: one long note ends in "…" and the clock stays in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), t = hd.querySelector('.warnp .t'), c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(); return !!t && /^Calendar and lists out of date/.test(t.textContent) && t.scrollWidth > t.clientWidth && hd.scrollWidth <= hd.clientWidth && c.right <= r.right; })()`)));
+  await open('/?view=forecast');
+  ok('forecast: one long note ends in "…" left of the clock, and the clock stays in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), t = hd.querySelector('.warnp .t'), p = hd.querySelector('.warnp').getBoundingClientRect(), c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(); return !!t && /^Calendar and lists out of date/.test(t.textContent) && t.scrollWidth > t.clientWidth && getComputedStyle(t).textOverflow === 'ellipsis' && p.right <= c.left && hd.scrollWidth <= hd.clientWidth && c.right <= r.right; })()`)));
   await unpatch();
   await open('/?view=forecast&season=christmas');
   ok('forecast: the place name comes from the display profile', (await ev(`[...document.querySelectorAll('.hdr .mu')].some((e) => e.textContent === 'Omaha, NE')`)));
