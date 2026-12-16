@@ -422,6 +422,14 @@ try {
   await open('/?view=forecast');
   ok('forecast: calendar down + weather old shows "2 problems" and the clock stays in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), t = hd.querySelector('.warnp .t'), c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(); return !!t && t.textContent === '2 problems' && hd.scrollWidth <= hd.clientWidth && c.right <= r.right && c.top >= r.top && c.bottom <= r.bottom; })()`)));
   await unpatch();
+  await patchState((body) => { body.down = { calendar: true }; body.stale = Object.assign({}, body.stale, { calendar: true, lists: true }); body.asOf = Object.assign({}, body.asOf, { lists: new Date(Date.parse(body.now) - 30 * 36e5).toISOString() }); });
+  const listFits = `(() => { const hd = document.querySelector('.hdr'), t = hd.querySelector('.warnp .t'), c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(), n = hd.querySelector('h1 + .mu');
+    return !!t && t.textContent === '2 problems' && !hd.querySelector('.stale') && hd.scrollWidth <= hd.clientWidth && c.right <= r.right && c.top >= r.top && c.bottom <= r.bottom && n.getBoundingClientRect().height < 40; })()`; // count on one line
+  for (const q of ['groceries', 'groceries&layout=columns', 'todos']) {
+    await open('/?view=list&list=' + q);
+    ok('list ' + q + ': calendar down + lists old shows "2 problems", the count on one line and the clock in the header', (await ev(listFits)));
+  }
+  await unpatch();
   // calendar not loading: no view may read as a free week
   await patchState((body) => { body.down = { calendar: true }; body.stale = Object.assign({}, body.stale, { calendar: true }); body.calendar = Object.assign({}, body.calendar, { events: [] }); });
   const calNote = `[...document.querySelectorAll('.hdr .stale')].some((s) => s.textContent === 'Calendar not loading')`;
