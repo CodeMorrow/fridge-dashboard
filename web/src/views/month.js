@@ -56,7 +56,9 @@ export function month() {
       h('h1', { style: 'margin:0 12px 0 16px' }, MONTHS_LONG[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4)),
       roundBtn('left', 'Previous month', go2(-1)),
       roundBtn('right', 'Next month', go2(1)),
-      pill(null, 'Today', () => { const t = keyOf(now()); go('day', { k: t, from: ym === t.slice(0, 7) ? params : { ym: t.slice(0, 7) } }); }), // read the clock at the tap: this view can stay open past midnight
+      ym === today.slice(0, 7) // on another month the pill goes back to this one; read the clock at the tap: this view can stay open past midnight
+        ? pill(null, 'Today', () => { const t = keyOf(now()); go('day', { k: t, from: ym === t.slice(0, 7) ? params : { ym: t.slice(0, 7) } }); })
+        : pill(null, 'This month', () => go('month', { ym: keyOf(now()).slice(0, 7) })),
       h('div', { class: 'grow' }),
       params.failed ? h('span', { class: 'stale' }, "Couldn't load events") : calDown() && h('span', { class: 'stale' }, 'Calendar not loading'), // an empty month is not a free month
       clock()),

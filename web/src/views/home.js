@@ -47,7 +47,7 @@ function dayCard(k, i, w, g, evs, kick) {
   // team logos are stickers on the header's top-left corner; with two games the first (priority) team sits in front
   return h('div', { class: 'card day' + (tint ? ' game' : ''), style: tint ? gameStyle(g) : null },
     g.length > 1 && gameLogo(g[1], 'stk lo'), g.length > 0 && gameLogo(g[0], 'stk' + (g.length > 1 ? ' two' : '')),
-    h('button', { class: 'btn hd' + (i === 0 ? ' today' : '') + (tint ? ' game' : '') + (tint && g.length > 1 ? ' split' : ''), type: 'button', onclick: () => go('forecast') },
+    h('button', { class: 'btn hd' + (i === 0 ? ' today' : '') + (tint ? ' game' : '') + (tint && g.length > 1 ? ' split' : ''), type: 'button', onclick: () => go('day', { k }) }, // the whole card opens the day; the forecast is the 10-day button
       h('div', { class: 'dn' }, i === 0 && 'Today ', i === 0 && h('span', { 'aria-hidden': 'true' }, '· '), dayLabel(k)), // the dot is hidden from screen readers. Named in words too: on a game week the team colors outshine the blue (a sticker may overlap it: owner's call)
       w ? h('div', { class: 'icp' }, wico(dayIcon(w), 28), h('div', { class: 'tp' }, deg(w.hi) + ' ', h('span', null, deg(w.lo))), wico(nightIcon(w), 28)) // one line: day icon, high, low, night icon
         : h('div', { class: 'icp' }, h('div', { class: 'tp' }, '–'))),
