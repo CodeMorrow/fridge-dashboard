@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { parseIcs, expand, calendarSource, resetLogOnce } from '../src/adapters/calendar-ics.js';
 import { normalize, wmoText } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
-import { parseIcalUrls, parseTeams, teamFeeds, num, contact } from '../src/config.js';
+import { parseIcalUrls, parseTeams, teamFeeds, num, contact, placeName } from '../src/config.js';
 import { dayStart, keyOf, addKey, wallToUtc, zoneFor, knownZone } from '../src/tz.js';
 import { createData, foldShared } from '../src/data.js';
 import { resetProblemLog, logProblem, logOk } from '../src/log.js';
@@ -500,6 +500,15 @@ test('config: NWS_CONTACT is optional, trimmed, and refused if it could break th
   assert.equal(contact(' me@example.com '), 'me@example.com');
   assert.throws(() => contact('me@example.com\r\nX-Evil: 1'), /Bad NWS_CONTACT/);
   assert.throws(() => contact('x'.repeat(101)), /Bad NWS_CONTACT/);
+});
+
+test('config: PLACE is optional, trimmed, and refused if it has line breaks or runs long', () => {
+  assert.equal(placeName(undefined), undefined);
+  assert.equal(placeName('  '), undefined);
+  assert.equal(placeName(' Springfield, ST '), 'Springfield, ST');
+  assert.equal(placeName('Saint-Étienne'), 'Saint-Étienne');
+  assert.throws(() => placeName('A\nB'), /Bad PLACE/);
+  assert.throws(() => placeName('x'.repeat(61)), /Bad PLACE/);
 });
 
 test('config: ICAL_URLS parsing', () => {

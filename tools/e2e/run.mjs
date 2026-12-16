@@ -20,7 +20,7 @@ const ok = (name, cond, extra = '') => { console.log((cond ? 'PASS ' : 'FAIL ') 
 let died = ''; // set when the server or Chrome exits early, so waits fail fast
 async function until(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (died) throw new Error(died); try { const v = await fn(); if (v) return v; } catch {} await sleep(100); } throw new Error('timed out waiting for ' + what); }
 
-procs.push(spawn('node', ['server/src/index.js'], { env: { ...process.env, NODE_ENV: 'test', PORT: String(SERVER_PORT), WRITE_LIMIT: '1000' } /* one fast scripted client makes far more changes a minute than a person */, stdio: ['ignore', 'ignore', 'pipe'] }));
+procs.push(spawn('node', ['server/src/index.js'], { env: { ...process.env, NODE_ENV: 'test', PORT: String(SERVER_PORT), PLACE: 'Springfield, ST', WRITE_LIMIT: '1000' } /* one fast scripted client makes far more changes a minute than a person */, stdio: ['ignore', 'ignore', 'pipe'] }));
 let serverLog = ''; procs[0].stderr.on('data', (c) => { serverLog += c; }); // logProblem lines: page errors must reach them
 // CHROME_ARGS adds flags (CI uses --no-sandbox, which Chrome needs when it can't create its sandbox).
 const extra = (process.env.CHROME_ARGS || '').split(' ').filter(Boolean);
@@ -458,7 +458,7 @@ try {
   ok('forecast: one long note ends in "…" left of the clock, and the clock stays in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), t = hd.querySelector('.warnp .t'), p = hd.querySelector('.warnp').getBoundingClientRect(), c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(); return !!t && /^Calendar and lists out of date/.test(t.textContent) && t.scrollWidth > t.clientWidth && getComputedStyle(t).textOverflow === 'ellipsis' && p.right <= c.left && hd.scrollWidth <= hd.clientWidth && c.right <= r.right; })()`)));
   await unpatch();
   await open('/?view=forecast&season=christmas');
-  ok('forecast: the place name comes from the display profile', (await ev(`[...document.querySelectorAll('.hdr .mu')].some((e) => e.textContent === 'Omaha, NE')`)));
+  ok('forecast: the place name comes from PLACE in .env', (await ev(`[...document.querySelectorAll('.hdr .mu')].some((e) => e.textContent === 'Springfield, ST')`)));
   ok('forecast: in a holiday theme the weather icons keep plain colors and the bars take the accent', (await ev(`(() => { const st = getComputedStyle(document.getElementById('stage')), ac = document.createElement('i'); ac.style.color = st.getPropertyValue('--ac'); document.body.appendChild(ac); const a = getComputedStyle(ac).color; ac.remove(); const ic = getComputedStyle(document.querySelector('.frow .icp')).color, hr = getComputedStyle(document.querySelector('.hrow > span')).color, fill = getComputedStyle(document.querySelector('.fill')).backgroundColor; return ic === st.color && hr === st.color && fill === a && ic !== a; })()`)));
 
   // ---------- data the page doesn't expect: the state without any weather section must not blank a screen
