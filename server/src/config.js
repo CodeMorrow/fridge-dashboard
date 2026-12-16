@@ -119,7 +119,7 @@ const coord = (key, max) => {
 // PLACE: shown on the forecast screen as text; plain characters, short.
 export const placeName = (raw) => {
   const v = raw?.trim();
-  if (v && !/^[^\x00-\x1f\x7f]{1,60}$/.test(v)) throw new Error('Bad PLACE: use up to 60 plain characters, e.g. "Your Town, ST"');
+  if (v && !/^[^\p{C}\p{Zl}\p{Zp}]{1,60}$/u.test(v)) throw new Error('Bad PLACE: use up to 60 plain characters, e.g. "Your Town, ST"');
   return v || undefined;
 };
 
