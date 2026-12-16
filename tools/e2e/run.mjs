@@ -422,6 +422,14 @@ try {
   await open('/?view=forecast');
   ok('forecast: calendar down + weather old shows "2 problems" and the clock stays in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), t = hd.querySelector('.warnp .t'), c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(); return !!t && t.textContent === '2 problems' && hd.scrollWidth <= hd.clientWidth && c.right <= r.right && c.top >= r.top && c.bottom <= r.bottom; })()`)));
   await unpatch();
+  await patchState((body) => { body.down = { calendar: true }; body.stale = Object.assign({}, body.stale, { calendar: true, lists: true }); body.asOf = Object.assign({}, body.asOf, { lists: new Date(Date.parse(body.now) - 30 * 36e5).toISOString() }); });
+  const listFits = `(() => { const hd = document.querySelector('.hdr'), t = hd.querySelector('.warnp .t'), c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(), n = hd.querySelector('h1 + .mu');
+    return !!t && t.textContent === '2 problems' && !hd.querySelector('.stale') && hd.scrollWidth <= hd.clientWidth && c.right <= r.right && c.top >= r.top && c.bottom <= r.bottom && n.getBoundingClientRect().height < 36; })()`; // count on one line (one 20px line is ~24 px, two ~48)
+  for (const q of ['groceries', 'groceries&layout=columns', 'todos']) {
+    await open('/?view=list&list=' + q);
+    ok('list ' + q + ': calendar down + lists old shows "2 problems", the count on one line and the clock in the header', (await ev(listFits)));
+  }
+  await unpatch();
   // calendar not loading: no view may read as a free week
   await patchState((body) => { body.down = { calendar: true }; body.stale = Object.assign({}, body.stale, { calendar: true }); body.calendar = Object.assign({}, body.calendar, { events: [] }); });
   const calNote = `[...document.querySelectorAll('.hdr .stale')].some((s) => s.textContent === 'Calendar not loading')`;
@@ -436,6 +444,12 @@ try {
   await open('/?view=home&season=christmas');
   ok('a note too long for the header ends in "…" inside its slot and keeps its "›"', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'), t = p && p.querySelector('.t'); if (!t) return false;
     const r = p.getBoundingClientRect(), c = p.lastChild.getBoundingClientRect(); return t.scrollWidth > t.clientWidth && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && p.lastChild.textContent === '›' && c.right <= r.right; })()`)));
+  for (const q of ['groceries', 'groceries&layout=columns', 'todos']) {
+    await open('/?view=list&list=' + q);
+    ok('list ' + q + ': one long note fits in the pill ("…" if too long) with its "›", the count on one line and the clock in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), p = hd.querySelector('.warnp'), t = p && p.querySelector('.t'); if (!t) return false;
+      const r = p.getBoundingClientRect(), c = hd.querySelector('.clock').getBoundingClientRect(), h = hd.getBoundingClientRect(), n = hd.querySelector('h1 + .mu');
+      return /^Calendar and lists out of date/.test(t.textContent) && p.lastChild.textContent === '›' && p.lastChild.getBoundingClientRect().right <= r.right && n.getBoundingClientRect().height < 36 && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && hd.scrollWidth <= hd.clientWidth && c.right <= h.right; })()`)));
+  }
   await unpatch();
   await open('/?view=home');
   ok('too old: fresh data, no fade', (await ev(`!!document.querySelector('.week') && !document.querySelector('.screen.old')`)));

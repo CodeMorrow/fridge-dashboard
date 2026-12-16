@@ -1,8 +1,8 @@
 import { h, keyOf, addKey, toast } from '../util.js';
 import { S, now, setChecked, addItem } from '../store.js';
 import { N, go } from '../nav.js';
-import { ico, clock, pill, chip, box, openItems, sortedOpen, doneItems, sectionsOf, dueLabel, staleNote } from './shared.js';
-import { editSheet } from './sheets.js';
+import { ico, clock, pill, chip, box, openItems, sortedOpen, doneItems, sectionsOf, dueLabel } from './shared.js';
+import { editSheet, problemsPill } from './sheets.js';
 
 const FILTERS = [['all', 'All'], ['today', 'Today'], ['week', 'This week']];
 
@@ -135,8 +135,7 @@ export function list() {
       pill('left', 'Back', () => go('home')),
       h('h1', { style: 'margin:0 12px 0 16px' }, title),
       h('span', { class: 'mu', style: 'font-size:20px' }, total + (todo ? ' open' : ' left') + (!done.length ? '' : ' · ' + done.length + (todo ? ' done today' : ' checked today'))),
-      h('div', { class: 'grow' }),
-      staleNote(),
+      h('div', { class: 'grow hs', style: 'overflow:hidden;justify-content:flex-end;margin-left:16px' }, problemsPill()), // as on home: a long note ends in "…" here, so the clock keeps its place
       layout === 'columns' && pill('plus', todo ? 'Add to-do' : 'Add item', () => addTo(sec)),
       clock()),
     main);
