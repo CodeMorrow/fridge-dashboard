@@ -102,7 +102,11 @@ rsync -a --include /server/.env.example --exclude '.env.*' --exclude '*.tar.gz' 
   --exclude /.git --exclude /node_modules --exclude .env --exclude /backups --exclude /design --exclude /web/dist \
   --exclude /tools/frame/backups --exclude '*.dump' --exclude '*.img' --exclude '*.bin' "$SRC/" "$stage/"
 # --ignore-scripts: no package's install script runs as root (esbuild's only checks its binary, which comes from @esbuild/linux-x64).
-(cd "$stage" && npm ci --ignore-scripts --no-audit --no-fund && npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund)
+# The build runs as nobody, so no dependency's code (vite, esbuild, a plugin) ever runs as root; its HOME and npm cache live in the stage.
+chown -R nobody:nogroup "$stage"
+runuser -u nobody -- env HOME="$stage/.npm-home" npm_config_cache="$stage/.npm-home/cache" sh -c \
+  'cd "$1" && npm ci --ignore-scripts --no-audit --no-fund && npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund' sh "$stage"
+rm -rf "$stage/.npm-home"; chown -R root:root "$stage"   # back to root before anything else reads it
 # $PREV holds the last version that passed the health check (code only: KEEP leaves out .env, dinners and logos), refreshed
 # below after a good deploy, so a re-run after a failed rollback can't overwrite it with a broken tree. None yet: save the running one.
 if [ ! -f "$PREV/.complete" ] && [ -f "$APP_DIR/package.json" ]; then
