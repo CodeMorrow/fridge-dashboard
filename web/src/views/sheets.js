@@ -19,7 +19,10 @@ export const repeatChoices = (ev, toOther, day) => ({ one: !toOther, all: day ==
 // and bring back its deleted days, so the "all" choice warns when this differs from the event's own (d.t0).
 export const timeKey = (d) => (d.allDay ? 'day' + d.len : d.s + '-' + d.e);
 
-// What to do about each problem (home's red pill). The notes come from staleText() and the server's attention(); matched by how they start.
+// rebuilds an open sheet's card; the tapped chip is gone, so focus stays in the sheet
+const redrawIn = (scrim, build) => { scrim.replaceChild(build(), scrim.firstChild); scrim.focus(); };
+
+// What to do about each problem (the red pill on home and forecast). The notes come from staleText() and the server's attention(); matched by how they start.
 // Written for the family, not the owner: no mini, server or file names (the owner's fix steps are in deploy/OPERATIONS.md and deploy/CHECKLIST.md).
 const FIXES = [[/^Offline|out of date ·/i, "The screen shows the last good data and catches up on its own. If it's still like this tomorrow, tell John."],
   [/^Calendar not loading/, "The calendar can't be read right now, so a day may look free when it isn't. Check your phone. If it's still like this tomorrow, tell John."],
@@ -27,8 +30,6 @@ const FIXES = [[/^Offline|out of date ·/i, "The screen shows the last good data
   [/^Can't add or change events/, 'Use the calendar app on your phone for now. Tell John.'], // server attention(): Google sign-in expired
   [/^Lists may be behind/, 'Something checked off on one may not show on the other yet. Tell John.'], // Todoist refused the token
   [/^The nightly backup/, 'Nothing is lost. Tell John.']];
-// rebuilds an open sheet's card; the tapped chip is gone, so focus stays in the sheet
-const redrawIn = (scrim, build) => { scrim.replaceChild(build(), scrim.firstChild); scrim.focus(); };
 
 // One red pill for whatever is wrong: the note itself when there is one, a count when there are more; a tap lists them with what to do.
 export function problemsPill() {
