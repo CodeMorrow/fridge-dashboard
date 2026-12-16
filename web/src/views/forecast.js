@@ -2,7 +2,8 @@ import { h, keyOf, dayLabel, deg, pad, parts } from '../util.js';
 import { wx, wxNight, dayIcon, nightIcon, wxText } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
-import { ico, wico, clock, pill, staleNote, weatherOld } from './shared.js';
+import { ico, wico, clock, pill, weatherOld } from './shared.js';
+import { problemsPill } from './home.js';
 
 const hourLabel = (t) => { const hr = +t.slice(11, 13); return (hr % 12 || 12) + (hr < 12 ? ' AM' : ' PM'); };
 
@@ -27,7 +28,7 @@ export function forecast() {
       h('h1', { style: 'margin:0 12px 0 16px' }, w.daily.length ? w.daily.length + '-day forecast' : 'Forecast'),
       typeof S.profile.place === 'string' && h('span', { class: 'mu', style: 'font-size:20px' }, S.profile.place), // displays.json: where LAT/LON point
       h('div', { class: 'grow' }),
-      staleNote(),
+      problemsPill(),
       clock()),
     h('div', { class: 'hs grow', style: '--g:16px;align-items:stretch;flex:1 1 0;min-height:0' },
       h('div', { class: 'card grow', style: 'padding:12px 16px' },

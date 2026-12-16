@@ -415,7 +415,12 @@ try {
   ok('weather only, 9 h old: the pill names it, only the temperatures fade, events and lists stay', (await ev(`(() => { const t = document.querySelector('.hdr .warnp .t'); return !!t && /^Weather out of date · updated /.test(t.textContent) && !document.querySelector('.oldmsg') && !!document.querySelector('.screen.wold')
     && getComputedStyle(document.querySelector('.icp')).opacity === '0.35' && getComputedStyle(document.querySelector('.week')).opacity === '1'; })()`)));
   await open('/?view=forecast');
-  ok('forecast: weather 9 h old says so in the header and fades the pictures, as home does', (await ev(`!!document.querySelector('.screen.wold') && [...document.querySelectorAll('.hdr .stale')].some((x) => /^Weather/.test(x.textContent)) && getComputedStyle(document.querySelector('.icp')).opacity === '0.35'`)));
+  ok('forecast: weather 9 h old says so in the header and fades the pictures, as home does', (await ev(`(() => { const t = document.querySelector('.hdr .warnp .t'); return !!document.querySelector('.screen.wold') && !!t && /^Weather out of date/.test(t.textContent) && getComputedStyle(document.querySelector('.icp')).opacity === '0.35'; })()`)));
+  ok('forecast: weather merely old does not say it isn\'t loading', (await ev(`!document.body.textContent.includes("isn't loading")`)));
+  await unpatch();
+  await patchState((body) => { body.down = { calendar: true }; body.stale = Object.assign({}, body.stale, { calendar: true, weather: true }); body.asOf = Object.assign({}, body.asOf, { weather: new Date(Date.parse(body.now) - 9 * 36e5).toISOString() }); });
+  await open('/?view=forecast');
+  ok('forecast: calendar down + weather old shows "2 problems" and the clock stays in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), t = hd.querySelector('.warnp .t'), c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(); return !!t && t.textContent === '2 problems' && hd.scrollWidth <= hd.clientWidth && c.right <= r.right && c.top >= r.top && c.bottom <= r.bottom; })()`)));
   await unpatch();
   // calendar not loading: no view may read as a free week
   await patchState((body) => { body.down = { calendar: true }; body.stale = Object.assign({}, body.stale, { calendar: true }); body.calendar = Object.assign({}, body.calendar, { events: [] }); });
