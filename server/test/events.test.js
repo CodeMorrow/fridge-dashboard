@@ -209,6 +209,23 @@ test('moving to another person: a failed move puts the patch back, so the event 
   assert.deepEqual([one.cal, one.summary], ['john@example.com', 'Dentist']);
 });
 
+test('moving to another person: if the put-back fails too, the edit stays, the error still offers Try again, and Try again finishes it', async () => {
+  const { f, store } = setup();
+  const real = f.fetch;
+  let patches = 0;
+  f.fetch = (u, i) => (String(u).includes('/move') || (i.method === 'PATCH' && ++patches === 2) ? Promise.resolve(json(503, { error: { message: 'Backend Error' } })) : real(u, i));
+  const g = createGcal({ clientId: 'c', clientSecret: 's', refreshToken: SECRET, fetchFn: (u, i) => f.fetch(u, i) });
+  const s2 = createGoogleEvents(g, new Map([['Family', CAL], ['John', 'john@example.com']]), ['Family', 'John']);
+  const ref = { calendar: 'Family', uid: 'one@google.com', rid: null };
+  const v = timed('2026-10-22T17:00:00.000Z', '2026-10-22T18:00:00.000Z', { calendar: 'John', title: 'Dentist 2' });
+  await assert.rejects(s2.update(ref, v), { status: 502 }); // 5xx: the page offers Try again
+  const one = f.events.find((e) => e.id === 'one');
+  assert.deepEqual([one.cal, one.summary], [CAL, 'Dentist 2']); // the put-back failed: the edit stayed on the old calendar
+  f.fetch = real;
+  await store.update(ref, v); // Try again
+  assert.deepEqual([one.cal, one.summary, Date.parse(one.start.dateTime)], ['john@example.com', 'Dentist 2', Date.parse('2026-10-22T17:00:00Z')]);
+});
+
 test('shared copies: every copy is tried on delete; one already gone is fine (mock)', async () => {
   const cal = { events: [{ id: 'a', title: 'X', calendarName: 'Family' }, { id: 'b', title: 'X', calendarName: 'John' }] };
   const m = createMockEvents(cal, ['Family', 'John']);

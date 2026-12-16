@@ -93,7 +93,8 @@ export function createGoogleEvents(g, ids, names, refresh = () => {}) {
       const undo = undoOn(ref.calendar);
       try { await g.patch(idOf(ref.calendar), ev.id, body); } catch (e) { e.undo = undo; throw e; }
       if (v.calendar === ref.calendar) return undo;
-      // a failed move puts the patch back, so "didn't answer, try again" is true: nothing changed (a move that landed anyway logs a 404 here)
+      // a failed move puts the patch back, so "didn't answer, try again" is true: nothing changed. If the put-back fails too, the edit
+      // stays on the old calendar; Try again then finishes it (the same patch, then the move). A move that landed anyway logs a 404 here.
       try { await g.move(idOf(ref.calendar), ev.id, idOf(v.calendar)); } catch (e) { await undo().catch((x) => logProblem('calendar undo after a failed move', x)); throw e; }
       return undoOn(v.calendar); // the event lives on the new calendar now
     }),
