@@ -259,8 +259,10 @@ try {
   const tevText = await ev(`document.querySelector('.tev').textContent`);
   await ev(`(() => { const t = document.querySelector('.tev'); t.focus(); t.click(); })()`); await wait(`!!document.querySelector('.sheet .kv')`, 'event sheet again');
   await clickText('Edit', '.sheet .act'); await wait(`document.querySelector('.sheet h2') && document.querySelector('.sheet h2').textContent === 'Edit event'`, 'event form');
-  await clickText('All day', '.sheet .chip2'); await clickText('All day', '.sheet .chip2');
-  ok('a tap inside a sheet keeps focus in the sheet', await ev(`!!document.activeElement.closest('.scrim')`));
+  const tapChip = () => ev(`(() => { const c = [...document.querySelectorAll('.sheet .chip2')].find((x) => x.textContent.trim() === 'All day'); c.focus(); c.click(); })()`); // focused first, as a real tap would
+  await tapChip();
+  ok('a tap inside a sheet keeps focus in the sheet', await ev(`document.activeElement === document.querySelector('.scrim')`));
+  await tapChip();
   await ev(`document.querySelector('.sheet .btn.input').click()`); await wait(`!!document.querySelector('.key.go')`, 'keyboard from the event form');
   await clickText('Done', '.key.go'); await wait(`document.querySelector('.sheet h2') && document.querySelector('.sheet h2').textContent === 'Edit event'`, 'event form after the keyboard');
   await clickText('Cancel', '.sheet .act'); await wait(`!!document.querySelector('.sheet .kv')`, 'event sheet after Cancel');
