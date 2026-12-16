@@ -460,11 +460,13 @@ try {
   await open('/?view=forecast&season=christmas');
   ok('forecast: the place name comes from the display profile', (await ev(`[...document.querySelectorAll('.hdr .mu')].some((e) => e.textContent === 'Omaha, NE')`)));
   ok('forecast: in a holiday theme the weather icons keep plain colors and the bars take the accent', (await ev(`(() => { const st = getComputedStyle(document.getElementById('stage')), ac = document.createElement('i'); ac.style.color = st.getPropertyValue('--ac'); document.body.appendChild(ac); const a = getComputedStyle(ac).color; ac.remove(); const ic = getComputedStyle(document.querySelector('.frow .icp')).color, hr = getComputedStyle(document.querySelector('.hrow > span')).color, fill = getComputedStyle(document.querySelector('.fill')).backgroundColor; return ic === st.color && hr === st.color && fill === a && ic !== a; })()`)));
+  ok('forecast: with weather, the weather source is credited', (await ev(`!!document.querySelector('.credit')`)));
 
   // ---------- data the page doesn't expect: the state without any weather section must not blank a screen
   await patchState((body) => { delete body.weather; });
   await open('/?view=forecast');
   ok('forecast: without weather data it shows a page, not a blank screen', (await ev(`!!document.querySelector('h1') && document.querySelector('h1').textContent === 'Forecast' && document.body.textContent.includes("The weather isn't loading right now") && document.body.textContent.includes('No hourly weather right now')`)));
+  ok('forecast: without weather data it says what to do if it lasts, and credits no weather source', (await ev(`document.body.textContent.includes("If it's still like this tomorrow, tell John.") && !document.querySelector('.credit')`)));
   await open('/?theme=dark&view=night');
   ok('night: without weather data it shows dashes, not a blank screen', (await ev(`!!document.querySelector('.bigclock') && document.body.textContent.includes('–')`)));
   await open('/?view=home');
