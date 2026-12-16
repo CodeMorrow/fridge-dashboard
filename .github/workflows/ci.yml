@@ -1,12 +1,9 @@
 name: CI
 
-# docs-only changes skip CI: private-repo Actions minutes are capped
 on:
   pull_request:
-    paths-ignore: ['**.md']
   push:
     branches: [main]
-    paths-ignore: ['**.md']
 
 permissions:
   contents: read
