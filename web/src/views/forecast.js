@@ -26,7 +26,7 @@ export function forecast() {
     h('div', { class: 'hdr' },
       pill('left', 'Back', () => go('home')),
       h('h1', { style: 'margin:0 12px 0 16px' }, w.daily.length ? w.daily.length + '-day forecast' : 'Forecast'),
-      typeof S.profile.place === 'string' && h('span', { class: 'mu', style: 'font-size:20px' }, S.profile.place), // displays.json: where LAT/LON point
+      typeof S.profile.place === 'string' && h('span', { class: 'mu', style: 'font-size:20px' }, S.profile.place), // PLACE in .env: where LAT/LON point
       h('div', { class: 'grow hs', style: 'overflow:hidden;justify-content:flex-end;margin-left:16px' }, problemsPill()), // as on home: a long note ends in "…" here, so the clock keeps its place
       clock()),
     h('div', { class: 'hs grow', style: '--g:16px;align-items:stretch;flex:1 1 0;min-height:0' },

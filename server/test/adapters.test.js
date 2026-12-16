@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { parseIcs, expand, calendarSource, resetLogOnce } from '../src/adapters/calendar-ics.js';
 import { normalize, wmoText } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
-import { parseIcalUrls, parseTeams, teamFeeds, num, contact } from '../src/config.js';
+import { parseIcalUrls, parseTeams, teamFeeds, num, contact, placeName } from '../src/config.js';
 import { dayStart, keyOf, addKey, wallToUtc, zoneFor, knownZone } from '../src/tz.js';
 import { createData, foldShared } from '../src/data.js';
 import { resetProblemLog, logProblem, logOk } from '../src/log.js';
@@ -502,6 +502,17 @@ test('config: NWS_CONTACT is optional, trimmed, and refused if it could break th
   assert.throws(() => contact('x'.repeat(101)), /Bad NWS_CONTACT/);
 });
 
+test('config: PLACE is optional, trimmed, and refused if it has line breaks or runs long', () => {
+  assert.equal(placeName(undefined), undefined);
+  assert.equal(placeName('  '), undefined);
+  assert.equal(placeName(' Springfield, ST '), 'Springfield, ST');
+  assert.equal(placeName('Saint-Étienne'), 'Saint-Étienne');
+  assert.throws(() => placeName('A\nB'), /Bad PLACE/);
+  assert.throws(() => placeName('x'.repeat(61)), /Bad PLACE/);
+  assert.throws(() => placeName('Town\u202Eevil'), /Bad PLACE/);
+  assert.throws(() => placeName('A\u2028B'), /Bad PLACE/); // bidi and zero-width controls could garble the header
+});
+
 test('config: ICAL_URLS parsing', () => {
   assert.deepEqual(parseIcalUrls('Family=https://x.test/a.ics?k=1, Partner=webcal://y.test/b.ics'), [{ name: 'Family', url: 'https://x.test/a.ics?k=1' }, { name: 'Partner', url: 'https://y.test/b.ics' }]);
   assert.deepEqual(parseIcalUrls(''), []);
@@ -600,10 +611,10 @@ test('ics: a feed with two VCALENDAR blocks keeps the events of both', () => {
 test('config: an empty or blank numeric env var uses the default, not 0', () => {
   for (const v of ['', '  ']) {
     process.env.TEST_NUM = v;
-    assert.equal(num('TEST_NUM', 41.26, -90, 90), 41.26);
+    assert.equal(num('TEST_NUM', 40.71, -90, 90), 40.71);
   }
   process.env.TEST_NUM = '12';
-  assert.equal(num('TEST_NUM', 41.26, -90, 90), 12);
+  assert.equal(num('TEST_NUM', 40.71, -90, 90), 12);
   delete process.env.TEST_NUM;
 });
 
@@ -662,7 +673,7 @@ test('nws: periods become dates, the overlay replaces only what NWS has, a failu
       daily: { time: ['2026-11-24'], weather_code: [3], temperature_2m_max: [60], temperature_2m_min: [40], precipitation_probability_max: [5], sunrise: ['2026-11-24T07:30'], sunset: ['2026-11-24T16:55'] } }));
   try {
     resetNws();
-    const r = await fetchWeather({ lat: 41.26, lon: -95.93 });
+    const r = await fetchWeather({ lat: 40.71, lon: -74.01 });
     assert.deepEqual([r.daily[0].hi, r.daily[0].icon, r.current.code], [60, undefined, 3]);
   } finally { globalThis.fetch = real; console.error = quiet; resetNws(); }
 });
@@ -682,18 +693,18 @@ test('nws: the fetch path looks the grid up once, only follows NWS URLs, and loo
   };
   try {
     resetNws();
-    const a = await fetchNws({ lat: 41.2565, lon: -95.9345 });
-    await fetchNws({ lat: 41.2565, lon: -95.9345 });
-    assert.equal(calls.filter((u) => u.includes('/points/41.26,-95.93')).length, 1); // 2 decimals (about 1 km), looked up once
+    const a = await fetchNws({ lat: 40.7128, lon: -74.0060 });
+    await fetchNws({ lat: 40.7128, lon: -74.0060 });
+    assert.equal(calls.filter((u) => u.includes('/points/40.71,-74.01')).length, 1); // 2 decimals (about 1 km), looked up once
     assert.deepEqual(a.daily['2026-11-24'], { lo: 26, nIcon: 'moon', pop: 0 }); // night only: no hi, no day icon; frost reads as a clear night
     assert.equal(a.daily['2026-11-25'].icon, 'sun');
     mode = 'fail';
-    await assert.rejects(fetchNws({ lat: 41.2565, lon: -95.9345 }), /HTTP 500/);
+    await assert.rejects(fetchNws({ lat: 40.7128, lon: -74.0060 }), /HTTP 500/);
     mode = 'ok'; calls.length = 0;
-    await fetchNws({ lat: 41.2565, lon: -95.9345 });
+    await fetchNws({ lat: 40.7128, lon: -74.0060 });
     assert.equal(calls.filter((u) => u.includes('/points/')).length, 1); // the failure cleared the cached grid
     ua = 'fridge-dashboard (me@example.com)';
-    await fetchNws({ lat: 41.2565, lon: -95.9345, nwsContact: 'me@example.com' });
+    await fetchNws({ lat: 40.7128, lon: -74.0060, nwsContact: 'me@example.com' });
     ua = 'fridge-dashboard';
     resetNws(); mode = 'evil';
     await assert.rejects(fetchNws({ lat: 1, lon: 2 }), /unexpected NWS points/);
@@ -716,7 +727,7 @@ test('foldShared: one event on two or three people\'s calendars shows once and l
 
 test('weather: Open-Meteo gets the coordinates to 2 decimals (about 1 km), not the house\'s exact spot', async () => {
   const { weatherUrl } = await import('../src/adapters/weather.js');
-  assert.match(weatherUrl({ lat: 41.256537, lon: -95.934502 }), /latitude=41\.26&longitude=-95\.93&/);
+  assert.match(weatherUrl({ lat: 40.712784, lon: -74.005941 }), /latitude=40\.71&longitude=-74\.01&/);
 });
 
 test('expansion stops a day past the window: an hourly series in a 39-day window is not reported as over the cap', () => {

@@ -111,12 +111,25 @@ export const num = (key, dflt, lo, hi) => {
   return v;
 };
 
+// Live weather needs LAT/LON from .env; sample weather ignores them.
+const coord = (key, max) => {
+  if (process.env.WEATHER === 'live' && !process.env[key]?.trim()) throw new Error(`${key} is required with WEATHER=live (see server/.env.example)`);
+  return num(key, 0, -max, max);
+};
+// PLACE: shown on the forecast screen as text; plain characters, short.
+export const placeName = (raw) => {
+  const v = raw?.trim();
+  if (v && !/^[^\p{C}\p{Zl}\p{Zp}]{1,60}$/u.test(v)) throw new Error('Bad PLACE: use up to 60 plain characters, e.g. "Your Town, ST"');
+  return v || undefined;
+};
+
 export const config = {
   port: num('PORT', 8080, 1, 65535),
   host: process.env.HOST ?? '127.0.0.1',
   weatherLive: process.env.WEATHER === 'live',
-  lat: num('LAT', 41.26, -90, 90), // Omaha city center
-  lon: num('LON', -95.93, -180, 180),
+  lat: coord('LAT', 90), // no default: where the family lives stays in .env, out of the public repo
+  lon: coord('LON', 180),
+  place: placeName(process.env.PLACE),
   nwsContact: contact(process.env.NWS_CONTACT),
   ical: parseIcalUrls(process.env.ICAL_URLS),
   todoist: parseTodoist(process.env),

@@ -1,7 +1,7 @@
 import { S, weatherOf } from './store.js';
 import { keyOf, minutesOf, gamesByDay, h } from './util.js';
 
-const sunMin = (s) => +s.slice(11, 13) * 60 + +s.slice(14, 16); // 'YYYY-MM-DDTHH:MM' (no zone, already Omaha time)
+const sunMin = (s) => +s.slice(11, 13) * 60 + +s.slice(14, 16); // 'YYYY-MM-DDTHH:MM' (no zone, already local time)
 const hm = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
 
 // Dark between sunset and sunrise; fixed hours from the profile when sun times are missing.
