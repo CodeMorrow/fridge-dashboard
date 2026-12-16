@@ -1,7 +1,7 @@
 import { h, toast } from '../util.js';
 import { S, addItem } from '../store.js';
 import { N, go } from '../nav.js';
-import { ico, clock, pill, openItems } from './shared.js';
+import { ico, clock, pill, chip, openItems } from './shared.js';
 
 const LETTERS = ['qwertyuiop', "asdfghjkl'", 'zxcvbnm']; // ' after L as on a phone, so "Mom's" needs no layer switch
 const SYMBOLS = ['1234567890', '-/:;()$&@"', ".,?!'"];
@@ -58,7 +58,7 @@ export function keyboard() {
       h('button', { class: 'btn', type: 'button', 'aria-label': 'Clear', style: 'width:56px;height:56px;display:flex;align-items:center;justify-content:center;color:var(--mu)', onclick: () => set('') }, ico('x', 26, 2.2))),
     secs.length > 0 && h('div', { class: 'hs none' },
       h('span', { class: 'lab2', style: 'margin-right:8px' }, 'Store'),
-      secs.concat([{ id: null, name: 'Other' }]).map((s) => h('button', { class: 'btn chip2' + (s.id === sid ? ' sel' : ''), 'aria-pressed': String(s.id === sid), type: 'button', onclick: () => { P.sectionId = s.id; N.render(); } }, s.name))),
+      secs.concat([{ id: null, name: 'Other' }]).map((s) => chip(s.id === sid, s.name, () => { P.sectionId = s.id; N.render(); }))),
     sug.length > 0 && h('div', { class: 'hs none' },
       h('span', { class: 'lab2', style: 'margin-right:8px' }, 'Suggestions'),
       sug.map((n) => h('button', { class: 'btn chip2 sug', type: 'button', onclick: () => set(n, { shift: false }) }, n))),

@@ -1,7 +1,7 @@
 import { h, toast, fmtTime, evStartKey, evEndKey, longDate, monthDay, keyOf, addKey, minutesOf, wallTime, parts, DAYS, dow } from '../util.js';
 import { S, now, rename, setDue, setSection, remove, find, findOrGone, setDinner, saveEvent, removeEvent } from '../store.js';
 import { N, go, openSheet, closeSheet } from '../nav.js';
-import { ico, dueLabel } from './shared.js';
+import { ico, chip, dueLabel } from './shared.js';
 import { isGame, people } from '../theme.js';
 
 const closeBtn = () => h('button', { class: 'btn act pri', type: 'button', style: 'width:100%', onclick: closeSheet }, 'Close');
@@ -104,13 +104,13 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
         h('button', { class: 'btn round', type: 'button', 'aria-label': 'Close', style: 'border:0;background:none', onclick: cancel }, ico('x', 28, 2.4))),
       h('div', { class: 'sbody vs', style: '--g:16px' },
         h('button', { class: 'btn input', type: 'button', style: 'width:100%;' + (d.title ? '' : 'color:var(--mu)'), onclick: openKeyboard }, d.title || 'Type a name…'),
-        row('Who', ps.map((p, i) => h('button', { class: 'btn chip2' + (p.calendar === d.who ? ' sel' : ''), 'aria-pressed': String(p.calendar === d.who), type: 'button', style: 'border-left:6px solid var(--p' + i + ');padding-left:16px', onclick: set(() => { d.who = p.calendar; }) }, p.calendar))),
+        row('Who', ps.map((p, i) => chip(p.calendar === d.who, p.calendar, set(() => { d.who = p.calendar; }), 'border-left:6px solid var(--p' + i + ');padding-left:16px'))),
         row('Day', step(shortDate(d.day) + (d.allDay && d.len > 1 ? ' to ' + monthDay(addKey(d.day, d.len - 1)) : ''), d.allDay && d.len > 1 ? 280 : 180, '‹', '›', 'Day before', 'Day after',
           () => { d.day = addKey(d.day, -1); }, () => { d.day = addKey(d.day, 1); })),
         row('Starts', [d.allDay ? h('span', { style: 'width:262px;text-align:center;font-size:22px;font-weight:600' }, '–')
           : step(clock(d.s), 150, '−', '+', 'Start earlier', 'Start later', () => moveStart(-15), () => moveStart(15)),
         h('div', { class: 'grow' }),
-        h('button', { class: 'btn chip2' + (d.allDay ? ' sel' : ''), 'aria-pressed': String(d.allDay), type: 'button', onclick: set(() => { d.allDay = !d.allDay; }) }, 'All day')]),
+        chip(d.allDay, 'All day', set(() => { d.allDay = !d.allDay; }))]),
         !d.allDay && row('Ends', step(clock(d.e), 150, '−', '+', 'End earlier', 'End later', () => { d.e = Math.max(d.s + 15, d.e - 15); }, () => { d.e += 15; }))),
       h('div', { class: 'hs', style: 'margin-top:16px' },
         ev && h('button', { class: 'btn act dng quiet', type: 'button', onclick: () => confirmDelete(ev, done, () => again(d), arrays) }, ico('trash', 26, 2), 'Delete'),
@@ -156,7 +156,7 @@ export function dinnerSheet(k, draft, back) {
       h('h2', null, 'Dinner · ' + longDate(k)),
       h('div', { class: 'sbody vs', style: '--g:16px' },
         recent.length > 0 && h('div', { class: 'lab2' }, 'Recent'),
-        recent.length > 0 && h('div', { class: 'wrap' }, recent.map((n) => h('button', { class: 'btn chip2' + (n === d.name ? ' sel' : ''), 'aria-pressed': String(n === d.name), type: 'button', onclick: () => { d.name = n; redraw(); } }, n))),
+        recent.length > 0 && h('div', { class: 'wrap' }, recent.map((n) => chip(n === d.name, n, () => { d.name = n; redraw(); }))),
         h('div', { class: 'lab2' }, 'Something else'),
         h('button', { class: 'btn input', type: 'button', style: 'width:100%;' + (d.name ? '' : 'color:var(--mu)'), onclick: openKeyboard }, d.name || 'Type a dinner…')),
       h('div', { class: 'hs', style: 'margin-top:16px' },
@@ -198,9 +198,9 @@ export function editSheet(list, id, draft) {
         h('div', { class: 'lab2' }, 'Name'),
         h('button', { class: 'btn input', type: 'button', style: 'width:100%', onclick: openKeyboard }, d.name),
         todo && h('div', { class: 'lab2' }, 'Due'),
-        todo && h('div', { class: 'wrap' }, opts.map((o) => h('button', { class: 'btn chip2' + (o === d.due ? ' sel' : ''), 'aria-pressed': String(o === d.due), type: 'button', onclick: () => { d.due = o; redraw(); } }, o ? dueLabel(o)[0] : 'None'))),
+        todo && h('div', { class: 'wrap' }, opts.map((o) => chip(o === d.due, o ? dueLabel(o)[0] : 'None', () => { d.due = o; redraw(); }))),
         secs.length > 0 && h('div', { class: 'lab2' }, 'Store'),
-        secs.length > 0 && h('div', { class: 'wrap' }, secs.concat([{ id: null, name: 'Other' }]).map((s) => h('button', { class: 'btn chip2' + (s.id === d.sectionId ? ' sel' : ''), 'aria-pressed': String(s.id === d.sectionId), type: 'button', onclick: () => { d.sectionId = s.id; redraw(); } }, s.name)))),
+        secs.length > 0 && h('div', { class: 'wrap' }, secs.concat([{ id: null, name: 'Other' }]).map((s) => chip(s.id === d.sectionId, s.name, () => { d.sectionId = s.id; redraw(); })))),
       h('div', { class: 'hs', style: 'margin-top:16px' },
         h('button', { class: 'btn act dng quiet', type: 'button', onclick: () => askSheet('Delete \u201c' + d.base.name + '\u201d?', 'From ' + (todo ? 'To do' : 'Groceries') + '.',
           [['Delete', 'dng', () => { remove(list, id); closeSheet(); }]], () => { if (!find(list, id)) closeSheet(); editSheet(list, id, d); }) }, ico('trash', 26, 2), 'Delete'), // asks first, like events; Cancel keeps the draft (gone meanwhile: a toast, no sheet)
