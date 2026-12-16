@@ -37,6 +37,7 @@ tmp=$(mktemp -d "$APP_DIR/server/.restore.XXXXXX")
 # The live data/ waits beside $tmp, never in it, while the restored copy takes its place: a stop between the two renames
 # (an error, Ctrl-C, a dropped ssh) puts it back instead of deleting it with $tmp. After the swap it is kept, not deleted, so
 # restoring the wrong (older) archive loses nothing: the dinners entered since are still in data.before-restore-*.
+# A kill -9 or power cut between the renames leaves server/data missing and the old copy in data.before-restore-*: move it back.
 old="$APP_DIR/server/data.before-restore-$(date +%Y%m%d-%H%M%S)-$$"
 cleanup() {
   rm -rf "$tmp"
