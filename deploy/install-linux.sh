@@ -96,7 +96,9 @@ mkdir -p "$APP_DIR"
 # Build in a scratch copy while the old version keeps serving: a failed install or build leaves it running untouched.
 # Never copy secrets, dumps, backups, git history or build output from the checkout.
 stage="$(mktemp -d)"; trap on_exit EXIT
-rsync -a --exclude /server/data --exclude /server/team-logos \
+# Stray copies in the checkout (.env.bak, a downloaded backup, a key) would land in world-readable /opt: never copied either.
+rsync -a --include /server/.env.example --exclude '.env.*' --exclude '*.tar.gz' --exclude '*.tgz' --exclude '*.pem' --exclude '*.key' \
+  --exclude /server/data --exclude /server/team-logos \
   --exclude /.git --exclude /node_modules --exclude .env --exclude /backups --exclude /design --exclude /web/dist \
   --exclude /tools/frame/backups --exclude '*.dump' --exclude '*.img' --exclude '*.bin' "$SRC/" "$stage/"
 # --ignore-scripts: no package's install script runs as root (esbuild's only checks its binary, which comes from @esbuild/linux-x64).
