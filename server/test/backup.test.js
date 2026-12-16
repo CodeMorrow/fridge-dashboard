@@ -222,25 +222,24 @@ test('restore: a failed swap puts the old data back instead of deleting it', () 
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /as it was before the restore, but whatever the archive held of \.env, displays\.json and team-logos is already in place/);
     assert.equal(readFileSync(join(data, 'dinners.json'), 'utf8'), '{"2026-12-12":"Soup"}');
-    assert.deepEqual(readdirSync(join(t.root, 'app', 'server')).filter((n) => n.startsWith('.restore')), []);
+    assert.deepEqual(readdirSync(join(t.root, 'app', 'server')).filter((n) => n.startsWith('.restore') || n.startsWith('data.before-restore')), []);
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });
 
-test('restore: if removing the old copy is cut short after the swap, the restored data stays and the old copy is cleared', () => {
+test('restore: the data from before is kept beside the restored copy, so restoring an older archive loses no dinners', () => {
   const t = setup();
   try {
     const data = join(t.root, 'app', 'server', 'data'); mkdirSync(data);
     writeFileSync(join(data, 'dinners.json'), '{"2026-12-11":"Tacos"}');
     assert.equal(t.run().status, 0);
-    writeFileSync(join(data, 'dinners.json'), '{"2026-12-12":"Soup"}');
-    const bin = join(t.root, 'bin'), mark = join(t.root, 'rm-failed'); mkdirSync(bin);
-    writeFileSync(join(bin, 'rm'), `#!/bin/sh\ncase "$*" in *.old) [ -e '${mark}' ] || { : > '${mark}'; exit 1; };; esac\nexec ${spawnSync('which', ['rm'], { encoding: 'utf8' }).stdout.trim()} "$@"\n`); // the first removal of the old copy fails
-    chmodSync(join(bin, 'rm'), 0o755);
-    const r = spawnSync('bash', [restoreScript, join(t.out, t.list()[0])], { env: { ...process.env, APP_DIR: join(t.root, 'app'), OWNER: owner, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8', timeout: 20000 });
-    assert.ok(existsSync(mark), 'the stub was used');
-    assert.notEqual(r.status, 0); // set -e: the failed rm still stops the script
-    assert.equal(readFileSync(join(data, 'dinners.json'), 'utf8'), '{"2026-12-11":"Tacos"}'); // the backup's copy, swapped in
-    assert.deepEqual(readdirSync(join(t.root, 'app', 'server')).filter((n) => n.startsWith('.restore')), []); // the trap cleared the old copy
-    assert.deepEqual(readdirSync(data).filter((n) => n.startsWith('.restore')), []); // ...and did not move it inside the restored data
+    writeFileSync(join(data, 'dinners.json'), '{"2026-12-11":"Tacos","2026-12-12":"Soup"}'); // entered after the backup
+    const r = restore(join(t.root, 'app'), join(t.out, t.list()[0]));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(readFileSync(join(data, 'dinners.json'), 'utf8'), '{"2026-12-11":"Tacos"}'); // the archive's copy
+    const kept = readdirSync(join(t.root, 'app', 'server')).filter((n) => n.startsWith('data.before-restore-'));
+    assert.equal(kept.length, 1);
+    assert.equal(readFileSync(join(t.root, 'app', 'server', kept[0], 'dinners.json'), 'utf8'), '{"2026-12-11":"Tacos","2026-12-12":"Soup"}');
+    assert.match(r.stdout, /kept in .*data\.before-restore-/);
+    assert.deepEqual(readdirSync(join(t.root, 'app', 'server')).filter((n) => n.startsWith('.restore')), []);
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });
