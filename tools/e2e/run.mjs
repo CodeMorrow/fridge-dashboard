@@ -446,9 +446,9 @@ try {
     const r = p.getBoundingClientRect(), c = p.lastChild.getBoundingClientRect(); return t.scrollWidth > t.clientWidth && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && p.lastChild.textContent === '›' && c.right <= r.right; })()`)));
   for (const q of ['groceries', 'groceries&layout=columns', 'todos']) {
     await open('/?view=list&list=' + q);
-    ok('list ' + q + ': one long note fits in the pill ("…" if too long) with its "›", and the clock stays in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), p = hd.querySelector('.warnp'), t = p && p.querySelector('.t'); if (!t) return false;
-      const r = p.getBoundingClientRect(), c = hd.querySelector('.clock').getBoundingClientRect(), h = hd.getBoundingClientRect();
-      return /^Calendar and lists out of date/.test(t.textContent) && p.lastChild.textContent === '›' && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && hd.scrollWidth <= hd.clientWidth && c.right <= h.right; })()`)));
+    ok('list ' + q + ': one long note fits in the pill ("…" if too long) with its "›", the count on one line and the clock in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), p = hd.querySelector('.warnp'), t = p && p.querySelector('.t'); if (!t) return false;
+      const r = p.getBoundingClientRect(), c = hd.querySelector('.clock').getBoundingClientRect(), h = hd.getBoundingClientRect(), n = hd.querySelector('h1 + .mu');
+      return /^Calendar and lists out of date/.test(t.textContent) && p.lastChild.textContent === '›' && p.lastChild.getBoundingClientRect().right <= r.right && n.getBoundingClientRect().height < 36 && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && hd.scrollWidth <= hd.clientWidth && c.right <= h.right; })()`)));
   }
   await unpatch();
   await open('/?view=home');
@@ -469,7 +469,7 @@ try {
 
   await patchState((body) => { const t = new Date(Date.parse(body.now) - 30 * 36e5).toISOString(); body.stale = Object.assign({}, body.stale, { calendar: true, lists: true }); body.asOf = Object.assign({}, body.asOf, { calendar: t, lists: t }); });
   await open('/?view=forecast');
-  ok('forecast: one long note ends in "…" left of the clock, and the clock stays in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), t = hd.querySelector('.warnp .t'), p = hd.querySelector('.warnp').getBoundingClientRect(), c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(); return !!t && /^Calendar and lists out of date/.test(t.textContent) && getComputedStyle(t).textOverflow === 'ellipsis' && p.right <= c.left && hd.scrollWidth <= hd.clientWidth && c.right <= r.right; })()`)));
+  ok('forecast: one long note ends in "…" left of the clock, and the clock stays in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), t = hd.querySelector('.warnp .t'), p = hd.querySelector('.warnp').getBoundingClientRect(), c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(); return !!t && /^Calendar and lists out of date/.test(t.textContent) && t.scrollWidth > t.clientWidth && getComputedStyle(t).textOverflow === 'ellipsis' && p.right <= c.left && hd.scrollWidth <= hd.clientWidth && c.right <= r.right; })()`)));
   await unpatch();
   await open('/?view=forecast&season=christmas');
   ok('forecast: the place name comes from PLACE in .env', (await ev(`[...document.querySelectorAll('.hdr .mu')].some((e) => e.textContent === 'Springfield, ST')`)));
