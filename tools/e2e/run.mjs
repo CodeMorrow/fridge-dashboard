@@ -256,6 +256,18 @@ try {
   await clickText('Close', '.sheet .act'); await wait(`!document.querySelector('.sheet')`, 'event sheet closed');
   ok('closing a sheet puts focus back on what opened it', await ev(`document.activeElement === document.querySelector('.tev')`));
   ok('day view: Close goes back to the day view', (await ev(`document.querySelector('h1').textContent`)) === 'Thursday, October 22');
+  const tevText = await ev(`document.querySelector('.tev').textContent`);
+  await ev(`(() => { const t = document.querySelector('.tev'); t.focus(); t.click(); })()`); await wait(`!!document.querySelector('.sheet .kv')`, 'event sheet again');
+  await clickText('Edit', '.sheet .act'); await wait(`document.querySelector('.sheet h2') && document.querySelector('.sheet h2').textContent === 'Edit event'`, 'event form');
+  const tapChip = () => ev(`(() => { const c = [...document.querySelectorAll('.sheet .chip2')].find((x) => x.textContent.trim() === 'All day'); c.focus(); c.click(); })()`); // focused first, as a real tap would
+  await tapChip();
+  ok('a tap inside a sheet keeps focus in the sheet', await ev(`document.activeElement === document.querySelector('.scrim')`));
+  await tapChip();
+  await ev(`document.querySelector('.sheet .btn.input').click()`); await wait(`!!document.querySelector('.key.go')`, 'keyboard from the event form');
+  await clickText('Done', '.key.go'); await wait(`document.querySelector('.sheet h2') && document.querySelector('.sheet h2').textContent === 'Edit event'`, 'event form after the keyboard');
+  await clickText('Cancel', '.sheet .act'); await wait(`!!document.querySelector('.sheet .kv')`, 'event sheet after Cancel');
+  await clickText('Close', '.sheet .act'); await wait(`!document.querySelector('.sheet')`, 'event sheet closed after the keyboard trip');
+  ok('after a trip to the keyboard, closing puts focus back on the (redrawn) event', await ev(`document.activeElement.classList.contains('tev') && document.activeElement.textContent === ${JSON.stringify(tevText)}`));
   await ev(`document.querySelector('.hdr .round[aria-label="Next day"]').click()`); await wait(`document.querySelector('h1').textContent === 'Friday, October 23'`, 'next day');
   ok('day view: the arrow steps to the next day', true);
   await clickText('Week', '.hdr .btn'); await wait(`!!document.querySelector('.day')`, 'home');
