@@ -271,7 +271,7 @@ svg { flex: none; }
 .scrim > .in { animation: grow .25s ease-out; } /* only the sheet openSheet put there: an in-sheet redraw (a stepper, a chip) doesn't grow again */
 @keyframes fadein { from { opacity: 0; } }
 @keyframes grow { from { transform: scale(.6); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .caret { animation: none; } #stage, .card, .btn, .btn:active { transition: none; } .pulse, .scrim, .scrim > .in { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } #stage, .card, .btn, .btn:active { transition: none; } .pulse, .scrim, .scrim > .in { animation: none; } .toast.undo .bar { animation-timing-function: steps(6, end); } } /* the Undo timer still counts down, in steps, not a slide */
 /* day view (views/day.js): an hour timeline left, weather/dinner/all-day right */
 .tlc { padding: 16px 16px 16px 0; }
 .tl { position: relative; height: 100%; margin-left: 88px; }
