@@ -64,6 +64,10 @@ elif findmnt --fstab -n -M "$BACKUP_DIR" >/dev/null 2>&1 && ! mountpoint -q "$BA
   die "$BACKUP_DIR is an fstab mount point but nothing is mounted there; mount the drive (use a subfolder of it for BACKUP_DIR)"
 fi
 case "$APP_DIR" in /home/*|/root/*) die "APP_DIR under /home or /root is hidden from the service (ProtectHome); use /opt";; esac
+# Both go into rsync --delete and the unit files: a typo like APP_DIR=/opt would prune /opt, a space or newline would break a unit.
+for d in "$APP_DIR" "$BACKUP_DIR"; do
+  [[ "$d" =~ ^(/[A-Za-z0-9._-]+){2,}/?$ && "/$d/" != *"/../"* && "/$d/" != *"/./"* ]] || die "$d: use an absolute path at least two folders deep, letters, digits, . _ - only (e.g. /opt/fridge-dashboard)"
+done
 [ "$(uname -m)" = x86_64 ] || die "this script downloads the x86-64 Node build; this machine is $(uname -m)"
 [ -f "$SRC/package.json" ] && [ -d "$SRC/server" ] || die "run this from a checkout of the repo ($SRC does not look like one)"
 if ! grep -qi '^ID=ubuntu' /etc/os-release; then echo "WARNING: not Ubuntu; continuing, but only Ubuntu Server is tested"; fi
