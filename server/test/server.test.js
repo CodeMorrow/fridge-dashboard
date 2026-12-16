@@ -115,7 +115,7 @@ test('safety: a JSON body is required, and it must be an object', async () => {
 test('safety: requests addressed to an unknown host name are refused (DNS rebinding); IPs and localhost are fine', async () => {
   assert.equal((await raw('/api/state', { headers: { host: 'evil.example.com' } })).status, 403);
   assert.equal((await raw('/api/state', { headers: { host: 'evil.example.com:8080' } })).status, 403);
-  assert.equal((await raw('/api/state', { headers: { host: '192.168.50.20:8080' } })).status, 200);
+  assert.equal((await raw('/api/state', { headers: { host: '192.168.2.20:8080' } })).status, 200);
   assert.equal((await raw('/api/state', { headers: { host: 'localhost:8080' } })).status, 200);
   assert.equal((await raw('/api/state', { headers: { host: '[::1]:8080' } })).status, 200);
 });

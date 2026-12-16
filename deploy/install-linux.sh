@@ -3,7 +3,7 @@
 #   sudo deploy/install-linux.sh
 # Safe to re-run: it updates the code, keeps server/.env, and restarts the service.
 # Optional firewall (skipped unless BOTH are set; read the note below first):
-#   sudo SSH_ALLOW=192.168.1.0/24 APP_ALLOW=192.168.50.0/24 deploy/install-linux.sh
+#   sudo SSH_ALLOW=192.168.1.0/24 APP_ALLOW=192.168.2.0/24 deploy/install-linux.sh
 # Other settings: NODE_VERSION and NODE_SHA256 (defaults below), APP_DIR (default /opt/fridge-dashboard), BACKUP_DIR (default /var/backups/fridge-dashboard; a custom one must already exist, or set BACKUP_CREATE_DIR=1).
 set -euo pipefail
 unset NODE_ENV   # a NODE_ENV=production in root's shell would make npm ci skip the build tools

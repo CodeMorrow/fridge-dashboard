@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const script = fileURLToPath(new URL('../../deploy/watchdog.sh', import.meta.url));
 
 // Stub systemctl (active or not; MainPID 4242; logs a restart), ss (the process's listening socket) and curl (answers or not; logs the URL), first on PATH.
-function run({ active = true, answers = [false, false], listen = '192.168.50.20:8090' } = {}) {
+function run({ active = true, answers = [false, false], listen = '192.168.2.20:8090' } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'fridge-wd-'));
   try {
     const bin = join(root, 'bin');
@@ -29,7 +29,7 @@ test('watchdog: an answering server is left alone', () => {
   const r = run({ answers: [true] });
   assert.equal(r.status, 0);
   assert.deepEqual(r.restarts, []);
-  assert.deepEqual(r.urls, ['http://192.168.50.20:8090/api/health']);
+  assert.deepEqual(r.urls, ['http://192.168.2.20:8090/api/health']);
 });
 
 test('watchdog: one miss is retried, not restarted', () => {

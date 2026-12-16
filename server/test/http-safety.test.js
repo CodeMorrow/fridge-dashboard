@@ -23,7 +23,7 @@ test('Host header must be well formed: junk that merely starts like an IP or a b
   for (const host of ['[x]evil.com', 'evil.com@127.0.0.1', '127.0.0.1 evil.com', '127.0.0.1:8080/evil', '[::1]evil.com']) {
     assert.equal((await raw('/api/state', { headers: { host } })).status, 403, JSON.stringify(host));
   }
-  assert.equal((await raw('/api/state', { headers: { host: '192.168.50.20:8080' } })).status, 200);
+  assert.equal((await raw('/api/state', { headers: { host: '192.168.2.20:8080' } })).status, 200);
   assert.equal((await raw('/api/state', { headers: { host: '[::1]:8080' } })).status, 200);
 });
 
