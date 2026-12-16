@@ -1,7 +1,8 @@
 name: Full-history secret scan
 
 # Run by hand (Actions tab > Full-history secret scan > Run workflow, or `gh workflow run full-scan.yml`)
-# before going public. The per-PR scan in ci.yml only sees the commits in each PR or push.
+# after anything that may have skipped the per-PR scan (ci.yml only sees the commits in each PR or push). The repo is public;
+# last full run: 2026-12-15, clean.
 on: workflow_dispatch
 
 permissions:
