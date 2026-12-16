@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Put a backup.sh archive back over the install, with the owners and modes install-linux.sh gives:
 #   sudo systemctl stop fridge-dashboard; sudo deploy/restore.sh /var/backups/fridge-dashboard/fridge-backup-<date>.tar.gz; sudo systemctl start fridge-dashboard
-# It adds and overwrites; files added since the backup (a new logo) stay.
+# It adds and overwrites; files added since the backup (a new logo) stay. The data from before is kept in server/data.before-restore-*.
 # Settings: APP_DIR (default /opt/fridge-dashboard), OWNER (the service user, default fridge).
 # Drill without touching the live install: sudo APP_DIR=$(mktemp -d) deploy/restore.sh <archive> (see deploy/CHECKLIST.md).
 set -euo pipefail
@@ -35,12 +35,14 @@ say "restoring $(wc -l <<<"$listing" | tr -d ' ') entries from $archive into $AP
 # Extract into a fresh root-owned folder, never over server/data (the service user can write it): tar, chown and chmod would follow links planted there.
 tmp=$(mktemp -d "$APP_DIR/server/.restore.XXXXXX")
 # The live data/ waits beside $tmp, never in it, while the restored copy takes its place: a stop between the two renames
-# (an error, Ctrl-C, a dropped ssh) puts it back instead of deleting it with $tmp. A kill -9 or power cut there leaves it in .restore.*.old.
-old="$tmp.old"
+# (an error, Ctrl-C, a dropped ssh) puts it back instead of deleting it with $tmp. After the swap it is kept, not deleted, so
+# restoring the wrong (older) archive loses nothing: the dinners entered since are still in data.before-restore-*.
+# A kill -9 or power cut between the renames leaves server/data missing and the old copy in data.before-restore-*: move it back.
+old="$APP_DIR/server/data.before-restore-$(date +%Y%m%d-%H%M%S)-$$"
 cleanup() {
   rm -rf "$tmp"
   [ -d "$old" ] || return 0
-  if [ -e "$APP_DIR/server/data" ]; then rm -rf "$old"   # the swap was done; only the old copy's removal was cut short
+  if [ -e "$APP_DIR/server/data" ]; then return 0   # the swap was done: the old copy is the one we keep
   elif mv "$old" "$APP_DIR/server/data"; then echo "ERROR: stopped part way; server/data is as it was before the restore, but whatever the archive held of .env, displays.json and team-logos is already in place" >&2
   else echo "ERROR: stopped part way; the data from before the restore is in $old: move it to $APP_DIR/server/data (whatever the archive held of .env, displays.json and team-logos is already in place)" >&2; fi
 }
@@ -64,6 +66,6 @@ for n in .env displays.json team-logos; do [ ! -e "$n" ] || cp -Rp "$n" "$APP_DI
 if [ -d merged ]; then
   [ ! -e "$APP_DIR/server/data" ] && [ ! -L "$APP_DIR/server/data" ] || mv "$APP_DIR/server/data" "$old"
   mv merged "$APP_DIR/server/data"   # data/ is gone by now, so this is a plain rename
-  rm -rf "$old"
+  [ ! -d "$old" ] || say "the data from before the restore is kept in $old (delete it once the restore looks right)"
 fi
 say "done; now: sudo systemctl start fridge-dashboard, then check /api/health"

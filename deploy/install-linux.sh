@@ -22,7 +22,7 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 die() { echo "ERROR: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
 # The swap's exclusions: never copied in or out, and kept in $APP_DIR by --delete (team logos via the P rule).
-KEEP=(--filter='P /server/team-logos/' --exclude /server/team-logos --exclude /server/data --exclude .env --exclude /backups --exclude /tools/frame/backups --exclude /.complete)
+KEEP=(--filter='P /server/team-logos/' --exclude /server/team-logos --exclude /server/data --exclude '/server/data.before-restore-*' --exclude .env --exclude /backups --exclude /tools/frame/backups --exclude /.complete)
 PREV="${APP_DIR%/}.prev"
 # .complete marks a whole copy: an interrupted one (Ctrl-C, ssh drop, disk full) has none and is never restored.
 save_prev() { rm -f "$PREV/.complete" && rsync -a --delete "${KEEP[@]}" "$APP_DIR/" "$PREV/" && touch "$PREV/.complete"; }
