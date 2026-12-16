@@ -15,8 +15,8 @@ export function go(view, params) {
 // A sheet grows out of the spot just tapped (CSS .scrim > .in); one sheet replacing another keeps the backdrop still (.swap).
 export function openSheet(el) {
   const swap = !!N.sheetEl;
-  if (!swap) N.opener = (N.view !== 'keyboard' && N.tripOpener) || document.activeElement; // a swap keeps the first opener: the old sheet's
-  if (N.view !== 'keyboard') N.tripOpener = null; // button is about to go. A sheet opened over the keyboard itself (an error) is no return trip
+  if (!swap) N.opener = (N.view !== 'keyboard' && N.tripOpener) || document.activeElement; // a swap keeps the first opener: the old sheet's button is about to go
+  if (N.view !== 'keyboard') N.tripOpener = null; // a sheet opened over the keyboard itself (an error) is no return trip
   closeSheet(false);
   // role on the scrim: form sheets redraw by replacing the .sheet inside it. No aria-modal: it would hide the toasts (outside the scrim) from a screen reader.
   const title = el.querySelector('h2'); // named by its heading, so TalkBack says more than "dialog"
