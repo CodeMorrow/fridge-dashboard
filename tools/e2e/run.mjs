@@ -465,6 +465,7 @@ try {
   await patchState((body) => { delete body.weather; });
   await open('/?view=forecast');
   ok('forecast: without weather data it shows a page, not a blank screen', (await ev(`!!document.querySelector('h1') && document.querySelector('h1').textContent === 'Forecast' && document.body.textContent.includes("The weather isn't loading right now") && document.body.textContent.includes('No hourly weather right now')`)));
+  ok('forecast: without weather data it says what to do if it lasts, and credits no weather source', (await ev(`document.body.textContent.includes("If it's still like this tomorrow, tell John.") && !document.querySelector('.credit')`)));
   await open('/?theme=dark&view=night');
   ok('night: without weather data it shows dashes, not a blank screen', (await ev(`!!document.querySelector('.bigclock') && document.body.textContent.includes('–')`)));
   await open('/?view=home');
