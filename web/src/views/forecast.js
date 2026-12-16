@@ -3,7 +3,7 @@ import { wx, wxNight, dayIcon, nightIcon, wxText } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
 import { ico, wico, clock, pill, weatherOld } from './shared.js';
-import { problemsPill } from './home.js';
+import { problemsPill } from './sheets.js';
 
 const hourLabel = (t) => { const hr = +t.slice(11, 13); return (hr % 12 || 12) + (hr < 12 ? ' AM' : ' PM'); };
 

@@ -2,9 +2,9 @@ import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime
 import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
-import { wico, clock, pill, roundBtn, box, sortedOpen, problems, oldNote, weatherOld, calDown } from './shared.js';
+import { wico, clock, pill, roundBtn, box, sortedOpen, oldNote, weatherOld, calDown } from './shared.js';
 import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
-import { eventSheet, dinnerSheet, problemsSheet } from './sheets.js';
+import { eventSheet, dinnerSheet, problemsPill } from './sheets.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
 // The next timed event within 2 hours, else one going on now that ends today (a trip ending Sunday would say "until 3:00" on Friday).
@@ -87,13 +87,6 @@ function listCard(list, title) {
     h('button', { class: 'btn lhead', type: 'button', onclick: () => go('list', { list }) }, h('span', { class: 'lab' }, title), h('span', null, more > 0 ? '+' + more + ' more ›' : 'Open ›')),
     h('div', { class: 'mini' }, open.slice(0, 4).map((it) =>
       h('button', { class: 'btn', type: 'button', onclick: () => setChecked(list, it.id, true) }, box(false), h('span', { class: 'txt' }, it.content)))));
-}
-
-// One red pill for whatever is wrong: the note itself when there is one, a count when there are more; a tap lists them with what to do.
-export function problemsPill() {
-  const p = problems();
-  return p.length > 0 && h('button', { class: 'btn pill warnp', type: 'button', onclick: () => problemsSheet(p) },
-    h('span', { class: 'dot' }), h('span', { class: 't' }, p.length === 1 ? p[0] : p.length + ' problems'), h('span', null, '›')); // an element, so .pill spaces it and it never shrinks away
 }
 
 export function home(dark) {

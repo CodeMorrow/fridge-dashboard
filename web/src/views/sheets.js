@@ -1,7 +1,7 @@
 import { h, toast, fmtTime, evStartKey, evEndKey, longDate, monthDay, keyOf, addKey, minutesOf, wallTime, parts, DAYS, dow } from '../util.js';
 import { S, now, rename, setDue, setSection, remove, find, findOrGone, setDinner, saveEvent, removeEvent } from '../store.js';
 import { N, go, openSheet, closeSheet } from '../nav.js';
-import { ico, chip, dueLabel } from './shared.js';
+import { ico, chip, dueLabel, problems } from './shared.js';
 import { isGame, people } from '../theme.js';
 
 const closeBtn = () => h('button', { class: 'btn act pri', type: 'button', style: 'width:100%', onclick: closeSheet }, 'Close');
@@ -19,7 +19,10 @@ export const repeatChoices = (ev, toOther, day) => ({ one: !toOther, all: day ==
 // and bring back its deleted days, so the "all" choice warns when this differs from the event's own (d.t0).
 export const timeKey = (d) => (d.allDay ? 'day' + d.len : d.s + '-' + d.e);
 
-// What to do about each problem (home's red pill). The notes come from staleText() and the server's attention(); matched by how they start.
+// rebuilds an open sheet's card; the tapped chip is gone, so focus stays in the sheet
+const redrawIn = (scrim, build) => { scrim.replaceChild(build(), scrim.firstChild); scrim.focus(); };
+
+// What to do about each problem (the red pill on home and forecast). The notes come from staleText() and the server's attention(); matched by how they start.
 // Written for the family, not the owner: no mini, server or file names (the owner's fix steps are in deploy/OPERATIONS.md and deploy/CHECKLIST.md).
 const FIXES = [[/^Offline|out of date ·/i, "The screen shows the last good data and catches up on its own. If it's still like this tomorrow, tell John."],
   [/^Calendar not loading/, "The calendar can't be read right now, so a day may look free when it isn't. Check your phone. If it's still like this tomorrow, tell John."],
@@ -27,6 +30,14 @@ const FIXES = [[/^Offline|out of date ·/i, "The screen shows the last good data
   [/^Can't add or change events/, 'Use the calendar app on your phone for now. Tell John.'], // server attention(): Google sign-in expired
   [/^Lists may be behind/, 'Something checked off on one may not show on the other yet. Tell John.'], // Todoist refused the token
   [/^The nightly backup/, 'Nothing is lost. Tell John.']];
+
+// One red pill for whatever is wrong: the note itself when there is one, a count when there are more; a tap lists them with what to do.
+export function problemsPill() {
+  const p = problems();
+  return p.length > 0 && h('button', { class: 'btn pill warnp', type: 'button', onclick: () => problemsSheet(p) },
+    h('span', { class: 'dot' }), h('span', { class: 't' }, p.length === 1 ? p[0] : p.length + ' problems'), h('span', null, '›')); // an element, so .pill spaces it and it never shrinks away
+}
+
 export function problemsSheet(list) {
   const fix = (t) => (FIXES.filter((f) => f[0].test(t))[0] || [])[1];
   openSheet(h('div', { class: 'sheet', style: 'width:760px' }, h('h2', null, list.length === 1 ? 'Something needs fixing' : list.length + ' things need fixing'),
@@ -69,7 +80,7 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
     }
   }
   let scrim;
-  const redraw = () => { scrim.replaceChild(build(), scrim.firstChild); scrim.focus(); }; // the tapped chip is gone: keep focus in the sheet
+  const redraw = () => redrawIn(scrim, build);
   const set = (f) => () => { f(); redraw(); };
   const here = { view: N.view, params: N.params };
   const again = (x) => { go(here.view, here.params); eventForm(k, ev, x, done, cancel, arrays); };
@@ -141,7 +152,7 @@ export function dinnerSheet(k, draft, back) {
   const old = (S.st.dinner.week || {})[k] || '';
   const d = draft || { name: old };
   let scrim;
-  const redraw = () => { scrim.replaceChild(build(), scrim.firstChild); scrim.focus(); }; // the tapped chip is gone: keep focus in the sheet
+  const redraw = () => redrawIn(scrim, build);
   back = back || closeSheet;
   function build() {
     const here = { view: N.view, params: N.params };
@@ -179,7 +190,7 @@ export function editSheet(list, id, draft) {
   const secs = S.st.lists[list].sections || [];
   const todo = list === 'todos';
   let scrim;
-  const redraw = () => { scrim.replaceChild(build(), scrim.firstChild); scrim.focus(); }; // the tapped chip is gone: keep focus in the sheet
+  const redraw = () => redrawIn(scrim, build);
 
   function build() {
     const today = keyOf(now());
