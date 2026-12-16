@@ -447,6 +447,7 @@ try {
   ok('night: three empty days make one "Nothing planned" line in a card that shrinks to fit', (await ev(`(() => { const c = [...document.querySelectorAll('.night .card')].find((x) => /Coming up/.test(x.textContent)); return !!c && !c.classList.contains('grow') && /Nothing planned/.test(c.textContent) && /through Friday, March 12/.test(c.textContent) && !c.querySelector('.nday'); })()`)));
 
   await open('/?view=forecast&season=christmas');
+  ok('forecast: the place name comes from the display profile', (await ev(`[...document.querySelectorAll('.hdr .mu')].some((e) => e.textContent === 'Omaha, NE')`)));
   ok('forecast: in a holiday theme the weather icons keep plain colors and the bars take the accent', (await ev(`(() => { const st = getComputedStyle(document.getElementById('stage')), ac = document.createElement('i'); ac.style.color = st.getPropertyValue('--ac'); document.body.appendChild(ac); const a = getComputedStyle(ac).color; ac.remove(); const ic = getComputedStyle(document.querySelector('.frow .icp')).color, hr = getComputedStyle(document.querySelector('.hrow > span')).color, fill = getComputedStyle(document.querySelector('.fill')).backgroundColor; return ic === st.color && hr === st.color && fill === a && ic !== a; })()`)));
 
   // ---------- data the page doesn't expect: the state without any weather section must not blank a screen

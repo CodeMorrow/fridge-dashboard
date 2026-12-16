@@ -25,7 +25,7 @@ export function forecast() {
     h('div', { class: 'hdr' },
       pill('left', 'Back', () => go('home')),
       h('h1', { style: 'margin:0 12px 0 16px' }, w.daily.length ? w.daily.length + '-day forecast' : 'Forecast'),
-      h('span', { class: 'mu', style: 'font-size:20px' }, 'Omaha, NE'),
+      typeof S.profile.place === 'string' && h('span', { class: 'mu', style: 'font-size:20px' }, S.profile.place), // displays.json: where LAT/LON point
       h('div', { class: 'grow' }),
       clock()),
     h('div', { class: 'hs grow', style: '--g:16px;align-items:stretch;flex:1 1 0;min-height:0' },

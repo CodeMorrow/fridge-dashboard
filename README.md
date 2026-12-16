@@ -72,6 +72,7 @@ If edits start failing with "sign in again", the refresh token was revoked, eith
 - `accent`: `{ light, dark }`, the default accent color for each theme (required).
 - `theme`: `{ "source": "sun", "fallback": { "darkStart": "21:00", "darkEnd": "06:00" } }` switches to dark at sunset and back at sunrise, with fixed hours as the fallback.
 - `quickAdd`: the quick-add chips on the grocery list and keyboard.
+- `place`: the place name shown on the forecast screen, such as `"Omaha, NE"` (match `LAT`/`LON`). Left out, no name shows.
 
 Team logos go in `server/team-logos/<team id>.png` (PNG, WebP or SVG content). They show beside the game tag on the week, in the month cell and next to the header chip. A team without a file shows no logo. This folder is git-ignored. The server checks `displays.json` at startup, and a bad entry stops it with a message naming the field. After startup, an invalid edit is ignored and the last good copy keeps being served.
 
