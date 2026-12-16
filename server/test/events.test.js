@@ -219,6 +219,7 @@ test('moving to another person: if the put-back fails too, the edit stays, the e
   const ref = { calendar: 'Family', uid: 'one@google.com', rid: null };
   const v = timed('2026-10-22T17:00:00.000Z', '2026-10-22T18:00:00.000Z', { calendar: 'John', title: 'Dentist 2' });
   await assert.rejects(s2.update(ref, v), { status: 502 }); // 5xx: the page offers Try again
+  assert.equal(patches, 2); // the edit, then the put-back that failed
   const one = f.events.find((e) => e.id === 'one');
   assert.deepEqual([one.cal, one.summary], [CAL, 'Dentist 2']); // the put-back failed: the edit stayed on the old calendar
   f.fetch = real;
