@@ -233,6 +233,7 @@ test('restore: the data from before is kept beside the restored copy, so restori
     writeFileSync(join(data, 'dinners.json'), '{"2026-12-11":"Tacos"}');
     assert.equal(t.run().status, 0);
     writeFileSync(join(data, 'dinners.json'), '{"2026-12-11":"Tacos","2026-12-12":"Soup"}'); // entered after the backup
+    chmodSync(data, 0o700); // as install-linux.sh makes it
     const r = restore(join(t.root, 'app'), join(t.out, t.list()[0]));
     assert.equal(r.status, 0, r.stderr);
     assert.equal(readFileSync(join(data, 'dinners.json'), 'utf8'), '{"2026-12-11":"Tacos"}'); // the archive's copy
@@ -240,6 +241,7 @@ test('restore: the data from before is kept beside the restored copy, so restori
     assert.equal(kept.length, 1);
     assert.equal(readFileSync(join(t.root, 'app', 'server', kept[0], 'dinners.json'), 'utf8'), '{"2026-12-11":"Tacos","2026-12-12":"Soup"}');
     assert.match(r.stdout, /kept in .*data\.before-restore-/);
+    assert.equal(statSync(join(t.root, 'app', 'server', kept[0])).mode & 0o777, 0o700); // moved as it was: still the service's private folder
     assert.deepEqual(readdirSync(join(t.root, 'app', 'server')).filter((n) => n.startsWith('.restore')), []);
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });
