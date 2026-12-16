@@ -7,6 +7,7 @@
 # Other settings: NODE_VERSION and NODE_SHA256 (defaults below), APP_DIR (default /opt/fridge-dashboard), BACKUP_DIR (default /var/backups/fridge-dashboard; a custom one must already exist, or set BACKUP_CREATE_DIR=1).
 set -euo pipefail
 unset NODE_ENV   # a NODE_ENV=production in root's shell would make npm ci skip the build tools
+umask 022        # a root shell's 077 would leave Node unreadable to the build user (nobody) and the code to the service
 
 NODE_VERSION="${NODE_VERSION:-v24.21.0}"   # keep in step with CI: .nvmrc is the source (CI checks this); bump on purpose
 # sha256 of that version's node-*-linux-x64.tar.xz, from nodejs.org/dist/<version>/SHASUMS256.txt when it was pinned (CI checks it).
@@ -68,6 +69,8 @@ case "$APP_DIR" in /home/*|/root/*) die "APP_DIR under /home or /root is hidden 
 for d in "$APP_DIR" "$BACKUP_DIR"; do
   [[ "$d" =~ ^(/[A-Za-z0-9._-]+){2,}/?$ && "/$d/" != *"/../"* && "/$d/" != *"/./"* ]] || die "$d: use an absolute path at least two folders deep, letters, digits, . _ - only (e.g. /opt/fridge-dashboard)"
 done
+case "$APP_DIR" in /opt/?*|/srv/?*) ;; *) die "APP_DIR must be under /opt or /srv (e.g. /opt/fridge-dashboard): the swap prunes it with rsync --delete";; esac
+case "${BACKUP_DIR%/}/" in "${APP_DIR%/}"/*) die "BACKUP_DIR must not be inside APP_DIR: the next install's swap would delete it";; esac
 [ "$(uname -m)" = x86_64 ] || die "this script downloads the x86-64 Node build; this machine is $(uname -m)"
 [ -f "$SRC/package.json" ] && [ -d "$SRC/server" ] || die "run this from a checkout of the repo ($SRC does not look like one)"
 if ! grep -qi '^ID=ubuntu' /etc/os-release; then echo "WARNING: not Ubuntu; continuing, but only Ubuntu Server is tested"; fi
@@ -97,13 +100,14 @@ mkdir -p "$APP_DIR"
 # Never copy secrets, dumps, backups, git history or build output from the checkout.
 stage="$(mktemp -d)"; trap on_exit EXIT
 # Stray copies in the checkout (.env.bak, a downloaded backup, a key) would land in world-readable /opt: never copied either.
-rsync -a --include /server/.env.example --exclude '.env.*' --exclude '*.tar.gz' --exclude '*.tgz' --exclude '*.pem' --exclude '*.key' \
+rsync -a --include /server/.env.example --exclude '.env.*' --exclude '*.tar.gz' --exclude '*.tgz' --exclude '*.zip' --exclude '*.bak' --exclude '*.pem' --exclude '*.key' \
   --exclude /server/data --exclude /server/team-logos \
   --exclude /.git --exclude /node_modules --exclude .env --exclude /backups --exclude /design --exclude /web/dist \
   --exclude /tools/frame/backups --exclude '*.dump' --exclude '*.img' --exclude '*.bin' "$SRC/" "$stage/"
 # --ignore-scripts: no package's install script runs as root (esbuild's only checks its binary, which comes from @esbuild/linux-x64).
 # The build runs as nobody, so no dependency's code (vite, esbuild, a plugin) ever runs as root; its HOME and npm cache live in the stage.
 chown -R nobody:nogroup "$stage"
+# shellcheck disable=SC2016 # $1 is expanded by the inner sh, on purpose
 runuser -u nobody -- env HOME="$stage/.npm-home" npm_config_cache="$stage/.npm-home/cache" sh -c \
   'cd "$1" && npm ci --ignore-scripts --no-audit --no-fund && npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund' sh "$stage"
 rm -rf "$stage/.npm-home"; chown -R root:root "$stage"   # back to root before anything else reads it
