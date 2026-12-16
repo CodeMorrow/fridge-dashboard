@@ -73,7 +73,7 @@ case "$APP_DIR" in /opt/?*|/srv/?*) ;; *) die "APP_DIR must be under /opt or /sr
 # Also through symlinks (realpath -m: the folders may not exist yet), and $PREV, which save_prev prunes the same way.
 real_app=$(realpath -m "$APP_DIR"); real_bak=$(realpath -m "$BACKUP_DIR")
 case "$real_app" in /opt/?*|/srv/?*) ;; *) die "APP_DIR $APP_DIR is a link to $real_app; use a real folder under /opt or /srv";; esac
-for a in "${APP_DIR%/}" "$PREV" "$real_app" "$real_app.prev"; do
+for a in "${APP_DIR%/}" "$PREV" "$real_app" "$(realpath -m "$PREV")"; do
   for b in "$BACKUP_DIR" "$real_bak"; do
     case "${b%/}/" in "$a"/*) die "BACKUP_DIR must not be inside ${APP_DIR%/} or $PREV (also through a link): the next install's swap would delete it";; esac
   done
