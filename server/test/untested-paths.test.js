@@ -98,7 +98,17 @@ const start = (port, env) => new Promise((resolve, reject) => {
 });
 const stop = async (p) => { if (p.exitCode === null && p.signalCode === null) { p.kill(); await once(p, 'exit'); } };
 
-test('MOCK_NOW: a valid value pins "now"', async () => {
+test('/api/calendar says when a calendar is missing from the range, and when none could be read', async () => {
+  const ask = async (port, urls) => {
+    const p = await start(port, { ICAL_URLS: urls });
+    try { const r = await (await fetch(`http://127.0.0.1:${port}/api/calendar?from=2026-10-01&to=2026-10-31`)).json(); return [r.down, r.partial]; } finally { await stop(p); }
+  };
+  assert.deepEqual(await ask(28451, 'Fam=https://x.test/a.ics'), [false, false]);
+  assert.deepEqual(await ask(28452, 'Fam=https://x.test/a.ics,Other=https://x.test/down.ics'), [false, true]);
+  assert.deepEqual(await ask(28453, 'Fam=https://x.test/down.ics'), [true, true]);
+});
+
+test('MOCK_NOW: a valid value pins "now", async () => {
   const p = await start(28441, { MOCK_NOW: '2026-11-01T10:00:00Z' });
   try {
     const s = await (await fetch('http://127.0.0.1:28441/api/state')).json();

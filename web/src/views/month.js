@@ -61,7 +61,7 @@ export function month() {
         ? pill(null, 'Today', () => { const t = keyOf(now()); go('day', { k: t, from: ym === t.slice(0, 7) ? params : { ym: t.slice(0, 7) } }); })
         : pill(null, 'This month', () => go('month', { ym: keyOf(now()).slice(0, 7) })),
       h('div', { class: 'grow' }),
-      (params.failed || params.note || calDown()) && h('span', { class: 'stale' }, params.failed ? "Couldn't load events" : params.note || 'Calendar not loading'), // an empty month is not a free month
+      (params.failed || params.note || calDown()) && h('span', { class: 'stale' }, params.failed ? "Couldn't load events" : calDown() ? 'Calendar not loading' : params.note), // an empty month is not a free month
       clock()),
     h('div', { class: 'wdrow' }, DAYS.map((d) => h('div', { class: 'wd' }, d))),
     h('div', { class: 'mgrid', style: '--rows:' + rows }, cells));
