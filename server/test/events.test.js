@@ -208,6 +208,23 @@ test('repeating "all" when the tapped day no longer exists (an earlier try moved
   assert.equal(f.patches.at(-1).start.dateTime, '2026-09-01T23:00:00.000Z');
 });
 
+test('repeating "all" to another person: the tapped day is read from the calendar it is on; a new title and the move, no times', async () => {
+  const { f, store } = setup();
+  movedDay(f);
+  await store.update(REF, timed('2026-10-21T00:00:00.000Z', '2026-10-21T01:00:00.000Z', { calendar: 'John' }), 'all');
+  assert.deepEqual(f.patches, [{ summary: 'Haircut' }]);
+  assert.equal(f.events.find((e) => e.id === 'wk').cal, 'john@example.com');
+});
+
+test('repeating "all" when the tapped day cannot be read: the save fails and nothing is changed', async () => {
+  const { f } = setup();
+  movedDay(f);
+  const g = createGcal({ clientId: 'c', clientSecret: 's', refreshToken: SECRET, fetchFn: (u, i) => (String(u).includes('/instances') ? Promise.resolve(json(500, { error: { message: 'Backend Error' } })) : f.fetch(u, i)) });
+  const s2 = createGoogleEvents(g, new Map([['Family', CAL]]), ['Family']);
+  await assert.rejects(s2.update(REF, timed('2026-10-21T00:00:00.000Z', '2026-10-21T01:00:00.000Z'), 'all'), { status: 502 });
+  assert.deepEqual(f.patches, []);
+});
+
 test('repeating "all" on a shared event: no copy gets times for a new title, and a failed second copy puts back only the title', async () => {
   const { f, store } = setup();
   movedDay(f);
