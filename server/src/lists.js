@@ -72,7 +72,7 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
     const seen = new Set(open.map((i) => i.id));
     // a completed item may carry the task id as task_id (completion record) or id; a recurring task that was closed is open again, so skip it
     const closed = done.map((c) => ({ id: c.task_id || c.id, content: c.content, checked: true, due: null, sectionId: c.section_id || null, parentId: null })).filter((c) => !seen.has(c.id));
-    return { projectId: projects[name], viewStyle: m.viewStyle, sections: m.sections, items: open.map(({ order, ...rest }) => rest).concat(closed) };
+    return { viewStyle: m.viewStyle, sections: m.sections, items: open.map(({ order, ...rest }) => rest).concat(closed) };
   }
   const caches = {};
   // 55 s: just under the page's 60 s poll, so several displays polling in the same minute share one fetch. Budget: about 4 Todoist
@@ -113,7 +113,7 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
       const lists = {};
       let bad = 0, stale = false;
       results.forEach((r, i) => {
-        if (r.status === 'fulfilled') { lists[names[i]] = r.value.value; stale = stale || r.value.stale; if (!r.value.stale) logOk('todoist ' + names[i]); } else { bad++; lists[names[i]] = { projectId: projects[names[i]], viewStyle: 'list', sections: [], items: [] }; logProblem('todoist ' + names[i], r.reason); }
+        if (r.status === 'fulfilled') { lists[names[i]] = r.value.value; stale = stale || r.value.stale; if (!r.value.stale) logOk('todoist ' + names[i]); } else { bad++; lists[names[i]] = { viewStyle: 'list', sections: [], items: [] }; logProblem('todoist ' + names[i], r.reason); }
       });
       status = bad === names.length ? 'down' : bad || stale ? 'stale' : 'ok';
       const ats = results.filter((r) => r.status === 'fulfilled').map((r) => r.value.at).filter(Boolean);

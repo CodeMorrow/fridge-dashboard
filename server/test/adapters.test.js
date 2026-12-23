@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseIcs, expand, calendarSource, resetLogOnce } from '../src/adapters/calendar-ics.js';
-import { normalize, wmoText } from '../src/adapters/weather.js';
+import { normalize } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
 import { parseIcalUrls, parseTeams, teamFeeds, num, contact, placeName } from '../src/config.js';
 import { dayStart, keyOf, addKey, wallToUtc, zoneFor, knownZone } from '../src/tz.js';
@@ -223,14 +223,12 @@ test('weather: Open-Meteo response maps to the contract', () => {
       precipitation_probability_max: [10, null], sunrise: ['2026-10-21T07:30', '2026-10-22T07:31'], sunset: ['2026-10-21T18:15', '2026-10-22T18:14'],
     },
   });
-  assert.deepEqual(w.current, { temp: 52, code: 0, text: 'Sunny', hi: 68, lo: 47 });
+  assert.deepEqual(w.current, { temp: 52, code: 0 });
   assert.deepEqual(w.daily[1], { date: '2026-10-22', code: 61, hi: 59, lo: 44, precipChance: null, sunrise: '2026-10-22T07:31', sunset: '2026-10-22T18:14' });
   assert.equal(w.hourly[0].time, '2026-10-21T07:00');
   assert.equal(w.hourly[1].time, '2026-10-21T09:00'); // every second hour
   assert.equal(w.hourly.length, 9); // 07:00..23:00 is all that's left of this one-day fixture; real data has days of hours, capped at 12
   assert.throws(() => normalize({ current: {}, daily: {} }), /unexpected/);
-  assert.equal(wmoText(80), 'Showers');
-  assert.deepEqual([1, 2, 3].map(wmoText), ['Sunny', 'Partly cloudy', 'Cloudy']);
 });
 
 test('floating times and unknown zone names are read in their own zone (or Chicago), never the server\'s zone', () => {
@@ -674,7 +672,7 @@ test('nws: periods become dates, the overlay replaces only what NWS has, a failu
     per('2026-11-25T06:00:00-06:00', true, 40, 'Sunny', 0),
   ] } }, { properties: { periods: [per('2026-11-24T23:00:00-06:00', false, 22, 'Mostly Clear', 0)] } });
   assert.deepEqual(nws.daily['2026-11-24'], { hi: 39, icon: 'mostlycloudy', lo: 26, nIcon: 'cloud', pop: 12 });
-  const om = { current: { temp: 22, code: 3, text: 'Cloudy', hi: 37, lo: 22 },
+  const om = { current: { temp: 22, code: 3 },
     daily: [{ date: '2026-11-24', code: 3, hi: 37, lo: 22, precipChance: 12 }, { date: '2026-11-25', code: 3, hi: 38, lo: 28, precipChance: 8 }, { date: '2026-12-02', code: 3, hi: 44, lo: 31, precipChance: 13 }],
     hourly: [{ time: '2026-11-24T23:00', temp: 21, code: 3 }, { time: '2026-11-25T01:00', temp: 20, code: 3 }] };
   const w = overlay(om, nws);
@@ -682,7 +680,7 @@ test('nws: periods become dates, the overlay replaces only what NWS has, a failu
   assert.deepEqual([w.daily[1].hi, w.daily[1].lo, w.daily[1].icon, w.daily[1].nIcon, w.daily[1].precipChance], [40, 28, 'sun', undefined, 0]); // no night period yet: low and night icon stay Open-Meteo's
   assert.deepEqual(w.daily[2], om.daily[2]); // beyond NWS's 7 days: untouched, still just a code
   assert.deepEqual([w.hourly[0].icon, w.hourly[0].temp, w.hourly[1].icon], ['mostlyclear', 22, undefined]);
-  assert.deepEqual([w.current.icon, w.current.temp, w.current.hi], ['mostlyclear', 22, 39]); // the page words the icon itself
+  assert.deepEqual([w.current.icon, w.current.temp], ['mostlyclear', 22]); // the page words the icon itself
   assert.equal(om.daily[0].hi, 37); // the input is not changed
   assert.throws(() => parseNws({}, {}), /unexpected NWS/);
 

@@ -122,7 +122,6 @@ test('lists: open tasks in Todoist order, then today\'s completed tasks struck t
     { id: 'a', content: 'Eggs', checked: false, due: null, sectionId: null, parentId: null },
     { id: 'c', content: 'Coffee', checked: true, due: null, sectionId: null, parentId: null }, // task_id wins over the completion record id
   ]);
-  assert.equal(value.groceries.projectId, 'pg');
   assert.deepEqual(value.todos.items, []);
   assert.equal(lists.status(), 'ok');
 });

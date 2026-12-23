@@ -88,6 +88,5 @@ export function overlay(w, nws) {
   const hourly = w.hourly.map((x) => { const n = nws.hourly[x.time]; return n ? { ...x, temp: n.temp, icon: n.icon } : x; });
   const n0 = hourly.length && nws.hourly[hourly[0].time]; // this hour
   const current = { ...w.current, ...(n0 ? { icon: n0.icon } : {}) };
-  if (daily[0]) { current.hi = daily[0].hi; current.lo = daily[0].lo; }
   return { current, daily, hourly };
 }

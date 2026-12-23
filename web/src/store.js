@@ -8,7 +8,7 @@ const subs = [];
 export const subscribe = (f) => subs.push(f);
 const emit = (kind) => subs.forEach((f) => { try { f(kind); } catch (e) { report('view', e); } }); // one broken view must not stop the store
 // The weather section with every part present, so a screen never has to ask whether it exists (the server sends an empty one when Open-Meteo is down).
-export const weatherOf = (st) => ({ current: { temp: null, code: 0, text: '', hi: null, lo: null }, daily: [], hourly: [], ...((st && st.weather) || {}) });
+export const weatherOf = (st) => ({ current: { temp: null, code: 0 }, daily: [], hourly: [], ...((st && st.weather) || {}) });
 export const now = () => new Date(Date.now() + S.skew);
 
 // What the server last told us about each list item. A failed save is undone to THIS, not to what the screen showed a moment ago
