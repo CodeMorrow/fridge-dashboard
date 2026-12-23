@@ -155,3 +155,11 @@ test('getText: a failed fetch, a non-2xx and an oversized body are errors named 
     assert.equal(await getText('https://secret.example/abc', 'calendar', 100), 'ok');
   } finally { globalThis.fetch = real; }
 });
+
+test('a dinner file left by an earlier process with the same id is not read', () => {
+  const script = `import { writeFileSync, existsSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+    const f = join(tmpdir(), 'fridge-dinners-' + process.pid + '.json'); writeFileSync(f, '{"2026-01-01":"Old"}');
+    await import(${JSON.stringify(new URL('../src/index.js', import.meta.url).href)}); process.exit(existsSync(f) ? 1 : 0);`;
+  const env = { ...process.env, NODE_ENV: 'test' }; delete env.DINNERS_FILE;
+  assert.equal(spawnSync(process.execPath, ['--input-type=module', '-e', script], { env, timeout: 10000 }).status, 0);
+});
