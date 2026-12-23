@@ -23,8 +23,9 @@ export function month() {
   const params = N.params;
   loadCalendar(params, gridStart, gridEnd); // a failure says so (params.failed) instead of showing an empty month
   const events = params.events || NONE;
-  if (params.byDayOf !== events || params.n !== events.length) { // once per fetch, not once per redraw (or after a delete or its Undo)
-    params.byDayOf = events; params.n = events.length;
+  const last = events[events.length - 1]; // an edit (or its undo) keeps the count but puts the changed event last (store.js saveEvent)
+  if (params.byDayOf !== events || params.n !== events.length || params.last !== last) { // once per fetch, not once per redraw (or after an edit, a delete or its Undo)
+    params.byDayOf = events; params.n = events.length; params.last = last;
     params.byDay = bucketByDay(events.filter((e) => !isGame(e)), gridStart, gridEnd); // a game shows as its team tag instead
     params.games = games(events);
     params.kick = gameStarts(events);

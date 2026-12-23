@@ -718,6 +718,21 @@ try {
   await until(async () => !(await find22('Yoga')), 12000, 'Yoga deleted after the Undo time');
   ok('calendar: without Undo the delete reaches the server', true);
 
+  // ---------- the month shows an edited time at once, not when the save lands (the save is held back 4 s here)
+  {
+    const cell = () => ev(`document.querySelector('.cell[aria-label^="Thursday, October 29"]').textContent`);
+    await fetch(base + '/api/events', { method: 'POST', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ calendar: 'John', title: 'Haircut', allDay: false, start: '2026-10-29T14:00:00Z', end: '2026-10-29T15:00:00Z' }) });
+    await open('/?view=month'); await wait(`document.querySelector('.cell[aria-label^="Thursday, October 29"]').textContent.includes('9:00 Haircut')`, 'Haircut on the month');
+    await ev(`(() => { const s = XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send = function (b) { if (b) setTimeout(() => s.call(this, b), 4000); else s.call(this, b); }; })()`);
+    await ev(`document.querySelector('.cell[aria-label^="Thursday, October 29"]').click()`); await wait(`[...document.querySelectorAll('.tev')].some((b) => b.textContent.startsWith('Haircut'))`, 'Haircut on the day');
+    await ev(`[...document.querySelectorAll('.tev')].find((b) => b.textContent.startsWith('Haircut')).click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Haircut'`, 'haircut sheet');
+    await clickText('Edit', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit event'`, 'haircut form');
+    await ev(`document.querySelector('[aria-label="Start later"]').click()`); await clickText('Save', '.sheet .act'); await wait(`!document.querySelector('.sheet')`, 'day view after the edit');
+    await clickText('Back', '.hdr .btn'); await wait(`(document.querySelector('h1') || {}).textContent === 'October 2026'`, 'month');
+    ok('month: an edited time shows at once, before the save lands', (await cell()).includes('9:15 Haircut') && (await onDay('2026-10-29')).some((e) => e.title === 'Haircut' && Date.parse(e.start) === Date.parse('2026-10-29T14:00:00Z')), await cell());
+    await until(async () => (await onDay('2026-10-29')).some((e) => Date.parse(e.start) === Date.parse('2026-10-29T14:15:00Z')), 10000, 'haircut saved');
+  }
+
   // ---------- failure handling
   await open('/?view=list&list=groceries');
   await patchState((body) => { delete body.lists.todos; }); // home needs it, so home throws on its next draw
