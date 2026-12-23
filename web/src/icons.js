@@ -8,7 +8,7 @@ const P = {
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   x: 'M6 6l12 12M18 6L6 18',
-  back: 'M21 5H9l-6 7 6 7h12zM14 9.5l5 5M19 9.5l-5 5',
+  back: 'M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zM12 9.5l5 5M17 9.5l-5 5', // rounded right end, the x centered in the body
   shift: 'M12 4l8 9h-5v6H9v-6H4z',
 };
 const part = (d) => '<path d="' + d + '"></path>';
