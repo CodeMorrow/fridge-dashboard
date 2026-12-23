@@ -89,6 +89,21 @@ test('problems: stale data first, then every attention note from the server; non
   S.st = { stale: {}, partial: { calendar: true }, attention: two.slice(1) }; assert.deepEqual(problems(), ['Some events missing', two[1]]);
 });
 
+test('a missing calendar says so even when the calendar is also stale; other stale sources keep their own note', async () => {
+  const { problems, staleNote } = await import('../src/views/shared.js');
+  const { ageText } = await import('../src/util.js');
+  S.offline = false;
+  const at = new Date().toISOString();
+  S.st = { stale: { calendar: true }, partial: { calendar: true }, asOf: { calendar: at, lists: at } };
+  assert.deepEqual(problems(), ['Some events missing']);
+  assert.deepEqual(staleNote().map((x) => x.textContent), ['Some events missing']); // night
+  S.offline = true; assert.ok(problems().every((t) => t.startsWith('Offline'))); S.offline = false;
+  S.st.stale.lists = true;
+  assert.deepEqual(problems(), ['Some events missing', 'Lists out of date · updated ' + ageText(at, now())]);
+  S.st.down = { calendar: true }; // all feeds down: only "not loading" for the calendar
+  assert.deepEqual(problems(), ['Calendar not loading since ' + ageText(at, now()), 'Lists out of date · updated ' + ageText(at, now())]);
+});
+
 test('calendar not loading: its own note with since when (or none known), not also "out of date"; offline keeps the usual note', async () => {
   const { problems, calDown } = await import('../src/views/shared.js');
   const { ageText } = await import('../src/util.js');

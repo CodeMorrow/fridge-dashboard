@@ -25,11 +25,11 @@ export const sortedOpen = (list) => {
 export const doneItems = (list) => S.st.lists[list].items.filter((i) => i.checked);
 
 // Shown when something is out of date or the server can't be reached. The age is when the OLDEST affected data was really fetched.
-// Calendar not loading has its own note (calDownText), so it is not also one of the out-of-date sources here.
+// Calendar not loading (calDownText) and missing events (missingText) have their own notes, so the calendar is not also out of date here.
 export function staleText() {
   const st = S.st;
-  const bad = ['weather', 'calendar', 'lists'].filter((k) => st.stale[k] && !(k === 'calendar' && calDown()));
-  if (!S.offline && !bad.length) return st.partial && st.partial.calendar ? 'Some events missing' : null;
+  const bad = ['weather', 'calendar', 'lists'].filter((k) => st.stale[k] && !(k === 'calendar' && (calDown() || missingText())));
+  if (!S.offline && !bad.length) return null;
   const times = (S.offline ? ['weather', 'calendar', 'lists'] : bad).map((k) => (st.asOf && st.asOf[k]) || null);
   const oldest = times.some((t) => !t) ? null : times.sort()[0];
   // name the sources when only some are out of date: "Weather out of date", "Calendar and lists out of date"
@@ -38,14 +38,16 @@ export function staleText() {
 }
 
 // Something on the mini a person has to fix (server attention(), e.g. an expired Google sign-in): there is no other alert.
-export const staleNote = () => [calDownText(), staleText()].filter(Boolean).map((t) => h('span', { class: 'stale' }, t));
+export const staleNote = () => [calDownText(), missingText(), staleText()].filter(Boolean).map((t) => h('span', { class: 'stale' }, t));
+// Some calendar events are not on screen (a feed gave nothing, or a series was dropped): a free-looking day may not be free.
+const missingText = () => !S.offline && !calDown() && !!(S.st.partial && S.st.partial.calendar) && 'Some events missing';
 // The server could read no calendar at all (data.js down): empty days are not free days. Offline: the page keeps what it last had.
 export const calDown = () => !S.offline && !!(S.st.down && S.st.down.calendar);
 export const calDownText = () => calDown() && 'Calendar not loading' + (S.st.asOf && S.st.asOf.calendar ? ' since ' + ageText(S.st.asOf.calendar, now()) : '');
 
 // Everything a person may need to know is wrong: stale data first, then the server's attention() notes (e.g. an expired Google sign-in,
 // a failed backup). There is no other alert, so none of them may hide behind another.
-export const problems = () => [calDownText(), staleText()].concat(S.st.attention || []).filter(Boolean);
+export const problems = () => [calDownText(), missingText(), staleText()].concat(S.st.attention || []).filter(Boolean);
 export const attentionNotes = () => (S.st.attention || []).map((t) => h('div', { class: 'stale' }, t));
 
 // Data this old (a source stale, or the mini offline) is likely wrong: home and night fade and say since when, rather than look current.

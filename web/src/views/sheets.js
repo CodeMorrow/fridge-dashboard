@@ -30,7 +30,7 @@ const redrawIn = (scrim, build) => { scrim.replaceChild(build(), scrim.firstChil
 // Written for the family, not the owner: no mini, server or file names (the owner's fix steps are in deploy/OPERATIONS.md and deploy/CHECKLIST.md).
 const FIXES = [[/^Offline|out of date ·/i, "The screen shows the last good data and catches up on its own. If it's still like this tomorrow, tell John."],
   [/^Calendar not loading/, "The calendar can't be read right now, so a day may look free when it isn't. Check your phone. If it's still like this tomorrow, tell John."],
-  [/^Some events missing/, 'A calendar did not answer; everything else is up to date. It usually fixes itself.'],
+  [/^Some events missing/, "Some calendar events aren't showing, so a day may look free when it isn't. Check your phone. If it's still like this tomorrow, tell John."],
   [/^Can't add or change events/, 'Use the calendar app on your phone for now. Tell John.'], // server attention(): Google sign-in expired
   [/^Lists may be behind/, 'Something checked off on one may not show on the other yet. Tell John.'], // Todoist refused the token
   [/^The nightly backup/, 'Nothing is lost. Tell John.']];

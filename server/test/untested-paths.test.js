@@ -110,6 +110,15 @@ test('/api/calendar says when a calendar is missing from the range, and when non
   assert.deepEqual(await ask(28453, 'Fam=https://x.test/down.ics'), [true, true, 'boolean']);
 });
 
+test('/api/state says when a calendar is missing', async () => {
+  const ask = async (port, urls) => {
+    const p = await start(port, { ICAL_URLS: urls });
+    try { return (await (await fetch(`http://127.0.0.1:${port}/api/state`)).json()).partial.calendar; } finally { await stop(p); }
+  };
+  assert.equal(await ask(28454, 'Fam=https://x.test/a.ics'), false);
+  assert.equal(await ask(28455, 'Fam=https://x.test/a.ics,Other=https://x.test/down.ics'), true);
+});
+
 test('MOCK_NOW: a valid value pins "now"', async () => {
   const p = await start(28441, { MOCK_NOW: '2026-11-01T10:00:00Z' });
   try {

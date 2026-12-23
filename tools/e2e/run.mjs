@@ -670,6 +670,13 @@ try {
   await open('/?view=night&theme=dark');
   ok('problems: night shows every note under the date', (await ev(`[...document.querySelectorAll('.notes .stale')].map((x) => x.textContent).join('|')`)) === "Can't add or change events here|The nightly backup didn't run");
   await unpatch();
+  // ---------- one calendar gave nothing: the server marks it partial and stale; the note is about the missing events
+  await patchState((body) => { body.partial = { calendar: true }; body.stale = Object.assign({}, body.stale, { calendar: true }); });
+  await open('/?view=home');
+  ok('missing calendar: the pill says events are missing, not that the calendar is out of date', (await ev(`(() => { const t = document.querySelector('.hdr .warnp .t'); return !!t && t.textContent === 'Some events missing'; })()`)));
+  await ev(`document.querySelector('.hdr .warnp').click()`); await wait(`!!document.querySelector('.sheet .prob')`, 'problems sheet');
+  ok('missing calendar: the sheet warns a day may look free', (await ev(`/may look free/.test(document.querySelector('.sheet .prob').textContent)`)));
+  await unpatch();
   // ---------- data too old: home and night fade and say since when
   await patchState((body) => { body.stale = Object.assign({}, body.stale, { calendar: true }); body.asOf = Object.assign({}, body.asOf, { calendar: new Date(Date.parse(body.now) - 7 * 36e5).toISOString() }); }); // 7 h before the server's own (pinned) clock
   await open('/?view=home');
