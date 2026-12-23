@@ -701,6 +701,15 @@ try {
   await open('/?view=night&theme=dark');
   ok('calendar not loading: the night card says so, not "Nothing planned"', (await ev(`(() => { const t = document.body.textContent; return /Calendar not loading/.test(document.querySelector('.card.none').textContent) && !/Nothing planned/.test(t); })()`)));
   await unpatch();
+  { // Thursday to Saturday is one week: one read
+    await open('/?view=month'); await wait(`document.querySelectorAll('.cell').length > 0`, 'month');
+    const reads = () => ev(`performance.getEntriesByType('resource').filter((r) => r.name.includes('/api/calendar')).map((r) => r.name.split('?')[1]).join(' ')`);
+    await until(async () => (await reads()) !== '', 5000, 'the month read'); await ev(`performance.clearResourceTimings()`);
+    await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Thursday, October 22')).click()`); await wait(`(document.querySelector('h1') || {}).textContent === 'Thursday, October 22'`, 'Oct 22');
+    for (const d of ['Friday, October 23', 'Saturday, October 24']) { await ev(`document.querySelector('.hdr .round[aria-label="Next day"]').click()`); await wait(`document.querySelector('h1').textContent === '${d}'`, d); }
+    await sleep(500);
+    ok('day view: stepping within a week reads the calendar once, for that week', (await reads()) === 'from=2026-10-18&to=2026-10-24', await reads());
+  }
   // the Month and Day views' own read: a calendar with nothing to give for that range says so
   await patchState((body) => { body.partial = true; }, '*api/calendar*');
   const someMissing = `[...document.querySelectorAll('.hdr .stale')].some((s) => s.textContent === 'Some events missing') && document.querySelector('.hdr .clock').getBoundingClientRect().right <= document.querySelector('.hdr').getBoundingClientRect().right + 1`;
@@ -774,7 +783,7 @@ try {
   // The Day view's own read is held until the add sheet is open, then let through: Save must still draw into the list the Day view
   // shows by then. On a slow runner that read often answered after the tap (CI: "Yoga first drawn NOT pulsing, 2422 ms").
   let heldDay = null;
-  await send('Fetch.enable', { patterns: [{ urlPattern: '*api/calendar?from=2026-10-22&to=2026-10-22*', requestStage: 'Request' }] });
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*api/calendar?from=2026-10-18&to=2026-10-24*', requestStage: 'Request' }] });
   onEvent = (d) => { if (d.method === 'Fetch.requestPaused') { if (heldDay) send('Fetch.continueRequest', { requestId: d.params.requestId }); else heldDay = d.params.requestId; } };
   await openThu();
   await clickText('Add event', '.act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'New event'`, 'add sheet');

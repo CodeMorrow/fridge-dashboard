@@ -85,10 +85,11 @@ export function calendar(from, to) {
   if (!mc[k] || Date.now() - mc[k].t > 300000) {
     const keys = Object.keys(mc);
     if (keys.length >= 12) delete mc[keys[0]]; // months visited long ago are dropped
-    mc[k] = { t: Date.now(), p: get('/api/calendar?from=' + from + '&to=' + to).then((r) => Object.assign(overlay(r.events), { down: !!r.down, partial: !!r.partial, stale: !!r.stale })) };
+    mc[k] = { t: Date.now(), p: get('/api/calendar?from=' + from + '&to=' + to).then((r) => { overlay(r.events); return r; }) };
     mc[k].p.catch(() => { delete mc[k]; });
   }
-  return mc[k].p;
+  // kept as answered and overlaid on a copy at each read, so a change made since is in it (and a view's edits don't reach the cache)
+  return mc[k].p.then((r) => Object.assign(overlay(r.events.slice(), false), { down: !!r.down, partial: !!r.partial, stale: !!r.stale }));
 }
 
 // Optimistic list edits: the page changes at once; the server call follows; a failure rolls back with a toast.
@@ -308,11 +309,11 @@ const sameEv = (a, b) => a.title === b.title && (a.calendars || [a.calendarName]
 const sameId = (a, b) => !!a.uid && a.uid === b.uid && a.calendarName === b.calendarName && (a.rid || null) === (b.rid || null);
 // Lays the saves still waiting for the feed over a list of events from the server.
 export const resetHolds = () => { pend = []; hidden = []; forgetMonths(); }; // tests: each starts with nothing held
-export function overlay(events) {
+export function overlay(events, answered = true) { // answered: fresh from the server, so it can say the feed has a change
   const t = Date.now();
   // a shared event moved to one person is done only when the feed no longer shows it shared (the old copies are deleted)
   const done = (e, p) => sameEv(e, p.ev) && !(p.old && p.old.calendars && !p.ev.calendars && e.calendars);
-  pend = pend.filter((p) => t - p.at < HOLD_MS && !events.some((e) => done(e, p)));
+  pend = pend.filter((p) => t - p.at < HOLD_MS && !(answered && events.some((e) => done(e, p))));
   hidden = hidden.filter((d) => t - d.at < HOLD_MS); // by age only: a day or month without the event says nothing about the feed
   if (!pend.length && !hidden.length) return events;
   return events.filter((e) => !pend.some((p) => p.old && sameId(e, p.old)) && !hidden.some((d) => d.hit(e))).concat(pend.map((p) => p.ev));
@@ -383,6 +384,7 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
   dropped.forEach((p) => { p.gone = true; });
   const restore = () => { // the views sort by time; a save that failed during the wait isn't drawn again
     hidden = hidden.filter((d) => d !== hold);
+    calV++; // a view that read meanwhile lacks the event: it reads again
     const back = (t) => { if (t[0].indexOf(t[1]) < 0) t[0].push(t[1]); };
     taken.forEach((t) => { // a copy whose save failed meanwhile: the original goes back instead
       const f = dropped.filter((p) => p.failed && p.ev === t[1])[0];
