@@ -479,6 +479,70 @@ try {
   for (const k of ['r', 'e', '-', 'o']) await clickText(k, '.key');
   ok("keyboard: apostrophe and hyphen on the letters layer", (await ev(`document.querySelector('.field .txt').textContent`)) === "Mom's re-o");
   ok('keyboard: Backspace key draws the rounded tag with a centered x', (await ev(`document.querySelector('.key[aria-label="Backspace"] path').getAttribute('d')`)) === 'M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zM12 9.5l5 5M17 9.5l-5 5');
+  { // the caret: tap the text to place it, slide on the space bar to move it (real mouse events, so pointer capture works)
+    const mouse = async (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+    const tap = async (x, y) => { await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); };
+    const field = () => ev(`(() => { const t = document.querySelector('.field .txt'); return [...t.childNodes].map((n) => n.classList.contains('caret') ? '|' : n.textContent).join(''); })()`);
+    const chAt = (i) => ev(`(() => { const r = document.querySelectorAll('.field .ch')[${i}].getBoundingClientRect(); return [r.left, r.top + r.height / 2]; })()`);
+    await open('/?view=keyboard&list=groceries&text=Milk');
+    ok('keyboard: the caret starts at the end', (await field()) === 'Milk|');
+    const [lx, ly] = await chAt(2); await tap(lx + 2, ly); await wait(`!document.querySelector('.field .txt').lastElementChild.classList.contains('caret')`, 'caret moved');
+    ok('keyboard: tapping the text puts the caret in the nearest gap', (await field()) === 'Mi|lk');
+    await clickText('x', '.key');
+    ok('keyboard: typing inserts at the caret', (await field()) === 'Mix|lk');
+    await ev(`document.querySelector('.key[aria-label="Backspace"]').click()`);
+    ok('keyboard: Backspace deletes the letter before the caret', (await field()) === 'Mi|lk');
+    const sp = await ev(`(() => { const r = document.querySelector('.key.space').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    await mouse('mousePressed', sp[0], sp[1]);
+    for (let dx = 10; dx <= 45; dx += 5) await mouse('mouseMoved', sp[0] - dx, sp[1]);
+    ok('keyboard: sliding on the space bar says so and hides the letters', await ev(`document.querySelector('.kbd').classList.contains('drag') && /Slide to move the cursor/.test(document.querySelector('.key.space').textContent)`));
+    await mouse('mouseMoved', sp[0] + 600, sp[1] - 200); // past the end, and off the key: the slide keeps going
+    await mouse('mouseReleased', sp[0] + 600, sp[1] - 200); await wait(`!document.querySelector('.kbd').classList.contains('drag')`, 'slide ended');
+    ok('keyboard: a slide stops at the end and types no space', (await field()) === 'Milk|');
+    await mouse('mousePressed', sp[0], sp[1]);
+    for (let dx = 10; dx <= 65; dx += 5) await mouse('mouseMoved', sp[0] - dx, sp[1]);
+    await mouse('mouseReleased', sp[0] - 65, sp[1]); await wait(`!document.querySelector('.kbd').classList.contains('drag')`, 'slide ended');
+    ok('keyboard: sliding left moves the caret one letter each 20 px', (await field()) === 'M|ilk', await field());
+    await tap(sp[0], sp[1]); await sleep(200);
+    ok('keyboard: a tap on the space bar still types a space at the caret', (await field()) === 'M |ilk', await field());
+    await tap(sp[0], sp[1]); await sleep(200);
+    ok('keyboard: no double space', (await field()) === 'M |ilk');
+    await clickText('i', '.key'); // 'M i|ilk': a space would be allowed here
+    await mouse('mousePressed', sp[0], sp[1]);
+    await ev(`document.querySelector('.key.space').dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }))`); // as when the system takes the press
+    await mouse('mouseReleased', sp[0], sp[1]); await sleep(200);
+    ok('keyboard: a cancelled press on the space bar types nothing', (await field()) === 'M i|ilk', await field());
+    const [x0, y0] = await chAt(1); await tap(x0 + 2, y0); await wait(`document.querySelector('.field .txt').childNodes[1].classList.contains('caret')`, 'caret before the space');
+    await tap(sp[0], sp[1]); await sleep(200);
+    ok('keyboard: no space next to a space on the right of the caret either', (await field()) === 'M| iilk', await field());
+    await mouse('mousePressed', sp[0], sp[1]);
+    for (let dx = 10; dx <= 400; dx += 10) await mouse('mouseMoved', sp[0] - dx, sp[1]);
+    await mouse('mouseReleased', sp[0] - 400, sp[1]); await wait(`!document.querySelector('.kbd').classList.contains('drag')`, 'slide ended');
+    ok('keyboard: a slide far left stops at the start', (await field()) === '|M iilk', await field());
+    await ev(`document.querySelector('.key[aria-label="Backspace"]').click()`);
+    ok('keyboard: Backspace at the start does nothing', (await field()) === '|M iilk', await field());
+    await tap(sp[0], sp[1]); await sleep(200);
+    ok('keyboard: no space at the start', (await field()) === '|M iilk', await field());
+    await clickText('x', '.key');
+    ok('keyboard: typing after a slide far left lands at the start (the slide stopped at 0, not below)', (await field()) === 'x|M iilk', await field());
+    await ev(`document.querySelector('[aria-label="Clear"]').click()`); await clickText('O', '.key');
+    ok('keyboard: Clear puts the caret back at the end', (await field()) === 'O|', await field());
+    await open('/?view=keyboard&list=groceries&text=' + encodeURIComponent('WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'));
+    const inView = () => ev(`(() => { const t = document.querySelector('.field .txt').getBoundingClientRect(), c = document.querySelector('.field .caret').getBoundingClientRect(); return c.left >= t.left - 1 && c.right <= t.right + 1; })()`);
+    ok('keyboard: in text wider than the field the caret at the end is in view', await inView());
+    const sr = await ev(`(() => { const r = document.querySelector('.key.space').getBoundingClientRect(); return [r.right - 10, r.top + r.height / 2]; })()`);
+    await mouse('mousePressed', sr[0], sr[1]);
+    for (let x = sr[0] - 10; x >= 5; x -= 10) await mouse('mouseMoved', x, sr[1]); // part way: about 44 letters back, off the key's left end
+    ok('keyboard: and still in view part way through a slide', await inView(), await field());
+    await mouse('mouseReleased', 5, sr[1]); await wait(`!document.querySelector('.kbd').classList.contains('drag')`, 'slide ended');
+    ok('keyboard: still in view after the slide ends (redraw)', await inView());
+    await mouse('mousePressed', sp[0], sp[1]);
+    for (let dx = 10; dx <= 600; dx += 10) await mouse('mouseMoved', sp[0] - dx, sp[1]);
+    await mouse('mouseReleased', sp[0] - 600, sp[1]); await wait(`!document.querySelector('.kbd').classList.contains('drag')`, 'slide ended');
+    await open('/?view=keyboard&list=groceries&text=' + encodeURIComponent('Pie 🍰'));
+    await ev(`document.querySelector('.key[aria-label="Backspace"]').click()`);
+    ok('keyboard: an emoji is one letter to the caret and Backspace', (await field()) === 'Pie |', await field());
+  }
   await open('/?idle=2&view=keyboard&list=groceries&text=Mil');
   await sleep(3500); // past the 2 s idle limit of other views, inside the keyboard's 3x
   ok('keyboard: a typed draft survives the normal idle time', (await ev(`!!document.querySelector('.kbd') && document.querySelector('.field .txt').textContent === 'Mil'`)));
