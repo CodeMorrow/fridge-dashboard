@@ -85,10 +85,11 @@ export function calendar(from, to) {
   if (!mc[k] || Date.now() - mc[k].t > 300000) {
     const keys = Object.keys(mc);
     if (keys.length >= 12) delete mc[keys[0]]; // months visited long ago are dropped
-    mc[k] = { t: Date.now(), p: get('/api/calendar?from=' + from + '&to=' + to).then((r) => Object.assign(overlay(r.events), { down: !!r.down, partial: !!r.partial, stale: !!r.stale })) };
+    mc[k] = { t: Date.now(), p: get('/api/calendar?from=' + from + '&to=' + to) };
     mc[k].p.catch(() => { delete mc[k]; });
   }
-  return mc[k].p;
+  // kept as answered and overlaid on a copy at each read, so a change made since is in it (and a view's edits don't reach the cache)
+  return mc[k].p.then((r) => Object.assign(overlay(r.events.slice()), { down: !!r.down, partial: !!r.partial, stale: !!r.stale }));
 }
 
 // Optimistic list edits: the page changes at once; the server call follows; a failure rolls back with a toast.

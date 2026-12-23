@@ -370,3 +370,13 @@ test('two events with one uid on two calendars, both refused: both are resent', 
   await tryAgain();
   assert.deepEqual(sent.sort(), ['PATCH E1', 'PATCH E2']);
 });
+
+test('a cached calendar read hides a delete still waiting for Undo, and shows the event again after Undo', async () => {
+  const week = () => calendar('2026-10-18', '2026-10-24'); // Day view shows any day of the week from this one read
+  await week();
+  const del = removeEvent(S.st.calendar.events[0], null, [S.st.calendar.events]); // as from Home: the week's list isn't on screen
+  assert.deepEqual(titles(await week()), []);
+  toastEls[toastEls.length - 1].kids[1].on.click(); // Undo
+  await del;
+  assert.deepEqual(titles(await week()), ['Dentist 12:15']);
+});
