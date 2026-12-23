@@ -52,6 +52,7 @@ test('add: the row shows at once with a temporary id, then takes the real one', 
   await p;
   assert.equal(items()[2].id, 'real1');
   assert.equal(items()[2].sectionId, 's1');
+  assert.equal(kinds[kinds.length - 1], 'bg'); // the reply can land under a finger: that redraw waits for it
 });
 
 test('add with a due date: the date goes out after the add, on the real id; Try again after a failed add sends both', async () => {

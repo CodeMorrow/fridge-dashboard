@@ -142,7 +142,7 @@ export async function addItem(list, content, sectionId, due) {
     toast("Couldn't add " + content, retry(e, () => addItem(list, content, sectionId, due), 'list'));
   }
   delete tmp.pending;
-  emit('local');
+  emit('bg'); // the reply lands at any moment, maybe under a finger: a redraw then would take away the row being touched
 }
 
 async function change(list, id, patch, call) {
