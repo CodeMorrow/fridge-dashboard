@@ -193,7 +193,7 @@ test('an event time on a day that does not exist is refused, not moved to the ne
 });
 
 test('trash chip shows on Tuesday only', () => {
-  assert.deepEqual(headsUpFor('2026-11-24'), [{ label: 'Trash to the curb tonight' }]); // a Tuesday
+  assert.deepEqual(headsUpFor('2026-11-24'), [{ label: 'Trash tonight' }]); // a Tuesday
   assert.deepEqual(headsUpFor('2026-11-25'), []);
   assert.deepEqual(headsUpFor('2026-11-23'), []);
 });
