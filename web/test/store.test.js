@@ -2,6 +2,7 @@ import { toasts, toastEls } from './dom-stub.js';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { resetToasts } from '../src/util.js';
+import { FETCH_MS } from '../../server/src/http-util.js';
 import { S, setState, init, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue, find as resolve, findOrGone } from '../src/store.js';
 
 // A small fake of the dashboard server, with delays and failures we control.
@@ -52,6 +53,22 @@ test('add: the row shows at once with a temporary id, then takes the real one', 
   await p;
   assert.equal(items()[2].id, 'real1');
   assert.equal(items()[2].sectionId, 's1');
+  assert.equal(kinds[kinds.length - 1], 'bg'); // the reply can land under a finger: that redraw waits for it
+});
+
+test('a failed add takes its row off the screen at once, with the toast', async () => {
+  const kinds = [];
+  fail = 'POST';
+  const p = addItem('groceries', 'Bread', null);
+  subscribe((k) => kinds.push(k + items().length)); // from here on: only what the reply causes
+  await p;
+  assert.equal(kinds[0], 'local2');
+  assert.match(toasts[0], /^Couldn't add Bread/);
+});
+
+test("a read outlasts the server's own wait for a slow source, or the page says Offline while the server is about to answer", async () => {
+  await refresh();
+  assert.ok(XMLHttpRequest.last.timeout >= FETCH_MS + 3000, 'timeout ' + XMLHttpRequest.last.timeout);
 });
 
 test('add with a due date: the date goes out after the add, on the real id; Try again after a failed add sends both', async () => {
@@ -216,7 +233,7 @@ test('only one refresh is outstanding at a time: a slow or hung one is not joine
   hang = true;
   const first = refresh();
   await sleep(10);
-  await refresh(); // ignored: the first has not answered (in the browser it ends at its 10 s timeout, which also closes the connection)
+  await refresh(); // ignored: the first has not answered (in the browser it ends at its 15 s timeout, which also closes the connection)
   await refresh();
   assert.equal(stateGets, 1);
   hang = false;

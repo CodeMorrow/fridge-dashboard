@@ -168,6 +168,26 @@ try {
   await clickText('Add', '.key'); await until(() => byName('Rice'), 10000, 'Rice on server');
   ok('keyboard: Add lands in the chosen store', (await byName('Rice')) && (await byName('Rice')).sectionId === 's1');
 
+  // ---------- a finger on the screen while an add is saving: its row stays put, and the screen keeps updating afterwards
+  for (const end of ['touchEnd', 'touchCancel']) { // cancel: what the browser sends when it takes the touch over for a scroll
+    await open('/?view=list&list=groceries');
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    await ev(`(() => { const s = XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send = function (b) { if (b) setTimeout(() => s.call(this, b), 500); else s.call(this, b); }; })()`); // the add's reply lands under the finger
+    const had = (await groceries()).items.map((i) => i.id);
+    await ev(`[...document.querySelectorAll('.wrap .chip2')].pop().click()`); // the last quick-add chip
+    const p = await ev(`(() => { const r = document.querySelector('.lrow .main'); window.__row = r; const b = r.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, id: 0 }; })()`);
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] });
+    const added = await until(async () => (await groceries()).items.find((i) => had.indexOf(i.id) < 0), 5000, 'the add on the server'); await sleep(400);
+    ok('list: the reply to an add does not redraw the row under a finger (' + end + ')', await ev(`window.__row.isConnected`));
+    await ev(`void window.__row.remove()`); // any other redraw under a finger (a failed save): the touched row is gone when it lifts
+    const r0 = await ev(`+document.getElementById('stage').dataset.read`);
+    for (const dy of [30, 60, 90]) await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...p, y: p.y - dy }] }); // a scroll, not a tap: no click follows to tidy up
+    await send('Input.dispatchTouchEvent', { type: end, touchPoints: [] });
+    ok('list: a finger lifted from a row that is gone still counts as lifted: the screen keeps updating (' + end + ')', await drawnAfter(r0).catch((e) => { if (died) throw e; return false; }));
+    await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await fetch(`${base}/api/lists/groceries/items/${added.id}`, { method: 'DELETE', headers: { 'x-dashboard': '1' } });
+  }
+
   // ---------- layouts
   await open('/?view=list&list=groceries&layout=columns');
   ok('columns layout: one column per store', (await ev(`document.querySelectorAll('.col').length`)) === 3);
@@ -543,6 +563,39 @@ try {
     await ev(`document.querySelector('.key[aria-label="Backspace"]').click()`);
     ok('keyboard: an emoji is one letter to the caret and Backspace', (await field()) === 'Pie |', await field());
   }
+  { // fast typing: the next finger lands before the last one lifts (real touches; the browser sends no click for either)
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    const touch = (type, pts) => send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    const at = (label, id) => ev(`(() => { const b = [...document.querySelectorAll('.key')].find((x) => x.textContent === ${JSON.stringify(label)} || x.getAttribute('aria-label') === ${JSON.stringify(label)}); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, id: ${id} }; })()`);
+    const roll = async (a, b) => { const p = await at(a, 0); await touch('touchStart', [p]); const q = await at(b, 1); await touch('touchStart', [p, q]); await touch('touchMove', [p]); /* b lifts: CDP takes a missing point as lifted */ await touch('touchEnd', []); await sleep(200); };
+    const tap = async (a) => { await touch('touchStart', [await at(a, 0)]); await sleep(40); await touch('touchEnd', []); await sleep(200); };
+    const text = () => ev(`document.querySelector('.field .txt').textContent`);
+    // polls every 2 s here, not 60, for the last check. All on one page: headless Chrome drops touches on a second page load
+    const fast = (await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const s = window.setInterval; window.setInterval = (f, ms) => s(f, ms === 60000 ? 2000 : ms); })()` })).result.identifier;
+    await open('/?idle=2&view=keyboard&list=groceries&text=M');
+    await roll('i', 'l');
+    ok('keyboard: overlapping taps type both letters, in order', (await text()) === 'Mil', await text());
+    await tap('k');
+    ok('keyboard: a plain tap types one letter, not two', (await text()) === 'Milk', await text());
+    await roll('Space', 'a');
+    ok('keyboard: a letter tapped while the space bar is still down comes after its space', (await text()) === 'Milk a', await text());
+    await roll('b', 'Backspace');
+    ok('keyboard: Backspace overlapping a letter deletes that letter', (await text()) === 'Milk a', await text());
+    await roll('Space', 'Backspace');
+    ok('keyboard: Backspace tapped while the space bar is still down takes that space, not the letter before', (await text()) === 'Milk a', await text());
+    await tap('123'); await tap('7');
+    ok('keyboard: the 123 key switches once a tap, and digits type', (await text()) === 'Milk a7', await text());
+    await tap('ABC'); await tap('Shift'); await tap('B');
+    ok('keyboard: Shift switches once a tap', (await text()) === 'Milk a7B', await text());
+    // the last keys pressed left the page while touched, so nothing told the document the fingers are up: the page must still know
+    await roll('Space', 'c');
+    ok('keyboard: overlapping space and letter, then nobody touches it', (await text()) === 'Milk a7B c', await text());
+    await wait(`!!document.querySelector('.week')`, 'home after the idle time');
+    const r = await ev(`+document.getElementById('stage').dataset.read`);
+    ok('keyboard: after overlapping taps the abandoned page still draws new data', await drawnAfter(r).catch((e) => { if (died) throw e; return false; }));
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fast });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  }
   await open('/?idle=2&view=keyboard&list=groceries&text=Mil');
   await sleep(3500); // past the 2 s idle limit of other views, inside the keyboard's 3x
   ok('keyboard: a typed draft survives the normal idle time', (await ev(`!!document.querySelector('.kbd') && document.querySelector('.field .txt').textContent === 'Mil'`)));
@@ -717,6 +770,35 @@ try {
   await clickText('Delete', '.sheet .act');
   await until(async () => !(await find22('Yoga')), 12000, 'Yoga deleted after the Undo time');
   ok('calendar: without Undo the delete reaches the server', true);
+
+  // ---------- an event on several calendars: every one is named before an edit or a delete reaches it (Dentist: John + Family)
+  {
+    const sheetText = () => ev(`document.querySelector('.sheet').textContent`);
+    const openDentist = async () => { await open('/?view=home'); await ev(`[...document.querySelectorAll('.evb')].find((b) => b.textContent.includes('Dentist')).click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Dentist'`, 'dentist sheet'); };
+    const askDelete = async () => { await clickText('Delete', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Delete Dentist?'`, 'delete question'); };
+    await openDentist(); await askDelete();
+    ok('shared event: the delete question names every calendar', (await sheetText()).includes("Family's and John's calendars"), await sheetText());
+    await clickText('Cancel', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Dentist'`, 'dentist sheet again');
+    await clickText('Edit', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit event'`, 'dentist form');
+    ok('shared event: the edit sheet names every calendar, and fits', (await sheetText()).includes("Save changes it on Family's and John's calendars.") && (await ev(`(() => { const b = document.querySelector('.sheet .sbody'); return b.scrollHeight <= b.clientHeight + 1; })()`)), await sheetText());
+    await clickText('Mary', '.sheet .chip2'); await wait(`document.querySelector('.sheet').textContent.includes("Mary's calendar and")`, 'moved note').catch(() => 0);
+    ok('shared event: picking another person says which copies go', (await sheetText()).includes("Save puts it on Mary's calendar and takes it off Family's and John's."), await sheetText());
+    await clickText('Family', '.sheet .chip2'); await wait(`document.querySelector('.sheet').textContent.includes("Family's calendar and")`, 'kept copy note').catch(() => 0);
+    ok('shared event: picking a person who already has a copy says only the others go', (await sheetText()).includes("Save puts it on Family's calendar and takes it off John's."), await sheetText());
+    await clickText('Cancel', '.sheet .act');
+    await patchState((b) => { b.calendar.events.filter((e) => e.title === 'Dentist').forEach((e) => { e.rid = e.start; }); });
+    await openDentist(); await askDelete();
+    ok('shared event: the question for a repeating one names every calendar', (await sheetText()).includes("It repeats on Family's and John's calendars. Delete just this one, or every one?"), await sheetText());
+    await clickText('Cancel', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Dentist'`, 'dentist sheet after the question');
+    await clickText('Edit', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit event'`, 'repeating form');
+    await clickText('Save', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Change Dentist'`, 'change question');
+    ok('shared event: the question for changing a repeating one names every calendar', (await sheetText()).includes("It repeats on Family's and John's calendars. Change just this one, or every one?"), await sheetText());
+    await unpatch();
+    await patchState((b) => { b.calendar.events.filter((e) => e.title === 'Dentist').forEach((e) => { e.calendars.push('School'); }); }); // a view-only feed: the server leaves its copy alone
+    await openDentist(); await askDelete();
+    ok('shared event: a copy on a view-only calendar is not promised', (await sheetText()).includes("Family's and John's calendars") && !(await sheetText()).includes('School'), await sheetText());
+    await unpatch();
+  }
 
   // ---------- the month shows an edited time at once, not when the save lands (the save is held back 8 s here)
   {

@@ -19,7 +19,10 @@ export function keyboard() {
   const at = P.caret === undefined ? cs.length : Math.min(P.caret, cs.length);
   const before = cs.slice(0, at).join(''), after = cs.slice(at).join('');
   const set = (t, extra) => { P.text = t; P.shift = undefined; P.caret = undefined; if (extra) for (const k in extra) P[k] = extra[k]; N.render(); };
-  const type = (c) => text.length < 60 && set(before + c + after, { caret: at + 1 });
+  // read from P, not from this draw: a press on the next key can first type a space still held down (press, below)
+  const cur = () => { const l = Array.from(P.text || ''); return { l, i: P.caret === undefined ? l.length : Math.min(P.caret, l.length) }; };
+  const type = (c) => { const { l, i } = cur(); if ((P.text || '').length < 60) set(l.slice(0, i).join('') + c + l.slice(i).join(''), { caret: i + 1 }); };
+  const erase = () => { const { l, i } = cur(); if (i > 0) set(l.slice(0, i - 1).concat(l.slice(i)).join(''), { caret: i - 1 }); };
   const chars = (t) => Array.from(t).map((c) => h('span', { class: 'ch' }, c)); // one span a letter, so a tap can find its gap
   // the caret stays in view when the text is wider than the field (all caps, a long name typed on a phone)
   const old = document.querySelector('.field .txt'), was = old ? old.scrollLeft : 0; // a redraw keeps the text where it was, so a tap doesn't jump it
@@ -61,6 +64,17 @@ export function keyboard() {
   };
   const spaceCancel = () => { const s = slide; slide = null; if (s && s.moved) N.render(); }; // the system took the press (palm, gesture): no space
 
+  // Typing keys act when the finger lands: in fast typing the next finger is down before the last one lifts, and the browser then sends no click.
+  const press = (f) => ({
+    onpointerdown: (e) => {
+      if (e.button) return;
+      N.lastTouch = Date.now(); // the redraw takes this key off the page, so its touch may never reach main.js
+      if (slide) { if (slide.moved) return; spaceUp(); } // a thumb still on the space bar: its space comes first; mid-slide the letters are hidden
+      f();
+    },
+    onclick: (e) => { if (e.detail === 0) f(); }, // a keyboard or switch "click" has no pointer
+  });
+
   const secs = P.onDone ? [] : S.st.lists[P.list].sections || []; // choose the store when adding (not when renaming)
   const sid = 'sectionId' in P ? P.sectionId : secs[0] ? secs[0].id : null; // opened without a store (demo link): first store
   const storeName = (secs.filter((s) => s.id === sid)[0] || { name: 'Other' }).name;
@@ -75,7 +89,7 @@ export function keyboard() {
     back();
   };
 
-  const key = (c) => h('button', { class: 'btn key', type: 'button', onclick: () => type(sym ? c : shift ? c.toUpperCase() : c) }, sym ? c : shift ? c.toUpperCase() : c);
+  const key = (c) => h('button', { class: 'btn key', type: 'button', ...press(() => type(sym ? c : shift ? c.toUpperCase() : c)) }, sym ? c : shift ? c.toUpperCase() : c);
   const rows = (sym ? SYMBOLS : LETTERS);
   const mk = (r, pad) => h('div', { class: 'krow', style: pad ? 'padding:0 ' + pad + 'px' : null }, r.split('').map(key));
 
@@ -121,14 +135,14 @@ export function keyboard() {
       mk(rows[0]),
       mk(rows[1], sym ? 0 : 30),
       h('div', { class: 'krow' },
-        h('button', { class: 'btn key alt' + (shift && !sym ? ' on' : ''), 'aria-pressed': String(shift && !sym), type: 'button', style: 'flex:1.5 1 0', 'aria-label': 'Shift', onclick: () => { P.shift = !shift; N.render(); } }, ico('shift', 30, 2.2)),
+        h('button', { class: 'btn key alt' + (shift && !sym ? ' on' : ''), 'aria-pressed': String(shift && !sym), type: 'button', style: 'flex:1.5 1 0', 'aria-label': 'Shift', ...press(() => { P.shift = !shift; N.render(); }) }, ico('shift', 30, 2.2)),
         rows[2].split('').map(key),
-        h('button', { class: 'btn key alt', type: 'button', style: 'flex:1.5 1 0', 'aria-label': 'Backspace', onclick: () => at > 0 && set(cs.slice(0, at - 1).join('') + after, { caret: at - 1 }) }, ico('back', 32, 2))),
+        h('button', { class: 'btn key alt', type: 'button', style: 'flex:1.5 1 0', 'aria-label': 'Backspace', ...press(erase) }, ico('back', 32, 2))),
       h('div', { class: 'krow' },
-        h('button', { class: 'btn key alt', type: 'button', style: 'flex:1.5 1 0', onclick: () => { P.sym = !sym; N.render(); } }, sym ? 'ABC' : '123'),
+        h('button', { class: 'btn key alt', type: 'button', style: 'flex:1.5 1 0', ...press(() => { P.sym = !sym; N.render(); }) }, sym ? 'ABC' : '123'),
         h('button', { class: 'btn key space', type: 'button', style: 'flex:6 1 0', 'aria-label': 'Space', onpointerdown: spaceDown, onpointermove: spaceMove, onpointerup: spaceUp, onpointercancel: spaceCancel,
           onclick: (e) => { if (e.detail === 0) { slide = { moved: false }; spaceUp(); } } }), // a keyboard or switch "click" has no pointer
-        !sym && h('button', { class: 'btn key alt', type: 'button', style: 'flex:1 1 0', onclick: () => type('-') }, '-'), // the 123 layer has its own
-        h('button', { class: 'btn key alt', type: 'button', style: 'flex:1 1 0', onclick: () => type('.') }, '.'),
+        !sym && h('button', { class: 'btn key alt', type: 'button', style: 'flex:1 1 0', ...press(() => type('-')) }, '-'), // the 123 layer has its own
+        h('button', { class: 'btn key alt', type: 'button', style: 'flex:1 1 0', ...press(() => type('.')) }, '.'),
         h('button', { class: 'btn key go', type: 'button', style: 'flex:2.5 1 0', onclick: submit }, P.goLabel || 'Add'))));
 }
