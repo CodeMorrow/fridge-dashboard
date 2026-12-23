@@ -65,7 +65,8 @@ export function createData(cfg, mock) {
       // the data is as old as its oldest source (a failed one: when it last served events); none loaded at all means unknown (null)
       const ats = results.map((r, i) => (r.status === 'fulfilled' ? r.value.at : sources[i].lastAt())).filter(Boolean);
       // down: no calendar answered, so an empty day means "not loading", not "free"
-      return { value, stale, partial: ok.some((r) => r.partial), down: ok.length === 0, at: ats.length ? Math.min(...ats) : null };
+      // missing: some calendar gave nothing for this range (no saved copy either), so its events are not in `value`
+      return { value, stale, partial: ok.some((r) => r.partial), missing: ok.length < results.length, down: ok.length === 0, at: ats.length ? Math.min(...ats) : null };
     },
   };
 }

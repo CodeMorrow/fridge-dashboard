@@ -340,6 +340,7 @@ test('data: one calendar failing keeps the others and marks the result stale; we
     assert.equal(c.stale, true);
     assert.deepEqual(c.value.map((e) => e.calendarName), ['Good', 'Good']);
     assert.equal(c.down, false, 'one calendar answered: not "not loading"');
+    assert.equal(c.missing, true, 'but its events are not all there');
     assert.equal(data.status.calendar, 'stale');
   } finally { globalThis.fetch = real; }
 });
