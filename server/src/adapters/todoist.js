@@ -47,6 +47,7 @@ export function createTodoist({ token, base = 'https://api.todoist.com/api/v1', 
     project: (projectId) => call('GET', '/projects/' + id(projectId)),
     sections: (projectId) => pages('/sections?limit=200&project_id=' + id(projectId), 'results'),
     activeTasks: (projectId, opts) => pages('/tasks?limit=200&project_id=' + id(projectId), 'results', opts),
+    task: (taskId) => call('GET', '/tasks/' + id(taskId)),
     // completed between two instants (the API caps this at 3 months; we only ever ask for today)
     completedBetween: (projectId, fromMs, toMs) =>
       pages('/tasks/completed/by_completion_date?limit=200&project_id=' + id(projectId) + '&since=' + id(new Date(fromMs).toISOString()) + '&until=' + id(new Date(toMs).toISOString()), 'items'),

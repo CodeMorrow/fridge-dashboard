@@ -1,6 +1,6 @@
 // The list store behind /api/lists/*: in-memory sample lists, or Todoist. Same interface either way.
 import { cached } from './cache.js';
-import { dayStart, keyOf, addKey } from './tz.js';
+import { dayStart, keyOf, addKey, hourMinOf, wallToUtc } from './tz.js';
 import { apiError } from './adapters/todoist.js';
 import { logProblem, logOk } from './log.js';
 
@@ -36,7 +36,8 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
   let status = 'down';
   const refused = new Set(); // lists whose last read Todoist refused (401/403: logged out, revoked, unshared): the frame says so
   // a datetime with Z or an offset is an instant: its date is the local one (20:00 Chicago is already the next day in UTC); plain dates and floating times keep their own date
-  const dueKey = (s) => { const ms = /T.*(Z|[+-]\d\d:?\d\d)$/i.test(s) ? Date.parse(s) : NaN; return Number.isNaN(ms) ? s.slice(0, 10) : keyOf(ms); }; // NaN (e.g. offset +25:99): keep the written date, never throw
+  const instant = (s) => (/T.*(Z|[+-]\d\d:?\d\d)$/i.test(s) ? Date.parse(s) : NaN);
+  const dueKey = (s) => { const ms = instant(s); return Number.isNaN(ms) ? s.slice(0, 10) : keyOf(ms); }; // NaN (e.g. offset +25:99): keep the written date, never throw
   const toItem = (t) => ({ id: t.id, content: t.content, checked: false, due: (t.due && t.due.date && dueKey(t.due.date)) || null, sectionId: t.section_id || null, parentId: t.parent_id || null, order: t.child_order || 0 });
 
   // Project layout (list / board / calendar) and sections change rarely: cached for 5 minutes, refetched early if a task points at an unknown section.
@@ -91,6 +92,16 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
     let r = await caches[name]();
     if (!has(r, id) && mayForce('items:' + name)) { caches[name].reset(); r = await caches[name](); }
     if (!has(r, id)) throw notFound();
+  }
+
+  // A new date for a to-do. A plain due_date ends a repeating task's repeat, so that one is sent back with its rule (and time of day):
+  // only this occurrence moves (checked against a real account). Read fresh: the rule may just have changed on a phone.
+  async function setDue(id, day) {
+    const { due } = await td.task(id);
+    if (!due || !due.is_recurring) return td.update(id, { due_date: day });
+    const ms = instant(due.date); // a fixed-timezone task: the same local time on the new day, also across a clock change
+    const at = Number.isNaN(ms) ? day + due.date.slice(10) : new Date(wallToUtc(...day.split('-').map(Number), ...hourMinOf(ms))).toISOString();
+    return td.update(id, { due_string: due.string, due_lang: due.lang, [at.length > 10 ? 'due_datetime' : 'due_date']: at });
   }
 
   return {
@@ -158,7 +169,7 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
       // Several Todoist calls, so it can fail halfway (content saved, move failed). Whatever happened, the next read must come from Todoist.
       try {
         if ('content' in p) await td.update(id, { content: p.content });
-        if ('due' in p) await (p.due ? td.update(id, { due_date: p.due }) : td.clearDue(id));
+        if ('due' in p) await (p.due ? setDue(id, p.due) : td.clearDue(id));
         if ('sectionId' in p) await td.move(id, p.sectionId ? { section_id: p.sectionId } : { project_id: projects[name] });
       } finally { caches[name].reset(); }
       return { id, ...p };
