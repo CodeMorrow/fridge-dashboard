@@ -687,6 +687,12 @@ try {
   await ev(`[...document.querySelectorAll('.hdr .pill')].find((b) => b.textContent === 'Today').click()`); await wait(`!!document.querySelector('.tl')`, 'day view');
   ok('a calendar missing from the range: the day header says so', await until(() => ev(someMissing), 5000, 'note').catch(() => false));
   await unpatch();
+  for (const [flag, words] of [['stale', 'Calendar out of date'], ['down', 'Calendar not loading']]) {
+    await patchState(flag === 'stale' ? (body) => { body.stale = true; } : (body) => { body.down = true; }, '*api/calendar*');
+    await open('/?view=month');
+    ok(`the month's own read is ${flag}: the header says so`, await until(() => ev(`[...document.querySelectorAll('.hdr .stale')].some((s) => s.textContent === ${JSON.stringify(words)})`), 5000, 'note').catch(() => false));
+    await unpatch();
+  }
   await patchState((body) => { const t = new Date(Date.parse(body.now) - 30 * 36e5).toISOString(); body.stale = Object.assign({}, body.stale, { calendar: true, lists: true }); body.asOf = Object.assign({}, body.asOf, { calendar: t, lists: t }); });
   await open('/?view=home&season=christmas');
   ok('a note too long for the header ends in "…" inside its slot and keeps its "›"', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'), t = p && p.querySelector('.t'); if (!t) return false;

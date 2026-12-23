@@ -85,7 +85,7 @@ export function calendar(from, to) {
   if (!mc[k] || Date.now() - mc[k].t > 300000) {
     const keys = Object.keys(mc);
     if (keys.length >= 12) delete mc[keys[0]]; // months visited long ago are dropped
-    mc[k] = { t: Date.now(), p: get('/api/calendar?from=' + from + '&to=' + to).then((r) => Object.assign(overlay(r.events), { down: !!r.down, partial: !!r.partial })) };
+    mc[k] = { t: Date.now(), p: get('/api/calendar?from=' + from + '&to=' + to).then((r) => Object.assign(overlay(r.events), { down: !!r.down, partial: !!r.partial, stale: !!r.stale })) };
     mc[k].p.catch(() => { delete mc[k]; });
   }
   return mc[k].p;
