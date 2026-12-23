@@ -679,6 +679,14 @@ try {
   await open('/?view=night&theme=dark');
   ok('calendar not loading: the night card says so, not "Nothing planned"', (await ev(`(() => { const t = document.body.textContent; return /Calendar not loading/.test(document.querySelector('.card.none').textContent) && !/Nothing planned/.test(t); })()`)));
   await unpatch();
+  // the Month and Day views' own read: a calendar with nothing to give for that range says so
+  await patchState((body) => { body.partial = true; }, '*api/calendar*');
+  const someMissing = `[...document.querySelectorAll('.hdr .stale')].some((s) => s.textContent === 'Some events missing') && document.querySelector('.hdr .clock').getBoundingClientRect().right <= document.querySelector('.hdr').getBoundingClientRect().right + 1`;
+  await open('/?view=month');
+  ok('a calendar missing from the range: the month header says so', await until(() => ev(someMissing), 5000, 'note').catch(() => false));
+  await ev(`[...document.querySelectorAll('.hdr .pill')].find((b) => b.textContent === 'Today').click()`); await wait(`!!document.querySelector('.tl')`, 'day view');
+  ok('a calendar missing from the range: the day header says so', await until(() => ev(someMissing), 5000, 'note').catch(() => false));
+  await unpatch();
   await patchState((body) => { const t = new Date(Date.parse(body.now) - 30 * 36e5).toISOString(); body.stale = Object.assign({}, body.stale, { calendar: true, lists: true }); body.asOf = Object.assign({}, body.asOf, { calendar: t, lists: t }); });
   await open('/?view=home&season=christmas');
   ok('a note too long for the header ends in "…" inside its slot and keeps its "›"', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'), t = p && p.querySelector('.t'); if (!t) return false;

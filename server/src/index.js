@@ -316,7 +316,8 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
       const [from, to] = [url.searchParams.get('from'), url.searchParams.get('to')];
       if (!validKey(from) || !validKey(to) || to < from || (Date.parse(to) - Date.parse(from)) / 864e5 > 41) return sendJson(res, 400, { error: 'bad range' }); // at most 42 days
       if (!writeAllowed(req.socket.remoteAddress, ranges, 2 * config.writeLimit)) return sendJson(res, 429, { error: 'Too many calendar requests, wait a moment' });
-      return sendJson(res, 200, { events: (await data.events(from, to)).value });
+      const r = await data.events(from, to);
+      return sendJson(res, 200, { events: r.value, down: !!r.down, partial: !!(r.partial || r.missing) }); // Month and Day say so: a missing calendar must not read as free days
     }
     const d = pathname.match(/^\/api\/display\/([\w-]+)$/);
     if (req.method === 'GET' && d) {
