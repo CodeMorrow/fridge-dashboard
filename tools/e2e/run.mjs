@@ -550,6 +550,13 @@ try {
     await open('/?view=keyboard&list=groceries&text=' + encodeURIComponent('WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'));
     const inView = () => ev(`(() => { const t = document.querySelector('.field .txt').getBoundingClientRect(), c = document.querySelector('.field .caret').getBoundingClientRect(); return c.left >= t.left - 1 && c.right <= t.right + 1; })()`);
     ok('keyboard: in text wider than the field the caret at the end is in view', await inView());
+    const fullNote = () => ev(`(() => { const n = document.querySelector('.field [role=status]'); if (!n) return ''; const r = n.getBoundingClientRect(), c = document.querySelector('[aria-label="Clear"]').getBoundingClientRect(); return n.textContent + (r.width > 0 && r.right <= c.left + 1 ? '' : ' (hidden)'); })()`);
+    ok('keyboard: no note while nothing was refused', (await fullNote()) === '');
+    await clickText('a', '.key');
+    ok('keyboard: a letter past 60 says why nothing is typed, and the caret stays in view', (await fullNote()) === '60 letters is the most' && (await field()).length === 61 && await inView(), await fullNote());
+    await ev(`document.querySelector('.key[aria-label="Backspace"]').click()`);
+    ok('keyboard: the note goes once there is room again', (await fullNote()) === '');
+    await clickText('W', '.key'); if ((await field()).length !== 61) await clickText('w', '.key'); // back to 60 for the slides below
     const sr = await ev(`(() => { const r = document.querySelector('.key.space').getBoundingClientRect(); return [r.right - 10, r.top + r.height / 2]; })()`);
     await mouse('mousePressed', sr[0], sr[1]);
     for (let x = sr[0] - 10; x >= 5; x -= 10) await mouse('mouseMoved', x, sr[1]); // part way: about 44 letters back, off the key's left end
@@ -587,6 +594,15 @@ try {
     ok('keyboard: the 123 key switches once a tap, and digits type', (await text()) === 'Milk a7', await text());
     await tap('ABC'); await tap('Shift'); await tap('B');
     ok('keyboard: Shift switches once a tap', (await text()) === 'Milk a7B', await text());
+    { // a cursor slide in progress: a second finger on a letter types nothing
+      const p = await at('Space', 0); await touch('touchStart', [p]); await touch('touchMove', [{ ...p, x: p.x - 45 }]);
+      const q = await at('e', 1); await touch('touchStart', [{ ...p, x: p.x - 45 }, q]); await touch('touchEnd', []); await sleep(200);
+      ok('keyboard: a letter touched during a cursor slide types nothing', (await text()) === 'Milk a7B', await text());
+    }
+    await roll('Space', 'Backspace'); // the redraw after a slide leaves the caret two letters back: put it at the end again
+    await ev(`document.querySelector('.field').dispatchEvent(new MouseEvent('click', { clientX: 1200, bubbles: true }))`);
+    for (const t = Date.now(); Date.now() - t < 6800;) await roll('x', 'Backspace'); // longer than this page's 6 s idle limit, with no click or touch reaching the document
+    ok('keyboard: overlapping typing counts as using the screen', (await ev(`!!document.querySelector('.kbd')`)) && (await text()) === 'Milk a7B');
     // the last keys pressed left the page while touched, so nothing told the document the fingers are up: the page must still know
     await roll('Space', 'c');
     ok('keyboard: overlapping space and letter, then nobody touches it', (await text()) === 'Milk a7B c', await text());

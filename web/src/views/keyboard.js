@@ -18,10 +18,10 @@ export function keyboard() {
   const cs = Array.from(text); // letters, not UTF-16 units: the caret never stops inside an emoji (a name typed on a phone)
   const at = P.caret === undefined ? cs.length : Math.min(P.caret, cs.length);
   const before = cs.slice(0, at).join(''), after = cs.slice(at).join('');
-  const set = (t, extra) => { P.text = t; P.shift = undefined; P.caret = undefined; if (extra) for (const k in extra) P[k] = extra[k]; N.render(); };
+  const set = (t, extra) => { P.text = t; P.shift = undefined; P.caret = undefined; P.full = false; if (extra) for (const k in extra) P[k] = extra[k]; N.render(); };
   // read from P, not from this draw: a press on the next key can first type a space still held down (press, below)
   const cur = () => { const l = Array.from(P.text || ''); return { l, i: P.caret === undefined ? l.length : Math.min(P.caret, l.length) }; };
-  const type = (c) => { const { l, i } = cur(); if ((P.text || '').length < 60) set(l.slice(0, i).join('') + c + l.slice(i).join(''), { caret: i + 1 }); };
+  const type = (c) => { const { l, i } = cur(); if ((P.text || '').length >= 60) { P.full = true; N.render(); } else set(l.slice(0, i).join('') + c + l.slice(i).join(''), { caret: i + 1 }); };
   const erase = () => { const { l, i } = cur(); if (i > 0) set(l.slice(0, i - 1).concat(l.slice(i)).join(''), { caret: i - 1 }); };
   const chars = (t) => Array.from(t).map((c) => h('span', { class: 'ch' }, c)); // one span a letter, so a tap can find its gap
   // the caret stays in view when the text is wider than the field (all caps, a long name typed on a phone)
@@ -122,6 +122,7 @@ export function keyboard() {
       clock()),
     h('div', { class: 'field hs', style: '--g:0', onclick: tapField },
       h('span', { class: 'txt' }, chars(before), h('span', { class: 'caret' }), chars(after)), h('div', { class: 'grow' }),
+      P.full && h('span', { class: 'mu none', role: 'status', style: 'font-size:18px;margin-left:16px' }, '60 letters is the most'), // here, not a toast: that would cover the space bar
       h('button', { class: 'btn', type: 'button', 'aria-label': 'Clear', style: 'width:56px;height:56px;display:flex;align-items:center;justify-content:center;color:var(--mu)', onclick: () => set('') }, ico('x', 26, 2.2))),
     secs.length > 0 && h('div', { class: 'hs none' },
       h('span', { class: 'lab2', style: 'margin-right:8px' }, 'Store'),
