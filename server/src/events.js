@@ -8,6 +8,11 @@ import { keyOf, addKey, hourMinOf, wallToUtc } from './tz.js';
 
 const ZONE = 'America/Chicago';
 const dayOf = (v) => (v.length === 10 ? v : keyOf(Date.parse(v)));
+// Wall-clock start and end, or an all-day length: what the page compares (sheets.js timeKey) before it warns about a new time for a series.
+const timeKey = (s, e) => {
+  const days = (Date.parse(dayOf(e)) - Date.parse(dayOf(s))) / 864e5;
+  return s.length === 10 ? 'day' + days : [hourMinOf(Date.parse(s)), hourMinOf(Date.parse(e)), days].join();
+};
 
 // The sample week has no repeating events, so scope is ignored here. Edits change the array the sample calendar is read from.
 export function createMockEvents(calendar, names) {
@@ -41,8 +46,6 @@ export function createGoogleEvents(g, ids, names, refresh = () => {}) {
     ? { start: { date: s, dateTime: null, timeZone: null }, end: { date: e, dateTime: null, timeZone: null } }
     : { start: { date: null, dateTime: new Date(s).toISOString(), timeZone: ZONE }, end: { date: null, dateTime: new Date(e).toISOString(), timeZone: ZONE } });
 
-  const sameTime = (a, b) => (a.date || null) === (b.date || null) && (a.dateTime ? Date.parse(a.dateTime) : null) === (b.dateTime ? Date.parse(b.dateTime) : null);
-
   async function target(ref, scope) {
     const items = await g.byUid(idOf(ref.calendar), ref.uid);
     const master = items.find((x) => !x.recurringEventId);
@@ -72,6 +75,9 @@ export function createGoogleEvents(g, ids, names, refresh = () => {}) {
         // The whole series keeps its own first day; only the time of day, length and title change. Moving every instance to another
         // weekday would also need the rule rewritten, so that is refused (the page offers "Just this one" instead).
         if (!ref.rid || dayOf(v.start) !== dayOf(ref.rid)) throw refuse('a whole series can change its time, not its day');
+        // Compared with the tapped day as it is now, which fills the form: it may have been moved by itself, so it can differ from the series.
+        // No such day any more (an earlier try already moved the series): the series itself.
+        const cur = await g.instance(idOf(ref.calendar), ev.id, ref.rid) || ev;
         const first = ev.start.date || keyOf(Date.parse(ev.start.dateTime));
         if (v.allDay) body = { summary: v.title, ...when(true, first, addKey(first, Math.round((Date.parse(v.end) - Date.parse(v.start)) / 864e5))) };
         else {
@@ -81,7 +87,7 @@ export function createGoogleEvents(g, ids, names, refresh = () => {}) {
         }
         // Google resets every single-day edit and brings back deleted days when a series' times are sent (even unchanged ones):
         // so they go only when they changed. The page warns before saving a change of time to a whole series.
-        if (sameTime(body.start, ev.start) && sameTime(body.end, ev.end)) body = { summary: v.title };
+        if (timeKey(v.start, v.end) === timeKey(cur.start.date || cur.start.dateTime, cur.end.date || cur.end.dateTime)) body = { summary: v.title };
       }
       if (one && v.calendar !== ref.calendar) throw refuse('one instance of a repeating event cannot move to another person');
       // Puts back what this patch changes (and only that: sending a series' times resets its single-day edits). Used when another
