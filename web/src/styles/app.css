@@ -64,10 +64,8 @@ svg { flex: none; }
 .hd .tp span { font-weight: 400; opacity: .85; }
 .evs { flex: 1 1 0; padding: 12px; overflow: hidden; min-height: 0; display: flex; flex-direction: column; }
 .evs > * { flex: none; }
-.evs > .evfill { flex: 1 1 0; }
 .evnone { color: var(--mu); font-size: 18px; font-weight: 600; line-height: 1.25; padding: 4px; }
 .evfill { flex: 1 1 0; min-height: 0; width: 100%; } /* the empty rest of a day card: a tap opens the day */
-.evs > * + * { margin-top: 0; }
 .evb { display: flex; flex-direction: column; justify-content: center; width: 100%; min-height: 56px; }
 .evb .t { font-size: 18px; color: var(--mu); }
 .evb .n { font-size: 20px; font-weight: 500; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word; } /* a long title is cut after two lines instead of pushing the next event out of the card */
@@ -87,7 +85,7 @@ svg { flex: none; }
 .mini .btn > * + * { margin-left: 12px; }
 .mini .txt { font-size: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cb { width: 44px; height: 44px; border-radius: 12px; border: 2.5px solid var(--mu); box-sizing: border-box; display: flex; align-items: center; justify-content: center; flex: none; }
-.cb.big { width: 44px; height: 44px; border-radius: 12px; border-width: 3px; }
+.cb.big { border-width: 3px; }
 .cb.on { background: var(--ac); border-color: var(--ac); color: var(--on); }
 .done { text-decoration: line-through; color: var(--mu); }
 
@@ -217,7 +215,6 @@ svg { flex: none; }
 .input { display: flex; align-items: center; height: 76px; padding: 0 24px; border-radius: 20px; border: 3px solid var(--ac); box-sizing: border-box; background: var(--bg); font-size: 32px; font-weight: 500; overflow: hidden; white-space: nowrap; }
 .kv { font-size: 22px; line-height: 1.35; }
 .kv b { display: block; font-size: 18px; font-weight: 500; color: var(--mu); margin-bottom: 4px; }
-.agenda { overflow-y: auto; }
 .pillb { display: block; height: 56px; line-height: 56px; text-align: center; padding: 0 24px; border-radius: 28px; background: var(--soft); color: var(--ac); font-size: 18px; font-weight: 700; white-space: nowrap; flex: none; }
 .toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--tx); color: var(--bg); padding: 16px 32px; border-radius: 30px; font-size: 20px; font-weight: 700; z-index: 9; max-width: 900px; }
 .toast.undo { display: flex; align-items: center; padding: 8px 8px 8px 28px; overflow: hidden; } /* no flex gap: Chrome 61 ignores it; the button carries the space */
