@@ -3,12 +3,12 @@ import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
 import { wico, clock, pill, roundBtn, box, sortedOpen, oldNote, weatherOld, calDown } from './shared.js';
-import { gameLabel, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
+import { game, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
 import { eventSheet, dinnerSheet, problemsPill } from './sheets.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
 // The next timed event within 2 hours, else one going on now that ends today (a trip ending Sunday would say "until 3:00" on Friday).
-// One about to start beats one already going: "Work 9-5" must not hide the 12:15 Dentist. All-day events and games are skipped (games have their own chip).
+// One about to start beats one already going: "Work 9-5" must not hide the 12:15 Dentist. All-day events and games are skipped (games have their own logo and tag).
 // A running event over 4 hours (a work day, a trip) is skipped: "Work now · until 5:00" all day is noise. Before it starts it still shows.
 export function nextUp(events, d) {
   const t = d.getTime(), today = keyOf(d), by = (f) => (a, b) => f(a) - f(b);
@@ -26,14 +26,13 @@ export function chips() {
   const out = [];
   const nu = nextUp(st.calendar.events, now());
   if (nu) out.push(h('span', { class: 'chip next' }, h('span', { class: 'nt' }, nu.title), h('span', null, nu.when))); // first: it is the most urgent thing on the screen
-  if (gameLabel()) out.push(h('span', { class: 'chip' }, gameLabel()));
   st.headsUp.forEach((x) => out.push(h('span', { class: 'chip soft' }, x.label)));
   st.countdowns.forEach((c) => {
     const n = Math.round((Date.parse(c.date) - Date.parse(today)) / 864e5);
     if (n >= 0) out.push(h('span', { class: 'chip soft' }, c.label + (n === 0 ? ' today' : n === 1 ? ' tomorrow' : ' in ' + n + ' days')));
   });
-  // header has room for two chips; a third would be clipped. The logo is not a chip, so it never takes a slot.
-  return (gameLabel() ? [gameLogo(S.game, 'hl')] : []).concat(out.slice(0, 2));
+  // one chip only, the most pressing of the above (two were cut with "…"). The logo and the problem pill are not chips.
+  return (game() ? [gameLogo(S.game, 'hl')] : []).concat(out.slice(0, 1));
 }
 
 function dayCard(k, i, w, g, evs, kick) {

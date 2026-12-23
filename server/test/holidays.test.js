@@ -44,6 +44,8 @@ test('holidays and calendar entries are merged, nearest first', () => {
   const events = [ev('Beach trip', '2026-12-10', '#countdown', true)];
   assert.deepEqual(countdownsFor('2026-12-01', events).map((c) => c.label), ['Beach trip', 'Christmas']);
   assert.deepEqual(countdownsFor('2026-12-01', undefined).map((c) => c.label), ['Christmas']);
+  const same = [ev("Sam's birthday", '2026-12-25', '#countdown', true)];
+  assert.deepEqual(countdownsFor('2026-12-01', same).map((c) => c.label), ["Sam's birthday", 'Christmas']);
 });
 
 test('odd titles are fine as labels', () => {

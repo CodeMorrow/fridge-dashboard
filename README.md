@@ -66,18 +66,18 @@ If edits start failing with "sign in again", the refresh token was revoked, eith
 - `stageWidth` (default 1280): the layout width in px before scaling. A smaller number makes everything bigger.
 - `people`: `[{ "calendar": "Family", "light": "#7A4CC9", "dark": "#B596FF" }, ...]` gives each calendar (an `ICAL_URLS` name) a colored stripe on its events, one color per theme. Calendars not listed get no stripe and can't be edited. An event that appears on several calendars (same title, start and end) shows once, with one stripe per person. Team games are never folded. Colors are re-read on reload, but which calendars can be edited is read once at start: restart after adding, removing or renaming a person (until then a new person's saves are refused with `unknown calendar`).
 - `teams`: `[{ "id": "husker", "calendar": "Huskers", "priority": 1 }, ...]` links a team's schedule feed (an `ICAL_URLS` name) to a `gameDay` entry. Every event in that feed is a game. The lower `priority` wins a day with two games. To add a team, add one `gameDay` entry, one `teams` entry and one `ICAL_URLS` name.
-- `gameDay.<id>`: `light` and `dark` (the accent and tint on game day), optional `soft` `{ light, dark }` (the pale tint), `label` (the header chip) and `tag` (the day tag).
+- `gameDay.<id>`: `light` and `dark` (the accent and tint on game day), optional `soft` `{ light, dark }` (the pale tint), `label` and `tag` (the day tag; `label` is used if there is no `tag`).
 - `gameSchedule`: `[{ "date": "2026-11-28", "team": "husker" }]` adds a game by hand, for a team without a feed.
 - `listLayout`: `{ "groceries": "columns" }` forces a list's layout (`grouped`, `columns`, `agenda` or `auto`).
 - `accent`: `{ light, dark }`, the default accent color for each theme (required).
 - `theme`: `{ "source": "sun", "fallback": { "darkStart": "21:00", "darkEnd": "06:00" } }` switches to dark at sunset and back at sunrise, with fixed hours as the fallback.
 - `quickAdd`: the quick-add chips on the grocery list and keyboard.
 
-Team logos go in `server/team-logos/<team id>.png` (PNG, WebP or SVG content). They show beside the game tag on the week, in the month cell and next to the header chip. A team without a file shows no logo. This folder is git-ignored. The server checks `displays.json` at startup, and a bad entry stops it with a message naming the field. After startup, an invalid edit is ignored and the last good copy keeps being served.
+Team logos go in `server/team-logos/<team id>.png` (PNG, WebP or SVG content). They show beside the game tag on the week, in the month cell and in the home header. A team without a file shows no logo. This folder is git-ignored. The server checks `displays.json` at startup, and a bad entry stops it with a message naming the field. After startup, an invalid edit is ignored and the last good copy keeps being served.
 
 ## Countdowns and holiday themes
 
-The header shows a chip like "Christmas in 24 days" starting 30 days out. Major US holidays are built in (`HOLIDAYS` in `server/src/holidays.js`). To count down to a calendar event, put `#countdown` near the start of its description in Google Calendar. Only the first 500 characters are read. The header has room for two chips. They are filled in a fixed order: the next event, the game-day label, heads-ups (trash), then countdowns, soonest first.
+The header shows a chip like "Christmas in 24 days" starting 30 days out. Major US holidays are built in (`HOLIDAYS` in `server/src/holidays.js`). To count down to a calendar event, put `#countdown` near the start of its description in Google Calendar. Only the first 500 characters are read. The header shows one chip: the next event, else a heads-up (trash), else the soonest countdown. On the same day, a calendar countdown beats a holiday.
 
 On holidays the screen takes on the holiday's colors and picture: Christmas Dec 1-25, New Year Dec 26-Jan 7, Thanksgiving week (Monday to Saturday around the 4th Thursday), and Valentine's Day, Easter, Mother's Day, Memorial Day, Father's Day, the Fourth of July, Labor Day and Halloween on the day itself. The rules are in `web/src/season.js`, and a test keeps them in step with `server/src/holidays.js`. A holiday beats game-day colors, though today's game keeps its logo and tag.
 
