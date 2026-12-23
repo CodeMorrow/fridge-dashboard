@@ -49,6 +49,7 @@ function fakeTodoist() {
       if (method === 'POST' && !m[2]) {
         if (!t) return json(404, { error: 'Task not found', http_code: 404 });
         if (body.content) t.content = body.content;
+        if ((body.due_date || '').includes('T') || (body.due_datetime && !body.due_datetime.includes('T'))) return json(400, { error: 'Bad due' });
         if (body.due_date) t.due = { date: body.due_date, is_recurring: false };
         if (body.due_string && body.due_string !== 'no date') t.due = { date: body.due_datetime || body.due_date, string: body.due_string, lang: body.due_lang, is_recurring: true }; // as the real API answered, 2026-12-22
         if (body.due_string === 'no date' && f.clearByString) t.due = null;
@@ -264,14 +265,18 @@ test('lists: a new date for a repeating to-do moves this occurrence and keeps th
   f.seed('t', 'Pills', 'pt', due('2026-10-21T09:00:00', 'every day at 9am'));
   f.seed('z', 'Trash', 'pt', due('2026-10-22T01:00:00Z', 'every day at 8pm')); // a fixed timezone: 8 PM on Oct 21 in Chicago
   f.seed('o', 'Call Mom', 'pt', { due: { date: '2026-10-21', string: '2026-10-21', lang: 'en', is_recurring: false } });
+  f.seed('n', 'Someday', 'pt');
   const { lists } = setup(f);
-  for (const id of ['w', 't', 'z', 'o']) assert.deepEqual(await lists.patch('todos', id, { due: '2026-10-24' }), { id, due: '2026-10-24' });
+  for (const id of ['w', 't', 'z', 'o', 'n']) assert.deepEqual(await lists.patch('todos', id, { due: '2026-10-24' }), { id, due: '2026-10-24' });
   const get = (id) => f.tasks.find((t) => t.id === id).due;
   assert.deepEqual(get('w'), due('2026-10-24', 'jeden montag', 'de').due);
   assert.deepEqual(get('t'), due('2026-10-24T09:00:00', 'every day at 9am').due);
-  assert.deepEqual(get('z'), due('2026-10-25T01:00:00Z', 'every day at 8pm').due);
+  assert.deepEqual(get('z'), due('2026-10-25T01:00:00.000Z', 'every day at 8pm').due);
   assert.deepEqual(get('o'), { date: '2026-10-24', is_recurring: false });
-  assert.deepEqual((await lists.snapshot()).value.todos.items.map((i) => i.due), ['2026-10-24', '2026-10-24', '2026-10-24', '2026-10-24']); // what the frame shows
+  assert.deepEqual(get('n'), { date: '2026-10-24', is_recurring: false });
+  assert.deepEqual((await lists.snapshot()).value.todos.items.map((i) => i.due), Array(5).fill('2026-10-24')); // what the frame shows
+  await lists.patch('todos', 'z', { due: '2026-11-02' }); // past the clock change: still 8 PM in Chicago
+  assert.equal(get('z').date, '2026-11-03T02:00:00.000Z');
   await lists.patch('todos', 'w', { due: null }); // None still takes the date, and the repeat, off
   assert.equal(get('w'), null);
 });

@@ -1,6 +1,6 @@
 // The list store behind /api/lists/*: in-memory sample lists, or Todoist. Same interface either way.
 import { cached } from './cache.js';
-import { dayStart, keyOf, addKey } from './tz.js';
+import { dayStart, keyOf, addKey, hourMinOf, wallToUtc } from './tz.js';
 import { apiError } from './adapters/todoist.js';
 import { logProblem, logOk } from './log.js';
 
@@ -36,7 +36,8 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
   let status = 'down';
   const refused = new Set(); // lists whose last read Todoist refused (401/403: logged out, revoked, unshared): the frame says so
   // a datetime with Z or an offset is an instant: its date is the local one (20:00 Chicago is already the next day in UTC); plain dates and floating times keep their own date
-  const dueKey = (s) => { const ms = /T.*(Z|[+-]\d\d:?\d\d)$/i.test(s) ? Date.parse(s) : NaN; return Number.isNaN(ms) ? s.slice(0, 10) : keyOf(ms); }; // NaN (e.g. offset +25:99): keep the written date, never throw
+  const instant = (s) => (/T.*(Z|[+-]\d\d:?\d\d)$/i.test(s) ? Date.parse(s) : NaN);
+  const dueKey = (s) => { const ms = instant(s); return Number.isNaN(ms) ? s.slice(0, 10) : keyOf(ms); }; // NaN (e.g. offset +25:99): keep the written date, never throw
   const toItem = (t) => ({ id: t.id, content: t.content, checked: false, due: (t.due && t.due.date && dueKey(t.due.date)) || null, sectionId: t.section_id || null, parentId: t.parent_id || null, order: t.child_order || 0 });
 
   // Project layout (list / board / calendar) and sections change rarely: cached for 5 minutes, refetched early if a task points at an unknown section.
@@ -98,8 +99,8 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
   async function setDue(id, day) {
     const { due } = await td.task(id);
     if (!due || !due.is_recurring) return td.update(id, { due_date: day });
-    // shortcut: a fixed-timezone time moves by whole UTC days, so across a clock change this one occurrence is an hour off
-    const at = addKey(due.date.slice(0, 10), Math.round((Date.parse(day) - Date.parse(dueKey(due.date))) / 864e5)) + due.date.slice(10);
+    const ms = instant(due.date); // a fixed-timezone task: the same local time on the new day, also across a clock change
+    const at = Number.isNaN(ms) ? day + due.date.slice(10) : new Date(wallToUtc(...day.split('-').map(Number), ...hourMinOf(ms))).toISOString();
     return td.update(id, { due_string: due.string, due_lang: due.lang, [at.length > 10 ? 'due_datetime' : 'due_date']: at });
   }
 
