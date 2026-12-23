@@ -290,7 +290,12 @@ svg { flex: none; }
 .card.side > * + * { margin-top: 8px; }
 .dtp { font-size: 32px; font-weight: 700; }
 .dhol svg { width: 40px; height: 40px; display: block; }
-.adrow { display: block; width: 100%; min-height: 56px; text-align: left; font-size: 20px; }
-.adrow.pp { border-left: 4px solid var(--pc); padding-left: 12px; box-sizing: border-box; }
-.adrow.pm { background: var(--st) no-repeat; padding-left: calc(var(--sw) + 12px); box-sizing: border-box; }
+/* Day view: all-day events as chips with a person dot, across the top of the timeline */
+.adstrip { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 12px 16px; padding-bottom: 12px; border-bottom: 1px solid var(--ln); flex: none; }
+.adstrip .lab { width: 72px; flex: none; }
+.adc { font-weight: 600; }
+.adc.pp::before, .adc.pm::before { content: ''; width: 14px; height: 14px; border-radius: 7px; margin-right: 10px; flex: none; }
+.adc.pp::before { background: var(--pc); }
+.adc.pm::before { background: var(--st); }
+.adc.pm { background: var(--alt); padding-left: 20px; }
 .btn:focus-visible { outline: 3px solid var(--ac); outline-offset: 2px; } /* a plugged-in keyboard or switch shows where it is; old Chrome skips the rule */

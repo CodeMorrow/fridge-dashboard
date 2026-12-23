@@ -64,19 +64,21 @@ export function day() {
   const g = games(events)[k] || [], tint = teamTint(g, k === today), hol = holidayIdFor(k);
   return h('div', { class: 'screen' },
     h('div', { class: 'hdr' },
-      roundBtn('left', 'Previous day', step(-1)),
-      h('h1', { class: 'cut' }, longDate(k)),
+      pill('left', 'Back', () => (p.from ? go('month', p.from) : go('home'))),
+      h('h1', { class: 'cut', style: 'margin-left:20px' }, longDate(k)),
       hol && h('span', { class: 'ico dhol', html: SEASON_ICONS[hol] }),
       g.map((id) => gameLogo(id, 'hl')),
+      roundBtn('left', 'Previous day', step(-1)),
       k === today ? h('span', { class: 'chip soft' }, 'Today') : pill(null, 'Today', () => go('day', { k: keyOf(now()), from: p.from })), // read the clock at the tap
       roundBtn('right', 'Next day', step(1)),
       h('div', { class: 'grow' }),
       p.failed ? h('span', { class: 'stale' }, "Couldn't load events") : calDown() && h('span', { class: 'stale' }, 'Calendar not loading'), // an empty day is not a free day
-      p.from ? pill('left', 'Month', () => go('month', p.from)) : pill('left', 'Week', () => go('home')),
       clock()),
     h('div', { class: 'hs grow', style: '--g:16px;align-items:stretch;flex:1 1 0;min-height:0' },
-      h('div', { class: 'card grow tlc' },
-        h('div', { class: 'tl' },
+      h('div', { class: 'card grow tlc', style: 'display:flex;flex-direction:column' },
+        allDay.length > 0 && h('div', { class: 'adstrip' }, h('span', { class: 'lab' }, 'All day'),
+          allDay.map((e) => h('button', { ...personAttrs(e, 'btn chip2 adc'), type: 'button', onclick: open(e) }, e.title))),
+        h('div', { class: 'tl', style: 'flex:1 1 0;height:auto' },
           hours.map((m) => h('div', { class: 'hrl', style: 'top:' + pct(m), 'aria-hidden': 'true' }, h('span', null, hourText(m)))),
           boxes.map((x) => { const pa = personAttrs(x.e, 'btn tev' + (x.b <= nowMin ? ' past' : ''));
             const tag = isGame(x.e) && g.indexOf(x.e.team) >= 0; // only a game of that day's teams is tagged; the label says what the screen shows
@@ -93,7 +95,5 @@ export function day() {
         h('div', { class: 'card side' }, h('div', { class: 'lab' }, 'Dinner'),
           dinner ? h('div', { class: 'v' }, dinner) : h('div', { class: 'mu' }, 'Nothing planned'),
           h('button', { class: 'btn pillb', type: 'button', onclick: () => dinnerSheet(k, null, closeSheet) }, dinner ? 'Change' : '+ Add dinner')),
-        allDay.length > 0 && h('div', { class: 'card side' }, h('div', { class: 'lab' }, 'All day'),
-          allDay.map((e) => h('button', { ...personAttrs(e, 'btn adrow'), type: 'button', onclick: open(e) }, e.title))),
         people().length > 0 && h('button', { class: 'btn act pri', type: 'button', onclick: () => eventForm(k, null, null, closeSheet, closeSheet, arrays) }, ico('plus', 26, 2.4), 'Add event')))); // accent, right under the cards: grey at the bottom it read as disabled
 }
