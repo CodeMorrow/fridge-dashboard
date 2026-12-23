@@ -30,7 +30,7 @@ Copy `server/.env.example` to `server/.env`. Never commit it: most values are cr
 | `ICAL_URLS` | `Name=url,...`: each calendar's secret iCal address, plus team schedule feeds. Names are unique and matched ignoring case. Unnamed entries become Calendar, Calendar 2, and so on. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` | Calendar edits (see below). All three or none. |
 | `TODOIST_TOKEN`, `TODOIST_GROCERIES_ID`, `TODOIST_TODOS_ID` | Shared lists (see below). All three or none. |
-| `WRITE_LIMIT` | Changes allowed per minute per client (default 30). |
+| `WRITE_LIMIT` | Changes allowed per minute per client (default 60). |
 | `ALLOWED_HOSTS` | Extra host names the server answers to, such as `fridge.local`. |
 
 `GET /api/health` reports each source as `ok`, `stale`, `down` or `mock`.

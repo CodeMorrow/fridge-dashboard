@@ -8,6 +8,10 @@ globalThis.document = {
   getElementById: () => ({ appendChild: (e) => { toasts.push(e.textContent); toastEls.push(e); } }),
 };
 
+// A message's own timer (up to 60 s) must not keep the test run alive.
+const realTimeout = globalThis.setTimeout;
+globalThis.setTimeout = (f, ms, ...a) => { const t = realTimeout(f, ms, ...a); if (ms >= 8000) t.unref(); return t; };
+
 // The page talks to the server through XMLHttpRequest; in Node, route it to whatever `globalThis.fetch` fake a test installs.
 globalThis.XMLHttpRequest = class {
   open(method, url) { this.method = method; this.url = url; this.headers = {}; globalThis.XMLHttpRequest.last = this; }

@@ -20,7 +20,7 @@ Rule for the whole phase: you are at the machine, we stop at the first surprise,
 
 ## C. Carry over
 - `server/.env` (iCal URL, Todoist token and project IDs, coordinates, PORT). Never printed; copied over SSH.
-- `server/displays.json` and any local config changes. Write limit default is 30 a minute (one frame is one IP).
+- `server/displays.json` and any local config changes. Write limit default is 60 a minute (one frame is one IP).
 
 ## D. Decisions needed first
 1. ~~Debian or Ubuntu~~ Decided: **Ubuntu Server 26.04 LTS**.

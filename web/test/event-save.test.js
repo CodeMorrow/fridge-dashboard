@@ -1,4 +1,4 @@
-import { toasts } from './dom-stub.js';
+import { toasts, toastEls } from './dom-stub.js';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { resetToasts } from '../src/util.js';
@@ -304,4 +304,69 @@ test('a failed edit that left the name alone still says which event', async () =
   fail = true;
   await saveEvent('PATCH', noTitle, [], dentist);
   assert.deepEqual(toasts, ["Couldn't save DentistTry again"]);
+});
+
+const tryAgain = async () => { fail = false; sent = []; toastEls[toastEls.length - 1].kids[1].on.click(); await new Promise((r) => setTimeout(r, 30)); };
+
+test('two adds refused by the limit: the one Try again sends both', async () => {
+  fail = 429;
+  await saveEvent('POST', Object.assign({}, add), []);
+  await saveEvent('POST', Object.assign({}, add, { title: 'Swim' }), []);
+  await tryAgain();
+  assert.deepEqual(sent.sort(), ['POST Piano', 'POST Swim']);
+});
+
+test('one event edited twice, both refused: Try again sends only the newer edit', async () => {
+  fail = 429;
+  await saveEvent('PATCH', edit({ title: 'E1' }), [], dentist);
+  await saveEvent('PATCH', edit({ title: 'E2' }), [], dentist);
+  await tryAgain();
+  assert.deepEqual(sent, ['PATCH E2']);
+});
+
+test('two days of a series refused: both are resent; a day is not resent over a newer change to the whole series', async () => {
+  const day = (rid) => Object.assign({}, dentist, { rid });
+  fail = 429;
+  await saveEvent('PATCH', edit({ rid: 'r1', scope: 'one', title: 'D1' }), [], day('r1'));
+  await saveEvent('PATCH', edit({ rid: 'r2', scope: 'one', title: 'D2' }), [], day('r2'));
+  await tryAgain();
+  assert.deepEqual(sent.sort(), ['PATCH D1', 'PATCH D2']);
+  fail = 429;
+  await saveEvent('PATCH', edit({ rid: 'r1', scope: 'one', title: 'D3' }), [], day('r1'));
+  fail = false;
+  await saveEvent('PATCH', edit({ rid: 'r2', scope: 'all', title: 'All' }), [], day('r2'));
+  const limit = toastEls.filter((e) => /Too many/.test(e.textContent)).pop();
+  sent = []; limit.kids[1].on.click(); await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(sent, []);
+});
+
+test('an edit refused, then the event deleted and the delete undone: Try again still sends the edit', async () => {
+  fail = 429;
+  await saveEvent('PATCH', edit({ title: 'E1' }), [], dentist);
+  const limit = toastEls[toastEls.length - 1];
+  const del = removeEvent(S.st.calendar.events[0], null, [S.st.calendar.events]);
+  toastEls[toastEls.length - 1].kids[1].on.click(); // Undo
+  await del;
+  fail = false; sent = [];
+  limit.kids[1].on.click(); await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(sent, ['PATCH E1']);
+});
+
+test('an event delete refused, then the event changed: Try again does not delete it', async () => {
+  fail = 429;
+  await removeEvent(S.st.calendar.events[0], null, [S.st.calendar.events], 0);
+  const limit = toastEls[toastEls.length - 1];
+  fail = false;
+  await saveEvent('PATCH', edit({ title: 'E1' }), [], dentist);
+  sent = []; limit.kids[1].on.click(); await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(sent, []);
+});
+
+test('two events with one uid on two calendars, both refused: both are resent', async () => {
+  const mary = Object.assign({}, dentist, { calendarName: 'Mary', title: 'Dentist (Mary)' });
+  fail = 429;
+  await saveEvent('PATCH', edit({ title: 'E1' }), [], dentist);
+  await saveEvent('PATCH', edit({ calendar: 'Mary', to: 'Mary', title: 'E2' }), [], mary);
+  await tryAgain();
+  assert.deepEqual(sent.sort(), ['PATCH E1', 'PATCH E2']);
 });

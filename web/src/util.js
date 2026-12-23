@@ -156,19 +156,20 @@ export function monthCell(rows, k, evs, ids, kick) {
 
 // With `retry`, a Try again button (styled like Undo) runs it. One Save can fail several edits at once: the same message
 // while its toast is still up adds its retry to that button instead of stacking a second toast on top.
-let rt = null;
-export const resetToasts = () => { rt = null; }; // tests: each starts with no Try again showing
-export function toast(msg, retry) {
-  if (retry && rt && rt.msg === msg) { rt.fns.push(retry); clearTimeout(rt.timer); rt.timer = setTimeout(rt.close, 8000); return; } // a late one gets its full 8 s
+let open = {}; // by message
+export const resetToasts = () => { open = {}; }; // tests: each starts with no Try again showing
+export function toast(msg, retry, ms = retry ? 8000 : 4500) {
+  const rt = retry && open[msg];
+  if (rt) { rt.fns.push(retry); clearTimeout(rt.timer); rt.timer = setTimeout(rt.close, ms); return; } // a late one gets its full time
   const fns = retry ? [retry] : null;
-  const close = () => { el.remove(); if (rt && rt.el === el) rt = null; };
+  const close = () => { el.remove(); if (retry && open[msg] && open[msg].el === el) delete open[msg]; };
   const el = retry
     ? h('div', { class: 'toast undo', role: 'status', 'aria-live': 'polite' }, h('span', null, msg),
       h('button', { class: 'btn', type: 'button', onclick: () => { close(); fns.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); } }, 'Try again'))
     : h('div', { class: 'toast', role: 'status', 'aria-live': 'polite' }, msg); // read out by TalkBack, not only seen
   document.getElementById('stage').appendChild(el);
-  const timer = setTimeout(close, retry ? 8000 : 4500);
-  if (retry) rt = { msg, el, fns, close, timer }; // long enough to read a "Couldn't …" from across the kitchen (and reach the button)
+  const timer = setTimeout(close, ms);
+  if (retry) open[msg] = { el, fns, close, timer }; // long enough to read a "Couldn't …" from across the kitchen (and reach the button)
 }
 
 // A toast with an Undo button and a bar that drains over `ms`. Returns { close } so the caller can remove it early.

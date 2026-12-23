@@ -547,6 +547,17 @@ try {
     ok('keyboard: typing after a slide far left lands at the start (the slide stopped at 0, not below)', (await field()) === 'x|M iilk', await field());
     await ev(`document.querySelector('[aria-label="Clear"]').click()`); await clickText('O', '.key');
     ok('keyboard: Clear puts the caret back at the end', (await field()) === 'O|', await field());
+    // an add refused by the server's limit, then the keyboard again: its message stays for a minute, clear of every key
+    await ev(`(() => { const X = XMLHttpRequest.prototype, o = X.open, s = X.send;
+      X.open = function (m, u) { this.m = m; return o.apply(this, arguments); };
+      X.send = function (b) { if (this.m !== 'POST') return s.call(this, b); Object.defineProperty(this, 'status', { value: 429 }); Object.defineProperty(this, 'responseText', { value: '{"error":"x"}' }); setTimeout(() => this.onload(), 0); }; })()`);
+    await clickText('Add', '.key.go'); await wait(`[...document.querySelectorAll('.toast')].some((t) => /Too many/.test(t.textContent))`, 'limit message');
+    await clickText('Add item', 'button'); await wait(`!!document.querySelector('.kbd')`, 'keyboard');
+    const clear = () => ev(`(() => { const t = [...document.querySelectorAll('.toast')].map((x) => x.getBoundingClientRect()), k = document.querySelector('.kbd').getBoundingClientRect(); return t.length > 0 && t.every((r) => r.top >= 0 && r.bottom <= k.top); })()`);
+    ok('keyboard: messages stay clear of the keys', await clear());
+    await until(() => ev(`document.querySelectorAll('.toast').length === 1`), 8000, 'only the limit message left');
+    ok('keyboard: the limit message alone is clear of the keys, the text field and Cancel', (await clear()) && await ev(`(() => { const t = document.querySelector('.toast').getBoundingClientRect(), hit = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top; }; return !hit('.field') && !hit('.hdr .btn'); })()`),
+      await ev(`JSON.stringify(['.toast', '.field', '.hdr .btn'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [s, r.left, r.top, r.right, r.bottom]; }))`));
     await open('/?view=keyboard&list=groceries&text=' + encodeURIComponent('WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'));
     const inView = () => ev(`(() => { const t = document.querySelector('.field .txt').getBoundingClientRect(), c = document.querySelector('.field .caret').getBoundingClientRect(); return c.left >= t.left - 1 && c.right <= t.right + 1; })()`);
     ok('keyboard: in text wider than the field the caret at the end is in view', await inView());

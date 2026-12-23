@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { resetToasts } from '../src/util.js';
 import { FETCH_MS } from '../../server/src/http-util.js';
-import { S, setState, init, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue, find as resolve, findOrGone } from '../src/store.js';
+import { S, setState, init, setDinner, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue, find as resolve, findOrGone } from '../src/store.js';
 
 // A small fake of the dashboard server, with delays and failures we control.
 let db, log, extra, fail, failOnce, delay, stateDelay, repeating, n, stateNow, stateUpdatedAt, hang, releaseHang, stateGets, completedDueNull, code;
@@ -69,6 +69,102 @@ test('a failed add takes its row off the screen at once, with the toast', async 
 test("a read outlasts the server's own wait for a slow source, or the page says Offline while the server is about to answer", async () => {
   await refresh();
   assert.ok(XMLHttpRequest.last.timeout >= FETCH_MS + 3000, 'timeout ' + XMLHttpRequest.last.timeout);
+});
+
+test('over the server\'s limit of changes a minute: one message says why, and its Try again resends every refused change', async () => {
+  fail = 'POST'; code = 429;
+  await Promise.all([setChecked('groceries', 'a', true), setChecked('groceries', 'b', true), addItem('groceries', 'Bread', null)]);
+  assert.deepEqual(toasts, ['Too many changes in a minute. Wait a little, then try againTry again']);
+  assert.deepEqual([find('a').checked, find('b').checked, items().length], [false, false, 2]);
+  fail = null; log.length = 0;
+  toastEls[toastEls.length - 1].kids[1].on.click();
+  await sleep(60);
+  assert.deepEqual(log.filter((x) => x.startsWith('POST')).sort(), ['POST ', 'POST /a/check', 'POST /b/check']);
+  assert.deepEqual([find('a').checked, find('b').checked, items().length], [true, true, 3]);
+});
+
+test('refused twice, then Try again: only the newest change to an item is resent', async () => {
+  fail = 'P'; code = 429; // every POST and PATCH
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => ((init.method || 'GET') !== 'GET' && fail ? new Response('{"error":"x"}', { status: 429 }) : orig(url, init));
+  try {
+    await Promise.all([rename('groceries', 'b', 'B1'), rename('groceries', 'b', 'B2'), setChecked('groceries', 'a', true), setChecked('groceries', 'a', false)]);
+    fail = null; log.length = 0;
+    toastEls[toastEls.length - 1].kids[1].on.click();
+    await sleep(60);
+    assert.equal(db.find((x) => x.id === 'b').content, 'B2');
+    assert.equal(find('b').content, 'B2');
+    assert.ok(!log.includes('POST /a/check'), log.join());
+    assert.equal(find('a').checked, false);
+  } finally { globalThis.fetch = orig; }
+});
+
+test('dinner changed twice, both refused: the old one comes back, and Try again sends the newer', async () => {
+  const orig = globalThis.fetch, sent = [];
+  let no = true;
+  globalThis.fetch = async (url, init = {}) => (init.method === 'PUT' ? (no || sent.push(JSON.parse(init.body).name), new Response(no ? '{"error":"x"}' : '{}', { status: no ? 429 : 200 })) : orig(url, init));
+  try {
+    S.st.dinner = { week: { '2026-10-22': 'Soup' }, recent: [] };
+    await Promise.all([setDinner('2026-10-22', 'Tacos'), setDinner('2026-10-22', 'Pizza')]);
+    assert.equal(S.st.dinner.week['2026-10-22'], 'Soup');
+    no = false;
+    toastEls[toastEls.length - 1].kids[1].on.click();
+    await sleep(30);
+    assert.deepEqual(sent, ['Pizza']);
+    assert.equal(S.st.dinner.week['2026-10-22'], 'Pizza');
+  } finally { globalThis.fetch = orig; }
+});
+
+test('the limit message stays one message when another failure shows in between', async () => {
+  fail = 'POST'; code = 429;
+  await setChecked('groceries', 'a', true);
+  code = 503;
+  await addItem('groceries', 'Jam', null);
+  code = 429;
+  await setChecked('groceries', 'b', true);
+  assert.equal(toasts.filter((t) => /Too many/.test(t)).length, 1);
+});
+
+test('a refused delete is not resent over a newer rename; a refused rename then a refused delete ends deleted; Undo keeps a waiting rename', async () => {
+  const orig = globalThis.fetch, sent = [];
+  let no = true;
+  globalThis.fetch = async (url, init = {}) => {
+    const m = init.method || 'GET';
+    if (m !== 'GET' && no) return new Response('{"error":"x"}', { status: 429 });
+    if (m !== 'GET') sent.push(m + ' ' + new URL(url, 'http://x').pathname.slice(-2));
+    return orig(url, init);
+  };
+  const limit = () => toastEls.filter((e) => /Too many/.test(e.textContent)).pop();
+  const again = async () => { no = false; sent.length = 0; limit().kids[1].on.click(); await sleep(60); no = true; };
+  try {
+    await remove('groceries', 'a', 0);
+    no = false; await rename('groceries', 'a', 'Oat milk');
+    await again();
+    assert.deepEqual(sent, []);
+    assert.equal(find('a').content, 'Oat milk');
+    await rename('groceries', 'b', 'B1');
+    const del = remove('groceries', 'b');
+    toastEls[toastEls.length - 1].kids[1].on.click(); // Undo
+    await del; await again();
+    assert.deepEqual(sent, ['PATCH /b']);
+    await rename('groceries', 'b', 'B2');
+    await remove('groceries', 'b', 0);
+    await again();
+    assert.deepEqual(sent, ['DELETE /b']);
+    assert.equal(find('b'), undefined);
+  } finally { globalThis.fetch = orig; }
+});
+
+test('the limit message stays for a full minute after the latest refusal', async () => {
+  const real = globalThis.setTimeout, times = [];
+  globalThis.setTimeout = (f, ms, ...a) => { times.push(ms); return real(f, ms, ...a); };
+  try {
+    fail = 'POST'; code = 429;
+    await setChecked('groceries', 'a', true);
+    await setChecked('groceries', 'b', true);
+  } finally { globalThis.setTimeout = real; }
+  assert.equal(times.filter((ms) => ms === 60000).length, 2);
+  assert.ok(!times.includes(8000), times.join());
 });
 
 test('add with a due date: the date goes out after the add, on the real id; Try again after a failed add sends both', async () => {

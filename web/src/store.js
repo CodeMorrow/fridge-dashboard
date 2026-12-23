@@ -114,6 +114,25 @@ function gone(id, what) {
 }
 // The row for an id, or (after one truthful toast) nothing.
 export function findOrGone(l, id, what) { const it = find(l, id); if (!it) gone(id, what); return it; }
+// Which edit of a thing is the newest. A Try again resends only that one: an older edit must not undo or overtake a newer one, saved or refused.
+const edits = new Map(); // id -> { field: the number of its newest edit }
+const stamps = (id) => { if (!edits.has(id)) edits.set(id, {}); return edits.get(id); };
+const newest = (id, field) => { const o = stamps(id), n = ++seq; o[field] = n; return () => o[field] === n && !(o.gone > n); };
+// Deleting an item is newer than all its edits; `undo` takes the stamp back.
+const newestGone = (id) => {
+  const o = stamps(id), n = ++seq, was = o.gone || 0;
+  o.gone = n;
+  const last = () => Object.keys(o).every((k) => o[k] <= n);
+  last.undo = () => { if (o.gone === n) o.gone = was; };
+  return last;
+};
+// The same for an event, on each calendar it is on: a change to the whole series is newer than those to its days, and the other way round.
+const newestEv = (ev, all) => {
+  const n = ++seq, os = [ev].concat(ev.also || []).map((r) => { const o = stamps('event ' + (r.calendar || r.calendarName) + ' ' + r.uid), k = all ? 'all' : 'day ' + r.rid, was = o[k] || 0; o[k] = n; return { o, k, was }; });
+  const last = () => os.every(({ o, k }) => (all ? Object.keys(o).every((x) => o[x] <= n) : o[k] === n && !(o.all > n)));
+  last.undo = () => os.forEach(({ o, k, was }) => { if (o[k] === n) o[k] = was; }); // a delete taken back: the edit before it is the newest again
+  return last;
+};
 const isTemp = (it) => String(it.id).indexOf('tmp') === 0;
 // A failed write's Try again: the same call from the start (a delete without the Undo wait). Not for a 4xx: sending it again gets the same no.
 // Not for an add whose reply never came (timeout, aborted): it may have landed, and a second one would be a duplicate. A list add also
@@ -121,6 +140,9 @@ const isTemp = (it) => String(it.id).indexOf('tmp') === 0;
 // 503, which says nothing reached Todoist. An event add keeps its Try again there: the server sends its own event id twice, and a lost
 // reply's duplicate is the known limit.
 const retry = (e, f, add) => { const m = e && e.message; return /HTTP 4/.test(m) || (add && /timeout|aborted/.test(m)) || (add === 'list' && /network|HTTP 5(?!03)/.test(m)) ? undefined : f; };
+// The one 4xx worth trying again: the server takes only so many changes a minute (index.js writeAllowed). One message for all of them, so
+// one Try again resends them all; it stays for that minute, or it would be gone before the server takes changes again.
+const failed = (e, msg, f, add) => (/HTTP 429/.test(e && e.message) ? toast('Too many changes in a minute. Wait a little, then try again', f, 60000) : toast(msg, retry(e, f, add)));
 
 export async function addItem(list, content, sectionId, due) {
   const tmp = { id: 'tmp' + ++seq, content, checked: false, sectionId: sectionId || null, parentId: null };
@@ -129,7 +151,7 @@ export async function addItem(list, content, sectionId, due) {
   emit('local');
   // the real id is set inside the chain, before anything chained on it (the date below, an edit) runs: on the frame's old engine an
   // `await` here would resume only after those, and they would still see the temporary id and send nothing
-  tmp.pending = write(() => req('POST', '/api/lists/' + list + '/items', sectionId ? { content, sectionId } : { content })).then((r) => { moved.set(tmp.id, r.id); tmp.id = r.id; return r; });
+  tmp.pending = write(() => req('POST', '/api/lists/' + list + '/items', sectionId ? { content, sectionId } : { content })).then((r) => { moved.set(tmp.id, r.id); edits.set(r.id, stamps(tmp.id)); tmp.id = r.id; return r; });
   if (due) setDue(list, tmp.id, due); // sent once the add has its real id; a failed add sends nothing
   try {
     const r = await tmp.pending; // only the id (above) and date from the reply: a rename or check made while the add was out must stay on screen
@@ -139,7 +161,7 @@ export async function addItem(list, content, sectionId, due) {
     const arr = items(list), i = arr.indexOf(tmp);
     if (i >= 0) arr.splice(i, 1); // never splice(-1): that would remove the last real row
     failedAdds.add(tmp.id);
-    toast("Couldn't add " + content, retry(e, () => addItem(list, content, sectionId, due), 'list'));
+    failed(e, "Couldn't add " + content, () => addItem(list, content, sectionId, due), 'list');
     emit('local'); // the row goes as the toast comes, not a moment later
   }
   delete tmp.pending;
@@ -149,6 +171,7 @@ export async function addItem(list, content, sectionId, due) {
 async function change(list, id, patch, call) {
   const it = findOrGone(list, id, 'save that change');
   if (!it) return null;
+  const last = Object.keys(patch).map((k) => newest(it.id, k));
   const old = {};
   for (const k in patch) { old[k] = it[k]; it[k] = patch[k]; }
   emit('local');
@@ -171,7 +194,7 @@ async function change(list, id, patch, call) {
     const was = {};
     for (const k in patch) was[k] = it[k];
     // Try again only while nothing newer has replaced it: a later edit that saved must not be undone by an old retry
-    toast("Couldn't save that change", retry(e, () => { const cur = find(list, id); if (cur && Object.keys(was).every((k) => cur[k] === was[k])) change(list, id, patch, call); }));
+    failed(e, "Couldn't save that change", () => { const cur = find(list, id); if (cur && last.every((f) => f()) && Object.keys(was).every((k) => cur[k] === was[k])) change(list, id, patch, call); });
     emit('local');
     return null;
   }
@@ -194,12 +217,19 @@ export const setDue = (l, id, due) => change(l, id, { due }, (i) => req('PATCH',
 
 // Set (or, with '', clear) a day's dinner. On screen at once; if the save fails the old one comes back.
 export async function setDinner(date, name) {
-  const d = S.st.dinner, old = (d.week || (d.week = {}))[date];
+  const d = S.st.dinner, id = 'dinner ' + date, o = stamps(id), last = newest(id, 'name');
+  if (!o.out) o.saved = (d.week || (d.week = {}))[date]; // what the server has: with saves still out, the screen shows something newer
+  o.out = (o.out || 0) + 1;
   const apply = (v) => { if (v) d.week[date] = v; else delete d.week[date]; if (date === keyOf(now())) d.tonight = v || null; };
   apply(name);
   if (name) d.recent = [name].concat((d.recent || []).filter((x) => x !== name)).slice(0, 8);
   emit('local');
-  try { await write(() => req('PUT', '/api/dinner/' + date, { name })); } catch (e) { apply(old); toast("Couldn't save that dinner", retry(e, () => { if ((S.st.dinner.week || {})[date] === old) setDinner(date, name); })); emit('local'); } // Try again: not over a newer dinner
+  try { await write(() => req('PUT', '/api/dinner/' + date, { name })); o.saved = name || undefined; } catch (e) {
+    const was = o.saved;
+    if (last()) apply(was);
+    failed(e, "Couldn't save that dinner", () => { if (last() && (S.st.dinner.week || {})[date] === was) setDinner(date, name); }); // Try again: not over a newer dinner
+    emit('local');
+  } finally { o.out--; }
 }
 
 // Delete is instant on screen, but the server call waits `ms` so Undo can cancel it. Refreshes are held off meanwhile (busy), else
@@ -233,6 +263,7 @@ export function remove(list, id, ms = UNDO_MS) {
   const arr = items(list);
   const it = findOrGone(list, id, 'delete');
   if (!it) return Promise.resolve();
+  const last = newestGone(it.id);
   const at = arr.indexOf(it);
   arr.splice(at, 1);
   it.removed = true; // queued edits for this item are dropped
@@ -250,10 +281,10 @@ export function remove(list, id, ms = UNDO_MS) {
       await write(() => req('DELETE', url(list, it.id)));
     } catch (e) {
       restore();
-      toast("Couldn't delete " + it.content, retry(e, () => { if (find(list, id)) remove(list, id, 0); }));
+      failed(e, "Couldn't delete " + it.content, () => { if (last() && find(list, id)) remove(list, id, 0); });
       emit('local');
     }
-  }, restore);
+  }, () => { last.undo(); restore(); });
 }
 
 // Calendar edits (/api/events). A saved event shows at once (it pulses: see theme.js pulse) and stays on screen until the feed has
@@ -263,11 +294,9 @@ export function remove(list, id, ms = UNDO_MS) {
 // One edit is several Google calls in a row (up to 10 s each, per copy of a shared event): the page waits up to 90 s, not the
 // usual 25 s, so a slow save that then succeeds is not rolled back with "Couldn't save" (a retry would add a duplicate). The event is already on screen meanwhile.
 const EVENT_MS = 90000;
-// Try again only if no calendar edit happened since (calV): an old retry must not undo or resend over a newer change.
 function evFail(e, what, again, add) {
   if (/503/.test(e.message)) return toast("Calendar edits aren't set up yet. Tell John.");
-  const v = calV;
-  toast("Couldn't " + what, retry(e, () => { if (calV === v) again(); }, add));
+  failed(e, "Couldn't " + what, again, add);
 }
 let calV = 0;
 export const calVersion = () => calV; // bumped after a calendar edit: the month view reads its events again
@@ -293,6 +322,7 @@ export function overlay(events) {
 export const titleToSend = (old, title) => (title === old.title.trim() && !old.named ? undefined : title);
 // `arrays` are the event lists on screen (as for removeEvent); `old` is the event being changed (none for an add).
 export async function saveEvent(method, body, arrays, old) {
+  const last = old ? newestEv(old, body.scope === 'all') : () => true; // an add stands alone
   const title = body.title === undefined ? old.title : body.title; // left out: the name didn't change (sheets.js)
   let undo = null, entry = null; // entry: this save's overlay (not the delete hold `held` above)
   if (body.scope !== 'all') {
@@ -329,7 +359,7 @@ export async function saveEvent(method, body, arrays, old) {
     };
     emit('local');
   }
-  try { await write(() => req(method, '/api/events', body, EVENT_MS)); } catch (e) { if (undo) { undo(); forgetMonths(); emit('local'); } evFail(e, 'save ' + title, () => saveEvent(method, body, arrays, old), method === 'POST'); return; } // a month read meanwhile holds the failed event
+  try { await write(() => req(method, '/api/events', body, EVENT_MS)); } catch (e) { if (undo) { undo(); forgetMonths(); emit('local'); } evFail(e, 'save ' + title, () => { if (last()) saveEvent(method, body, arrays, old); }, method === 'POST'); return; } // a month read meanwhile holds the failed event
   if (entry) entry.at = Date.now(); // the wait for the feed (HOLD_MS) starts once Google has the change, however slow the save was
   forgetMonths();
   toast('Saved ' + title);
@@ -339,6 +369,7 @@ export async function saveEvent(method, body, arrays, old) {
 // (the state's, and the month view's own); every copy of the event in them hides: one instance, or the whole series with "all".
 export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
   if (held) held();
+  const last = newestEv(ev, scope === 'all');
   const hit = (e) => e.calendarName === ev.calendarName && e.uid === ev.uid && (scope === 'all' || e.rid === ev.rid);
   // after the delete: any copy of a shared event (a lagging feed may fold them with another copy first, or show one alone)
   const copies = [{ calendar: ev.calendarName, uid: ev.uid, rid: ev.rid }].concat(ev.also || []);
@@ -364,6 +395,6 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
   const body = { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, scope: ev.rid ? scope : null, also: ev.also }; // a shared event: every copy
   return undoable('Deleted “' + ev.title + '”', ms, async (release) => {
     release();
-    try { await write(() => req('DELETE', '/api/events', body, EVENT_MS)); hold.at = Date.now(); if (hidden.indexOf(hold) < 0) hidden.push(hold); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title, () => removeEvent(ev, scope, arrays, 0)); emit('local'); } // the hold restarts once Google has it
-  }, restore);
+    try { await write(() => req('DELETE', '/api/events', body, EVENT_MS)); hold.at = Date.now(); if (hidden.indexOf(hold) < 0) hidden.push(hold); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title, () => { if (last()) removeEvent(ev, scope, arrays, 0); }); emit('local'); } // the hold restarts once Google has it
+  }, () => { last.undo(); restore(); });
 }
