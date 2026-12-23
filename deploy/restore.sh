@@ -28,8 +28,11 @@ types=$(tar -tvzf "$archive" | cut -c1 | sort -u | tr -d '\n')
 grep -qx 'server/.env' <<<"$listing" || die "the archive has no server/.env"
 # The running service would write its own copy of the dinners over the restored one: stop it first.
 # Guarded: the folder the service runs from, wherever it was installed. A restore into any other folder (the drill) is fine.
-if command -v systemctl >/dev/null && systemctl is-active --quiet fridge-dashboard && [ "$APP_DIR" -ef "$(systemctl show -p WorkingDirectory --value fridge-dashboard)" ]; then
-  die "stop the service first: sudo systemctl stop fridge-dashboard (start it again after the restore)"
+if command -v systemctl >/dev/null && systemctl is-active --quiet fridge-dashboard; then
+  dir=$(systemctl show -p WorkingDirectory --value fridge-dashboard) || dir=''
+  if [ -z "$dir" ] || [ "$APP_DIR" -ef "$dir" ]; then   # can't tell where it runs from: refuse
+    die "stop the service first: sudo systemctl stop fridge-dashboard (start it again after the restore)"
+  fi
 fi
 
 say "restoring $(wc -l <<<"$listing" | tr -d ' ') entries from $archive into $APP_DIR"
