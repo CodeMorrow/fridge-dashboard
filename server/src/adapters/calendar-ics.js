@@ -258,7 +258,7 @@ export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs, fai
     }
   };
   // A one-day ask (the Day view) reads its Sunday-Saturday week, so the other six days need no new worker and parse.
-  // shortcut: MAX_HITS and MAX_OUT then apply to the week; a series repeating every 10 minutes or less could lose Saturday.
+  // shortcut: MAX_HITS and MAX_OUT then apply to the week; a series repeating about every 11 minutes or less could lose later days.
   const source = async (fromKey, toKey) => {
     if (fromKey !== toKey) return read(fromKey, toKey);
     const sunday = addKey(fromKey, -new Date(fromKey).getUTCDay());

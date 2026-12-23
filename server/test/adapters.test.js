@@ -73,6 +73,7 @@ test('calendarSource: a one-day ask gives that day only, out of one read of its 
   const text = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\n' + [
     ['trip', 'DTSTART;VALUE=DATE:20261004', 'DTEND;VALUE=DATE:20261011'], // all of Sunday the 4th to Saturday the 10th
     ['late', 'DTSTART:20261007T040000Z', 'DTEND:20261007T060000Z'], // Tuesday 11 PM to Wednesday 1 AM in Chicago
+    ['evening', 'DTSTART:20261008T030000Z', 'DTEND:20261008T050000Z'], // ends at Thursday 00:00: Wednesday only
     ['midnight', 'DTSTART:20261008T050000Z', 'DTEND:20261008T050000Z'], // zero length, Thursday 00:00
   ].map(([uid, a, b]) => `BEGIN:VEVENT\r\nUID:${uid}\r\nSUMMARY:${uid}\r\n${a}\r\n${b}\r\nEND:VEVENT\r\n`).join('') + 'END:VCALENDAR';
   globalThis.fetch = async () => new Response(text);
@@ -80,7 +81,9 @@ test('calendarSource: a one-day ask gives that day only, out of one read of its 
     const src = calendarSource({ name: 'F', url: 'https://x.test/a.ics' });
     const days = [];
     for (let d = '2026-10-04'; d <= '2026-10-10'; d = addKey(d, 1)) days.push((await src(d, d)).events);
-    assert.deepEqual(days.map((evs) => evs.map((e) => e.title).join()), ['trip', 'trip', 'trip,late', 'trip,late', 'trip,midnight', 'trip', 'trip']);
+    assert.deepEqual(days.map((evs) => evs.map((e) => e.title).join()), ['trip', 'trip', 'trip,late', 'trip,late,evening', 'trip,midnight', 'trip', 'trip']);
+    const { stale, partial } = await src('2026-10-04', '2026-10-04');
+    assert.deepEqual([stale, partial], [false, false]); // the flags come through
     assert.equal(days[0][0], days[6][0]); // the same object: both days came from one expansion
   } finally { globalThis.fetch = real; }
 });
