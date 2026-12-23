@@ -599,3 +599,14 @@ test('a list add that may have landed (a 5xx, a dropped connection) gets no Try 
   await addItem('groceries', 'Spelt');
   assert.equal(toasts[3], "Couldn't add SpeltTry again");
 });
+
+test('Undo after deleting a row whose add then failed brings back no phantom row', async () => {
+  fail = 'POST';
+  const p = addItem('groceries', 'Bread');
+  const gone = remove('groceries', items()[2].id);
+  const bar = toastEls[toastEls.length - 1];
+  await p;
+  bar.kids[1].on.click(); // Undo (the "Couldn't add" toast came after it)
+  await gone;
+  assert.deepEqual(items().map((i) => i.content), ['Milk', 'Eggs']);
+});

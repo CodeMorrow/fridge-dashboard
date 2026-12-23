@@ -271,7 +271,7 @@ export function remove(list, id, ms = UNDO_MS) {
   const restore = () => {
     it.removed = false;
     const cur = items(list);
-    if (cur.indexOf(it) < 0) cur.splice(Math.min(at, cur.length), 0, it); // put it back where it was
+    if (!failedAdds.has(it.id) && cur.indexOf(it) < 0) cur.splice(Math.min(at, cur.length), 0, it); // put it back where it was (not a row whose add failed: it doesn't exist)
   };
   return undoable('Deleted \u201c' + it.content + '\u201d', ms, async (release) => {
     try {
