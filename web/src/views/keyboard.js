@@ -146,5 +146,6 @@ export function keyboard() {
         !sym && h('button', { class: 'btn key alt', type: 'button', style: 'flex:1 1 0', ...press(() => type('-')) }, '-'), // the 123 layer has its own
         h('button', { class: 'btn key alt', type: 'button', style: 'flex:1 1 0', ...press(() => type('.')) }, '.'),
         // with another finger still down the browser sends no click, so that finger acts as it lifts; acting on pointerdown would let the tap's click land on the next screen
-        h('button', { class: 'btn key go', type: 'button', style: 'flex:2.5 1 0', onpointerup: (e) => { if (!e.isPrimary) submit(); }, onclick: submit }, P.goLabel || 'Add'))));
+        h('button', { class: 'btn key go', type: 'button', style: 'flex:2.5 1 0', // only a press that began on Add: a key's redraw can drop its pointer, so a finger rolling off it would lift over Add. The id is on P, as a redraw replaces this button
+          onpointerdown: (e) => { P.goId = e.pointerId; }, onpointerup: (e) => { if (!e.isPrimary && P.goId === e.pointerId) submit(); }, onclick: submit }, P.goLabel || 'Add'))));
 }

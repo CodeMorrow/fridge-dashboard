@@ -621,12 +621,22 @@ try {
     const r = await ev(`+document.getElementById('stage').dataset.read`);
     ok('keyboard: after overlapping taps the abandoned page still draws new data', await drawnAfter(r).catch((e) => { if (died) throw e; return false; }));
     await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fast });
-    { // Add tapped while a thumb is still on the last letter: it adds once, and nothing on the list screen is tapped by the way
-      await ev(`document.querySelector('.lhead').click()`); await wait(`!!document.querySelector('.addbtn')`, 'list'); await ev(`document.querySelector('.addbtn').click()`); await wait(`!!document.querySelector('.kbd')`, 'keyboard again');
-      await tap('Z'); await tap('q');
-      const p = await at('j', 0); await touch('touchStart', [p]); const q = await at('Add', 1); await touch('touchStart', [p, q]); await touch('touchMove', [p]); await sleep(100); await touch('touchEnd', []); await sleep(600);
-      const added = await ev(`[...document.querySelectorAll('.lrow .name')].filter((n) => n.textContent === 'Zqj').length`);
-      ok('keyboard: Add tapped while a letter is still held adds the item, once', added === 1 && !(await ev(`!!document.querySelector('.kbd')`)), 'rows ' + added);
+    { // Add: by itself, while a thumb is still on the last letter, and a finger that only rolls onto it
+      const toKeyboard = async () => { await ev(`document.querySelector('.addbtn').click()`); await wait(`!!document.querySelector('.kbd')`, 'keyboard again'); };
+      const rows = (n) => ev(`[...document.querySelectorAll('.lrow .name')].filter((x) => x.textContent === ${JSON.stringify(n)}).length`);
+      const onList = () => ev(`!!document.querySelector('.addbtn') && !document.querySelector('.kbd') && !document.querySelector('.sheet')`);
+      await ev(`document.querySelector('.lhead').click()`); await wait(`!!document.querySelector('.addbtn')`, 'list'); await toKeyboard();
+      await tap('Z'); await tap('q'); await tap('Add'); await sleep(400);
+      ok('keyboard: one finger on Add adds once, and nothing on the list is tapped by the way', (await rows('Zq')) === 1 && (await onList()));
+      await toKeyboard(); await tap('Q'); await tap('z');
+      const p = await at('j', 0); await touch('touchStart', [p]); const q = await at('Add', 1); await touch('touchStart', [p, q]); await sleep(40); await touch('touchEnd', [q]); await sleep(400); // Add lifts, the letter stays down
+      ok('keyboard: Add tapped while a letter is still held adds the item, once', (await rows('Qzj')) === 1 && (await onList()), 'rows ' + (await rows('Qzj')));
+      await touch('touchEnd', []); await sleep(200);
+      await toKeyboard(); await tap('X');
+      const h2 = await at('a', 0); await touch('touchStart', [h2]);
+      const dot = await ev(`(() => { const r = document.querySelector('.key.go').previousElementSibling.getBoundingClientRect(); return { x: r.right - 2, y: r.top + r.height / 2, id: 1 }; })()`);
+      await touch('touchStart', [h2, dot]); await touch('touchMove', [h2, { ...dot, x: dot.x + 16 }]); await touch('touchEnd', [{ ...dot, x: dot.x + 16 }]); await sleep(300); await touch('touchEnd', []); await sleep(200);
+      ok('keyboard: a finger rolling off a key onto Add does not add', (await ev(`!!document.querySelector('.kbd')`)) && (await text()) === 'Xa.', await text());
     }
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
   }
