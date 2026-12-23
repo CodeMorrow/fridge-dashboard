@@ -664,6 +664,18 @@ test('nws: phrases become icons, rain only at 20% or more, night swaps the sun',
   ['Rain', 'Heavy Rain', 'Light Rain', 'Showers And Thunderstorms', 'Snow', 'Heavy Snow', 'Snow Showers', 'Freezing Rain', 'Sleet', 'Fog'].forEach((t) => wxic(nwsIcon(t, 80, false)));
 });
 
+test('nws: a null or missing hourly temp keeps Open-Meteo\'s temp, but the NWS icon still applies', async () => {
+  const { overlay } = await import('../src/adapters/nws.js');
+  const om = { current: { temp: 22, code: 3 }, daily: [],
+    hourly: [{ time: '2026-11-24T23:00', temp: 21, code: 3 }, { time: '2026-11-25T00:00', temp: 20, code: 3 }, { time: '2026-11-25T01:00', temp: 19, code: 3 }] };
+  const nws = { daily: {}, hourly: {
+    '2026-11-24T23:00': { temp: null, icon: 'mostlysunny' },
+    '2026-11-25T00:00': { icon: 'rain' },
+    '2026-11-25T01:00': { temp: 18, icon: 'cloud' } } };
+  const w = overlay(om, nws);
+  assert.deepEqual(w.hourly.map((x) => [x.temp, x.icon]), [[21, 'mostlysunny'], [20, 'rain'], [18, 'cloud']]);
+});
+
 test('nws: periods become dates, the overlay replaces only what NWS has, a failure leaves Open-Meteo alone', async () => {
   const { parseNws, overlay, resetNws } = await import('../src/adapters/nws.js');
   const per = (start, isDaytime, temperature, shortForecast, pop) => ({ startTime: start, isDaytime, temperature, shortForecast, probabilityOfPrecipitation: { value: pop } });
