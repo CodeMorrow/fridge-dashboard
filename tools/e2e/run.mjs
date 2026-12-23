@@ -650,6 +650,12 @@ try {
   ok('keyboard: a typed draft survives the normal idle time', (await ev(`!!document.querySelector('.kbd') && document.querySelector('.field .txt').textContent === 'Mil'`)));
   await sleep(4500); // beyond 3x: someone really left
   ok('keyboard: an abandoned draft is dropped after a longer idle time', (await ev(`!document.querySelector('.kbd') && !!document.querySelector('.week')`)));
+  await open('/?idle=2&view=keyboard&list=todos&text=Mil');
+  await ev(`document.querySelector('.pickday').click()`); await wait(`!!document.querySelector('.scrim')`, 'due-date picker');
+  await sleep(3500);
+  ok('keyboard: the due-date picker survives the normal idle time', (await ev(`!!document.querySelector('.scrim') && !!document.querySelector('.kbd')`)));
+  await sleep(4500);
+  ok('keyboard: an abandoned due-date picker is dropped with the draft', (await ev(`!document.querySelector('.scrim') && !document.querySelector('.kbd') && !!document.querySelector('.week')`)));
 
   // ---------- header chips: a narrow slot (logo + season picture on the real frame) cuts the countdown with "…", never the game chip
   await open('/?view=home&game=husker');
