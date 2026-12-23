@@ -302,3 +302,9 @@ svg { flex: none; }
 .adc.pp .adi::before { background: var(--pc); }
 .adc.pm .adi::before { width: var(--sw); border-radius: 2px; background: var(--st) no-repeat; } /* one bar per person, as on the month chips */
 .btn:focus-visible { outline: 3px solid var(--ac); outline-offset: 2px; } /* a plugged-in keyboard or switch shows where it is; old Chrome skips the rule */
+.pickgrid { display: grid; grid-template-columns: repeat(7, 1fr); grid-gap: 6px; } /* grid-gap: Chrome 61 has no plain gap on grids */
+.pickgrid .btn { display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 14px; font-size: 22px; background: var(--alt); }
+.pickgrid .btn.sel { background: var(--ac); color: var(--on); font-weight: 700; }
+.pickgrid .btn:disabled { background: none; color: var(--mu); }
+.pickgrid .dow { text-align: center; font-size: 16px; color: var(--mu); }
+.pickday .ico { margin-right: 8px; }
