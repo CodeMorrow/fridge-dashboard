@@ -183,6 +183,7 @@ try {
     await open('/?view=list&list=todos');
     await ev(`document.querySelector('.addbtn').click()`); await wait(`!!document.querySelector('.kbd')`, 'to-do keyboard');
     ok('to-do keyboard: a Due row, None picked, then Pick a day…', (await dueChips()) === '*None|Today|Tomorrow|Fri|Sat|Pick a day…', await dueChips());
+    ok('to-do keyboard: the calendar icon keeps 8 px from "Pick a day…"', (await ev(`getComputedStyle(document.querySelector('.pickday .ico')).marginRight`)) === '8px');
     await clickText('Tomorrow', '.chip2'); await typeWord('Call'); await clickText('Add', '.key');
     await until(async () => ((await todoBy('Call')) || {}).due === '2026-10-22', 10000, 'Call due tomorrow on the server');
     ok('to-do keyboard: Add saves the picked due date', true);

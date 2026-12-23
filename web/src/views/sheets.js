@@ -202,7 +202,7 @@ export function pickDaySheet(cur, done, cancel) {
   };
   scrim = openSheet(build());
 }
-export const pickDayBtn = (onclick) => h('button', { class: 'btn chip2', type: 'button', onclick }, ico('cal', 24, 2.2), 'Pick a day\u2026');
+export const pickDayBtn = (onclick) => h('button', { class: 'btn chip2 pickday', type: 'button', onclick }, ico('cal', 24, 2.2), 'Pick a day\u2026');
 
 // Rename / delete (and due date for to-dos). `draft` carries edits across a trip to the keyboard.
 export function editSheet(list, id, draft) {
