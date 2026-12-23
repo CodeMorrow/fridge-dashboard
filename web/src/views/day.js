@@ -9,7 +9,7 @@ import { holidayIdFor } from '../season.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
 // shortcut: assumes the 1280x720 frame's timeline height (about 560 px); a taller screen only makes short events taller than needed
-const TL_PX = 560, TAP_PX = 56;
+const TL_PX = 560, TAP_PX = 56, STRIP_PX = 81; // STRIP_PX: the all-day strip (one row: 56 chip + 12 + 12 + 1 line, app.css .adstrip) takes that much of the timeline
 
 // Day k's timed events as boxes on an hour scale: a = start, b = end, in minutes after midnight (cut at the day's edges). The scale is
 // 7 AM-10 PM, widened by whole hours to fit. A box is drawn at least a tap target tall, so boxes that overlap as drawn sit side by side.
@@ -25,7 +25,7 @@ export function dayLayout(events, k) {
   });
   const h0 = Math.min(420, Math.floor(Math.min.apply(null, boxes.map((x) => x.a).concat(1440)) / 60) * 60);
   const h1 = Math.max(1320, Math.ceil(Math.max.apply(null, boxes.map((x) => x.b).concat(0)) / 60) * 60);
-  const min = (h1 - h0) * TAP_PX / TL_PX;
+  const min = (h1 - h0) * TAP_PX / (TL_PX - (allDay.length ? STRIP_PX : 0));
   boxes.forEach((x) => { x.top = Math.min(x.a, h1 - min); x.v = Math.max(x.b, x.top + min); }); // a late short event is drawn upward from the scale's end
   boxes.sort((x, y) => x.top - y.top || y.v - x.v);
   let group = [], cols = [], end = -1;
@@ -64,19 +64,21 @@ export function day() {
   const g = games(events)[k] || [], tint = teamTint(g, k === today), hol = holidayIdFor(k);
   return h('div', { class: 'screen' },
     h('div', { class: 'hdr' },
-      roundBtn('left', 'Previous day', step(-1)),
-      h('h1', { class: 'cut' }, longDate(k)),
+      pill('left', 'Back', () => (p.from ? go('month', p.from) : go('home'))),
+      h('h1', { class: 'cut', style: 'margin-left:20px' }, longDate(k)),
       hol && h('span', { class: 'ico dhol', html: SEASON_ICONS[hol] }),
       g.map((id) => gameLogo(id, 'hl')),
+      roundBtn('left', 'Previous day', step(-1)),
       k === today ? h('span', { class: 'chip soft' }, 'Today') : pill(null, 'Today', () => go('day', { k: keyOf(now()), from: p.from })), // read the clock at the tap
       roundBtn('right', 'Next day', step(1)),
       h('div', { class: 'grow' }),
       p.failed ? h('span', { class: 'stale' }, "Couldn't load events") : calDown() && h('span', { class: 'stale' }, 'Calendar not loading'), // an empty day is not a free day
-      p.from ? pill('left', 'Month', () => go('month', p.from)) : pill('left', 'Week', () => go('home')),
       clock()),
     h('div', { class: 'hs grow', style: '--g:16px;align-items:stretch;flex:1 1 0;min-height:0' },
-      h('div', { class: 'card grow tlc' },
-        h('div', { class: 'tl' },
+      h('div', { class: 'card grow tlc', style: 'display:flex;flex-direction:column' },
+        allDay.length > 0 && h('div', { class: 'adstrip js-scroll' }, h('span', { class: 'lab' }, 'All day'), // js-scroll: a refresh keeps a swiped strip where it was (main.js)
+          allDay.map((e) => h('button', { ...personAttrs(e, 'btn chip2 adc'), type: 'button', onclick: open(e) }, h('span', { class: 'adi' }, h('span', { class: 't' }, e.title))))), // the flex row in a span: Chrome 61 lays out no flex children in a button
+        h('div', { class: 'tl', style: 'flex:1 1 0;height:auto' },
           hours.map((m) => h('div', { class: 'hrl', style: 'top:' + pct(m), 'aria-hidden': 'true' }, h('span', null, hourText(m)))),
           boxes.map((x) => { const pa = personAttrs(x.e, 'btn tev' + (x.b <= nowMin ? ' past' : ''));
             const tag = isGame(x.e) && g.indexOf(x.e.team) >= 0; // only a game of that day's teams is tagged; the label says what the screen shows
@@ -93,7 +95,5 @@ export function day() {
         h('div', { class: 'card side' }, h('div', { class: 'lab' }, 'Dinner'),
           dinner ? h('div', { class: 'v' }, dinner) : h('div', { class: 'mu' }, 'Nothing planned'),
           h('button', { class: 'btn pillb', type: 'button', onclick: () => dinnerSheet(k, null, closeSheet) }, dinner ? 'Change' : '+ Add dinner')),
-        allDay.length > 0 && h('div', { class: 'card side' }, h('div', { class: 'lab' }, 'All day'),
-          allDay.map((e) => h('button', { ...personAttrs(e, 'btn adrow'), type: 'button', onclick: open(e) }, e.title))),
         people().length > 0 && h('button', { class: 'btn act pri', type: 'button', onclick: () => eventForm(k, null, null, closeSheet, closeSheet, arrays) }, ico('plus', 26, 2.4), 'Add event')))); // accent, right under the cards: grey at the bottom it read as disabled
 }

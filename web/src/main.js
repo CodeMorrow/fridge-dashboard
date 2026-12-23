@@ -59,12 +59,12 @@ function render() {
     return;
   }
   if (broken.parentNode) stage.removeChild(broken);
-  const tops = [].map.call(app.querySelectorAll('.js-scroll'), (x) => x.scrollTop);
+  const tops = [].map.call(app.querySelectorAll('.js-scroll'), (x) => [x.scrollTop, x.scrollLeft]); // left: the Day view's all-day strip
   app.innerHTML = '';
   app.appendChild(el);
   fitCards(app); // only the week has cards; it must be on screen to measure
   if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => fitCards(app)); // text grows a few px once a font face is in: fit again
-  if (shown.view === N.view && shown.params === N.params) [].forEach.call(app.querySelectorAll('.js-scroll'), (x, i) => { x.scrollTop = tops[i] || 0; }); // a data refresh keeps your place; navigating resets it
+  if (shown.view === N.view && shown.params === N.params) [].forEach.call(app.querySelectorAll('.js-scroll'), (x, i) => { const t = tops[i] || [0, 0]; x.scrollTop = t[0]; x.scrollLeft = t[1]; }); // a data refresh keeps your place; navigating resets it
   shown = { view: N.view, params: N.params };
   if ((dark && N.view === 'night') !== stage.classList.contains('dim')) theme(); // any touch leaves night, so the night palette lifts with it
   tickClock();

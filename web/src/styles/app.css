@@ -272,7 +272,7 @@ svg { flex: none; }
 @keyframes fadein { from { opacity: 0; } }
 @keyframes grow { from { transform: scale(.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .caret { animation: none; } #stage, .card, .btn, .btn:active { transition: none; } .pulse, .scrim, .scrim > .in { animation: none; } .toast.undo .bar { animation-timing-function: steps(6, end); } } /* the Undo timer still counts down, in steps, not a slide */
-/* day view (views/day.js): an hour timeline left, weather/dinner/all-day right */
+/* day view (views/day.js): all-day chips across the top, an hour timeline under them, weather/dinner right */
 .tlc { padding: 16px 16px 16px 0; }
 .tl { position: relative; height: 100%; margin-left: 88px; }
 .hrl { position: absolute; left: 0; right: 0; border-top: 1px solid var(--ln); }
@@ -290,7 +290,15 @@ svg { flex: none; }
 .card.side > * + * { margin-top: 8px; }
 .dtp { font-size: 32px; font-weight: 700; }
 .dhol svg { width: 40px; height: 40px; display: block; }
-.adrow { display: block; width: 100%; min-height: 56px; text-align: left; font-size: 20px; }
-.adrow.pp { border-left: 4px solid var(--pc); padding-left: 12px; box-sizing: border-box; }
-.adrow.pm { background: var(--st) no-repeat; padding-left: calc(var(--sw) + 12px); box-sizing: border-box; }
+/* Day view: all-day events as chips with a person dot, across the top of the timeline */
+.adstrip { display: flex; align-items: center; height: 56px; margin: 0 0 12px 16px; padding-bottom: 12px; border-bottom: 1px solid var(--ln); flex: none; overflow-x: auto; scrollbar-width: none; } /* always one row (day.js STRIP_PX): more chips scroll sideways */
+.adstrip::-webkit-scrollbar { display: none; }
+.adstrip > * + * { margin-left: 8px; } /* no flex gap: Chrome 61 ignores it */
+.adstrip .lab { width: 72px; flex: none; }
+.adc { font-weight: 600; flex: none; max-width: 420px; }
+.adi { display: flex; align-items: center; min-width: 0; } /* inside the button: Chrome 61 makes no flex items of a button's children (see .ci) */
+.adi .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.adc.pp .adi::before, .adc.pm .adi::before { content: ''; width: 14px; height: 14px; border-radius: 7px; margin-right: 10px; flex: none; }
+.adc.pp .adi::before { background: var(--pc); }
+.adc.pm .adi::before { width: var(--sw); border-radius: 2px; background: var(--st) no-repeat; } /* one bar per person, as on the month chips */
 .btn:focus-visible { outline: 3px solid var(--ac); outline-offset: 2px; } /* a plugged-in keyboard or switch shows where it is; old Chrome skips the rule */
