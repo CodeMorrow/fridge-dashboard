@@ -125,6 +125,36 @@ test('the limit message stays one message when another failure shows in between'
   assert.equal(toasts.filter((t) => /Too many/.test(t)).length, 1);
 });
 
+test('a refused delete is not resent over a newer rename; a refused rename then a refused delete ends deleted; Undo keeps a waiting rename', async () => {
+  const orig = globalThis.fetch, sent = [];
+  let no = true;
+  globalThis.fetch = async (url, init = {}) => {
+    const m = init.method || 'GET';
+    if (m !== 'GET' && no) return new Response('{"error":"x"}', { status: 429 });
+    if (m !== 'GET') sent.push(m + ' ' + new URL(url, 'http://x').pathname.slice(-2));
+    return orig(url, init);
+  };
+  const limit = () => toastEls.filter((e) => /Too many/.test(e.textContent)).pop();
+  const again = async () => { no = false; sent.length = 0; limit().kids[1].on.click(); await sleep(60); no = true; };
+  try {
+    await remove('groceries', 'a', 0);
+    no = false; await rename('groceries', 'a', 'Oat milk');
+    await again();
+    assert.deepEqual(sent, []);
+    assert.equal(find('a').content, 'Oat milk');
+    await rename('groceries', 'b', 'B1');
+    const del = remove('groceries', 'b');
+    toastEls[toastEls.length - 1].kids[1].on.click(); // Undo
+    await del; await again();
+    assert.deepEqual(sent, ['PATCH /b']);
+    await rename('groceries', 'b', 'B2');
+    await remove('groceries', 'b', 0);
+    await again();
+    assert.deepEqual(sent, ['DELETE /b']);
+    assert.equal(find('b'), undefined);
+  } finally { globalThis.fetch = orig; }
+});
+
 test('the limit message stays for a full minute after the latest refusal', async () => {
   const real = globalThis.setTimeout, times = [];
   globalThis.setTimeout = (f, ms, ...a) => { times.push(ms); return real(f, ms, ...a); };

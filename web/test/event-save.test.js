@@ -351,3 +351,22 @@ test('an edit refused, then the event deleted and the delete undone: Try again s
   limit.kids[1].on.click(); await new Promise((r) => setTimeout(r, 30));
   assert.deepEqual(sent, ['PATCH E1']);
 });
+
+test('an event delete refused, then the event changed: Try again does not delete it', async () => {
+  fail = 429;
+  await removeEvent(S.st.calendar.events[0], null, [S.st.calendar.events], 0);
+  const limit = toastEls[toastEls.length - 1];
+  fail = false;
+  await saveEvent('PATCH', edit({ title: 'E1' }), [], dentist);
+  sent = []; limit.kids[1].on.click(); await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(sent, []);
+});
+
+test('two events with one uid on two calendars, both refused: both are resent', async () => {
+  const mary = Object.assign({}, dentist, { calendarName: 'Mary', title: 'Dentist (Mary)' });
+  fail = 429;
+  await saveEvent('PATCH', edit({ title: 'E1' }), [], dentist);
+  await saveEvent('PATCH', edit({ calendar: 'Mary', to: 'Mary', title: 'E2' }), [], mary);
+  await tryAgain();
+  assert.deepEqual(sent.sort(), ['PATCH E1', 'PATCH E2']);
+});

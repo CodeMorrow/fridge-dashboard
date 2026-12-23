@@ -117,10 +117,18 @@ export function findOrGone(l, id, what) { const it = find(l, id); if (!it) gone(
 // Which edit of a thing is the newest. A Try again resends only that one: an older edit must not undo or overtake a newer one, saved or refused.
 const edits = new Map(); // id -> { field: the number of its newest edit }
 const stamps = (id) => { if (!edits.has(id)) edits.set(id, {}); return edits.get(id); };
-const newest = (id, field) => { const o = stamps(id), n = ++seq; o[field] = n; return () => o[field] === n; };
+const newest = (id, field) => { const o = stamps(id), n = ++seq; o[field] = n; return () => o[field] === n && !(o.gone > n); };
+// Deleting an item is newer than all its edits; `undo` takes the stamp back.
+const newestGone = (id) => {
+  const o = stamps(id), n = ++seq, was = o.gone || 0;
+  o.gone = n;
+  const last = () => Object.keys(o).every((k) => o[k] <= n);
+  last.undo = () => { if (o.gone === n) o.gone = was; };
+  return last;
+};
 // The same for an event, on each calendar it is on: a change to the whole series is newer than those to its days, and the other way round.
 const newestEv = (ev, all) => {
-  const n = ++seq, os = [ev].concat(ev.also || []).map((r) => { const o = stamps('event ' + r.uid), k = all ? 'all' : 'day ' + r.rid, was = o[k] || 0; o[k] = n; return { o, k, was }; });
+  const n = ++seq, os = [ev].concat(ev.also || []).map((r) => { const o = stamps('event ' + (r.calendar || r.calendarName) + ' ' + r.uid), k = all ? 'all' : 'day ' + r.rid, was = o[k] || 0; o[k] = n; return { o, k, was }; });
   const last = () => os.every(({ o, k }) => (all ? Object.keys(o).every((x) => o[x] <= n) : o[k] === n && !(o.all > n)));
   last.undo = () => os.forEach(({ o, k, was }) => { if (o[k] === n) o[k] = was; }); // a delete taken back: the edit before it is the newest again
   return last;
@@ -255,6 +263,7 @@ export function remove(list, id, ms = UNDO_MS) {
   const arr = items(list);
   const it = findOrGone(list, id, 'delete');
   if (!it) return Promise.resolve();
+  const last = newestGone(it.id);
   const at = arr.indexOf(it);
   arr.splice(at, 1);
   it.removed = true; // queued edits for this item are dropped
@@ -272,10 +281,10 @@ export function remove(list, id, ms = UNDO_MS) {
       await write(() => req('DELETE', url(list, it.id)));
     } catch (e) {
       restore();
-      failed(e, "Couldn't delete " + it.content, () => { if (find(list, id)) remove(list, id, 0); });
+      failed(e, "Couldn't delete " + it.content, () => { if (last() && find(list, id)) remove(list, id, 0); });
       emit('local');
     }
-  }, restore);
+  }, () => { last.undo(); restore(); });
 }
 
 // Calendar edits (/api/events). A saved event shows at once (it pulses: see theme.js pulse) and stays on screen until the feed has
