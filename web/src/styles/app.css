@@ -228,6 +228,7 @@ svg { flex: none; }
 @keyframes drain { from { width: 100%; } to { width: 0; } }
 .stale { font-size: 18px; font-weight: 700; color: var(--dg); white-space: nowrap; }
 .pill.warnp { color: var(--dg); border-color: var(--dg); flex: 0 100000 auto; min-width: 120px; max-width: 100%; } /* whatever is wrong, one pill (sheets.js problemsSheet); never wider than its slot. On home it gives way before the chip does: the note ends in "…" and keeps its "›", and the sheet has it whole */
+.pill.warnp.many { flex: none; } /* "2 problems" is the whole message: the chip is cut instead */
 .warnp .t { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dot { display: block; width: 12px; height: 12px; border-radius: 6px; background: var(--dg); margin-right: 10px; flex: none; }
 .prob { display: flex; align-items: flex-start; font-size: 22px; line-height: 1.35; }

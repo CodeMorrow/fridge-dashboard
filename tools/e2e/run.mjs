@@ -672,6 +672,15 @@ try {
   await open('/?view=home&now=2026-10-21T11:35:00-05:00');
   sq = await ev(squeeze);
   ok('header chip: beside a long problem note the next-up chip keeps its time', sq.chip === 'Dentistin 40 min' && sq.time && sq.pill >= 120 && sq.arrow, JSON.stringify(sq));
+  const longTitle = (body) => { body.calendar.events.forEach((x) => { if (x.title === 'Dentist') x.title = 'Dentist appointment across town with both kids'; }); };
+  await patchState((body) => { longTitle(body); body.attention = ["Can't add or change events here"]; });
+  await open('/?view=home&now=2026-10-21T11:35:00-05:00');
+  sq = await ev(squeeze);
+  ok('header chip: with a long title the next-up chip still keeps its time, and the note keeps 120 px', sq.chip.endsWith('kidsin 40 min') && sq.time && sq.pill >= 120 && sq.arrow, JSON.stringify(sq));
+  await patchState((body) => { longTitle(body); body.attention = ["Can't add or change events here", "The nightly backup didn't run"]; });
+  await open('/?view=home&now=2026-10-21T11:35:00-05:00');
+  sq = await ev(squeeze);
+  ok('header chip: the "2 problems" count is never cut; the chip is', sq.cut === false && sq.time && sq.arrow, JSON.stringify(sq));
   await unpatch();
   await patchState((body) => { body.attention = ["Can't add or change events here", "The nightly backup didn't run"]; });
   await open('/?view=home');
