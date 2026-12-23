@@ -3,8 +3,8 @@ import { countdownsFor } from './holidays.js';
 import { createDinners, recentDinners } from './dinners.js';
 import { logProblem } from './log.js';
 import { readFile } from 'node:fs/promises';
-import { statSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { statSync, existsSync, realpathSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, normalize, extname, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { config, parseTeams, teamFeeds, googleCalendarId } from './config.js';
@@ -358,7 +358,8 @@ server.headersTimeout = 10_000;
 server.requestTimeout = 15_000;
 server.maxConnections = 200;
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run directly (not imported by a test). Both sides as real file URLs: a space in the path or a linked folder must not leave it not listening.
+if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   // A HOST this machine does not (yet) have, or a taken port: one clear line, then systemd retries with a growing wait.
   server.once('error', (e) => { console.error(`cannot start: listen on ${config.host}:${config.port} failed (${e.code}): ${e.code === 'EADDRNOTAVAIL' ? "HOST is not one of this machine's addresses (yet); check HOST in server/.env and the router's DHCP reservation" : e.code === 'EADDRINUSE' ? 'something else is using this port' : e.message}`); process.exit(1); });
   server.listen(config.port, config.host, () => console.log(`fridge-dashboard on http://${config.host}:${config.port}; weather ${config.weatherLive ? 'live' : 'sample'}, calendars ${config.ical.map((c) => c.name).join(', ') || 'sample'}, lists ${config.todoist ? 'Todoist' : 'sample'}, calendar edits ${gcal ? 'Google' : events ? 'sample' : 'off'}`)); // names only, never the secret addresses
