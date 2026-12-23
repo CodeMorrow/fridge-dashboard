@@ -90,12 +90,14 @@ test('problems: stale data first, then every attention note from the server; non
 });
 
 test('a missing calendar says so even when the calendar is also stale; other stale sources keep their own note', async () => {
-  const { problems } = await import('../src/views/shared.js');
+  const { problems, staleNote } = await import('../src/views/shared.js');
   const { ageText } = await import('../src/util.js');
   S.offline = false;
   const at = new Date().toISOString();
   S.st = { stale: { calendar: true }, partial: { calendar: true }, asOf: { calendar: at, lists: at } };
   assert.deepEqual(problems(), ['Some events missing']);
+  assert.deepEqual(staleNote().map((x) => x.textContent), ['Some events missing']); // night
+  S.offline = true; assert.ok(problems().every((t) => t.startsWith('Offline'))); S.offline = false;
   S.st.stale.lists = true;
   assert.deepEqual(problems(), ['Some events missing', 'Lists out of date · updated ' + ageText(at, now())]);
   S.st.down = { calendar: true }; // all feeds down: only "not loading" for the calendar
