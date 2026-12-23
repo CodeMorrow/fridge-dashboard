@@ -288,12 +288,16 @@ export function overlay(events) {
   if (!pend.length && !hidden.length) return events;
   return events.filter((e) => !pend.some((p) => p.old && sameId(e, p.old)) && !hidden.some((d) => d.hit(e))).concat(pend.map((p) => p.ev));
 }
+// The name to send with an edit: none if it didn't change, as the one shown may not be the real one ("(No title)" stands for none, a very
+// long one is cut). But a copy whose own new name may still fail to save (`named`) sends it again.
+export const titleToSend = (old, title) => (title === old.title.trim() && !old.named ? undefined : title);
 // `arrays` are the event lists on screen (as for removeEvent); `old` is the event being changed (none for an add).
 export async function saveEvent(method, body, arrays, old) {
   const title = body.title === undefined ? old.title : body.title; // left out: the name didn't change (sheets.js)
   let undo = null, entry = null; // entry: this save's overlay (not the delete hold `held` above)
   if (body.scope !== 'all') {
     const ev = Object.assign({}, old, { title, allDay: body.allDay, start: body.start, end: body.end, saved: Date.now() });
+    if (body.title !== undefined) ev.named = true;
     ev.calendarName = old ? body.to || old.calendarName : body.calendar;
     if (!old || ev.calendarName !== old.calendarName) { // a shared event moved to one person: the server keeps that person's own copy if any
       const own = old && (old.also || []).filter((r) => r.calendar === ev.calendarName)[0];
