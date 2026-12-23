@@ -73,7 +73,7 @@ test('an empty edit is refused and changes nothing; due dates must be real dates
 });
 
 test('a client can only make so many changes a minute; reads are not limited', async () => {
-  if (!process.env.WRITE_LIMIT) assert.equal(config.writeLimit, 30); // default: a household ticking off a whole list at the frame, still a brake on a runaway client
+  if (!process.env.WRITE_LIMIT) assert.equal(config.writeLimit, 60); // default: a household ticking off a whole list at the frame, still a brake on a runaway client
   const limit = config.writeLimit;
   config.writeLimit = 3;
   try {

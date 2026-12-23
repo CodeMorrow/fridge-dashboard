@@ -158,8 +158,8 @@ export function monthCell(rows, k, evs, ids, kick) {
 // while its toast is still up adds its retry to that button instead of stacking a second toast on top.
 let rt = null;
 export const resetToasts = () => { rt = null; }; // tests: each starts with no Try again showing
-export function toast(msg, retry) {
-  if (retry && rt && rt.msg === msg) { rt.fns.push(retry); clearTimeout(rt.timer); rt.timer = setTimeout(rt.close, 8000); return; } // a late one gets its full 8 s
+export function toast(msg, retry, ms = retry ? 8000 : 4500) {
+  if (retry && rt && rt.msg === msg) { rt.fns.push(retry); clearTimeout(rt.timer); rt.timer = setTimeout(rt.close, ms); return; } // a late one gets its full time
   const fns = retry ? [retry] : null;
   const close = () => { el.remove(); if (rt && rt.el === el) rt = null; };
   const el = retry
@@ -167,7 +167,7 @@ export function toast(msg, retry) {
       h('button', { class: 'btn', type: 'button', onclick: () => { close(); fns.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); } }, 'Try again'))
     : h('div', { class: 'toast', role: 'status', 'aria-live': 'polite' }, msg); // read out by TalkBack, not only seen
   document.getElementById('stage').appendChild(el);
-  const timer = setTimeout(close, retry ? 8000 : 4500);
+  const timer = setTimeout(close, ms);
   if (retry) rt = { msg, el, fns, close, timer }; // long enough to read a "Couldn't …" from across the kitchen (and reach the button)
 }
 

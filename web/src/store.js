@@ -121,6 +121,9 @@ const isTemp = (it) => String(it.id).indexOf('tmp') === 0;
 // 503, which says nothing reached Todoist. An event add keeps its Try again there: the server sends its own event id twice, and a lost
 // reply's duplicate is the known limit.
 const retry = (e, f, add) => { const m = e && e.message; return /HTTP 4/.test(m) || (add && /timeout|aborted/.test(m)) || (add === 'list' && /network|HTTP 5(?!03)/.test(m)) ? undefined : f; };
+// The one 4xx worth trying again: the server takes only so many changes a minute (index.js writeAllowed). One message for all of them, so
+// one Try again resends them all; it stays for that minute, or it would be gone before the server takes changes again.
+const failed = (e, msg, f, add) => (/HTTP 429/.test(e && e.message) ? toast('Too many changes in a minute. Wait a little, then try again', f, 60000) : toast(msg, retry(e, f, add)));
 
 export async function addItem(list, content, sectionId, due) {
   const tmp = { id: 'tmp' + ++seq, content, checked: false, sectionId: sectionId || null, parentId: null };
@@ -139,7 +142,7 @@ export async function addItem(list, content, sectionId, due) {
     const arr = items(list), i = arr.indexOf(tmp);
     if (i >= 0) arr.splice(i, 1); // never splice(-1): that would remove the last real row
     failedAdds.add(tmp.id);
-    toast("Couldn't add " + content, retry(e, () => addItem(list, content, sectionId, due), 'list'));
+    failed(e, "Couldn't add " + content, () => addItem(list, content, sectionId, due), 'list');
     emit('local'); // the row goes as the toast comes, not a moment later
   }
   delete tmp.pending;
@@ -171,7 +174,7 @@ async function change(list, id, patch, call) {
     const was = {};
     for (const k in patch) was[k] = it[k];
     // Try again only while nothing newer has replaced it: a later edit that saved must not be undone by an old retry
-    toast("Couldn't save that change", retry(e, () => { const cur = find(list, id); if (cur && Object.keys(was).every((k) => cur[k] === was[k])) change(list, id, patch, call); }));
+    failed(e, "Couldn't save that change", () => { const cur = find(list, id); if (cur && Object.keys(was).every((k) => cur[k] === was[k])) change(list, id, patch, call); });
     emit('local');
     return null;
   }
@@ -199,7 +202,7 @@ export async function setDinner(date, name) {
   apply(name);
   if (name) d.recent = [name].concat((d.recent || []).filter((x) => x !== name)).slice(0, 8);
   emit('local');
-  try { await write(() => req('PUT', '/api/dinner/' + date, { name })); } catch (e) { apply(old); toast("Couldn't save that dinner", retry(e, () => { if ((S.st.dinner.week || {})[date] === old) setDinner(date, name); })); emit('local'); } // Try again: not over a newer dinner
+  try { await write(() => req('PUT', '/api/dinner/' + date, { name })); } catch (e) { apply(old); failed(e, "Couldn't save that dinner", () => { if ((S.st.dinner.week || {})[date] === old) setDinner(date, name); }); emit('local'); } // Try again: not over a newer dinner
 }
 
 // Delete is instant on screen, but the server call waits `ms` so Undo can cancel it. Refreshes are held off meanwhile (busy), else
@@ -250,7 +253,7 @@ export function remove(list, id, ms = UNDO_MS) {
       await write(() => req('DELETE', url(list, it.id)));
     } catch (e) {
       restore();
-      toast("Couldn't delete " + it.content, retry(e, () => { if (find(list, id)) remove(list, id, 0); }));
+      failed(e, "Couldn't delete " + it.content, () => { if (find(list, id)) remove(list, id, 0); });
       emit('local');
     }
   }, restore);
@@ -267,7 +270,7 @@ const EVENT_MS = 90000;
 function evFail(e, what, again, add) {
   if (/503/.test(e.message)) return toast("Calendar edits aren't set up yet. Tell John.");
   const v = calV;
-  toast("Couldn't " + what, retry(e, () => { if (calV === v) again(); }, add));
+  failed(e, "Couldn't " + what, () => { if (calV === v) again(); }, add);
 }
 let calV = 0;
 export const calVersion = () => calV; // bumped after a calendar edit: the month view reads its events again

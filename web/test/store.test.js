@@ -71,6 +71,18 @@ test("a read outlasts the server's own wait for a slow source, or the page says 
   assert.ok(XMLHttpRequest.last.timeout >= FETCH_MS + 3000, 'timeout ' + XMLHttpRequest.last.timeout);
 });
 
+test('over the server\'s limit of changes a minute: one message says why, and its Try again resends every refused change', async () => {
+  fail = 'POST'; code = 429;
+  await Promise.all([setChecked('groceries', 'a', true), setChecked('groceries', 'b', true), addItem('groceries', 'Bread', null)]);
+  assert.deepEqual(toasts, ['Too many changes in a minute. Wait a little, then try againTry again']);
+  assert.deepEqual([find('a').checked, find('b').checked, items().length], [false, false, 2]);
+  fail = null; log.length = 0;
+  toastEls[toastEls.length - 1].kids[1].on.click();
+  await sleep(60);
+  assert.deepEqual(log.filter((x) => x.startsWith('POST')).sort(), ['POST ', 'POST /a/check', 'POST /b/check']);
+  assert.deepEqual([find('a').checked, find('b').checked, items().length], [true, true, 3]);
+});
+
 test('add with a due date: the date goes out after the add, on the real id; Try again after a failed add sends both', async () => {
   await addItem('groceries', 'Bread', null, '2026-10-30');
   await sleep(50);
