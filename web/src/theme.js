@@ -22,8 +22,7 @@ const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return hex(x.map((v, i)
 const lum = (x) => { const c = rgb(x).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 const contrast = (a, b) => { const p = lum(a), q = lum(b); return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05); };
 
-const game = () => (S.game && S.profile.gameDay && S.profile.gameDay[S.game]) || null;
-export const gameLabel = () => (game() ? game().label : '');
+export const game = () => (S.game && S.profile.gameDay && S.profile.gameDay[S.game]) || null;
 
 // Game days of the profile's teams in these events (and its hand-typed gameSchedule): date key -> team ids, priority first.
 // Only teams that also have colors in gameDay count: a half-configured team must not break the week and month views.

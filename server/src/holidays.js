@@ -47,6 +47,6 @@ export function calendarCountdowns(events, today, days = 30) {
   return Object.keys(seen).map((k) => seen[k]);
 }
 
-// Holidays plus tagged calendar entries, nearest first.
+// Holidays plus tagged calendar entries, nearest first. On the same day the family's own entry leads: the header shows only one.
 export const countdownsFor = (today, events, days = 30) =>
-  upcomingHolidays(today, days).concat(calendarCountdowns(events, today, days)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  calendarCountdowns(events, today, days).concat(upcomingHolidays(today, days)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));

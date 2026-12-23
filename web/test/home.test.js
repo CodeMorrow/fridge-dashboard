@@ -6,20 +6,17 @@ import { chips, nextUp } from '../src/views/home.js';
 
 const text = (e) => (e.kids || []).map((k) => k.text ?? '').join('');
 
-test('chips: the game logo does not use up a chip slot', () => {
+test('chips: one chip only; a game day adds its logo and no chip of its own', () => {
   S.game = 'a';
   S.profile = { gameDay: { a: { label: 'Game day' } } };
-  S.st = { headsUp: [{ label: 'Heads up' }, { label: 'Second' }], countdowns: [], calendar: { events: [] } };
+  S.st = { today: '2026-10-21', headsUp: [{ label: 'Trash tonight' }], countdowns: [{ label: 'Halloween', date: '2999-10-31' }], calendar: { events: [] } };
   const c = chips();
-  assert.equal(c.length, 3); // logo + label chip + one more chip
-  assert.deepEqual(c.slice(1).map(text), ['Game day', 'Heads up']);
-});
-
-test('chips: without a game there are at most two chips', () => {
+  assert.equal(c.length, 2); // logo + one chip
+  assert.equal(text(c[1]), 'Trash tonight');
   S.game = null;
-  S.profile = {};
-  S.st = { headsUp: [{ label: 'A' }, { label: 'B' }, { label: 'C' }], countdowns: [], calendar: { events: [] } };
-  assert.deepEqual(chips().map(text), ['A', 'B']);
+  S.st.headsUp = [];
+  assert.equal(chips().length, 1);
+  assert.match(text(chips()[0]), /^Halloween/);
 });
 
 test('nextUp: from 2 hours before a timed event until it ends; all-day and other days skipped', () => {
@@ -38,7 +35,7 @@ test('nextUp: from 2 hours before a timed event until it ends; all-day and other
   assert.equal(nextUp(evs, at('23:00')), null); // tomorrow's event is not today's
 });
 
-test('chips: next up comes first and takes a slot', () => {
+test('chips: next up beats everything else', () => {
   S.game = null;
   S.profile = {};
   S.skew = Date.parse('2026-10-21T11:35:00-05:00') - Date.now(); // pins now() so the test never runs into tomorrow
@@ -46,7 +43,7 @@ test('chips: next up comes first and takes a slot', () => {
     calendar: { events: [{ title: 'Dentist', start: '2026-10-21T12:15:00-05:00', end: '2026-10-21T13:15:00-05:00' }] } };
   let c;
   try { c = chips(); } finally { S.skew = 0; }
-  assert.deepEqual(c.map((e) => e.textContent), ['Dentistin 40 min', 'A']);
+  assert.deepEqual(c.map((e) => e.textContent), ['Dentistin 40 min']);
 });
 
 test('nextUp: one about to start beats one going on; midnight does not cut the window; a running event must end today', () => {

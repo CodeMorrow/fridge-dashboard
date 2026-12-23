@@ -456,7 +456,7 @@ try {
   await open('/?view=home&now=2026-10-24T09:00:00-05:00');
   ok('game day: on a game day that is today the card still says "Today · Sat 24", on one line', (await ev(`(() => { const d = document.querySelector('.day .dn'); return d.textContent === 'Today · Sat 24' && d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().height < 30; })()`)));
   c = await colInfo('Sun 25');
-  ok('game day: on the day the whole screen takes the team accent and the chip shows', (await accent()) === '#E41C38' && (await ev(`[...document.querySelectorAll('.hdr .chip')].some((x) => x.textContent === 'Husker game day')`)));
+  ok('game day: on the day the whole screen takes the team accent and there is no game chip', (await accent()) === '#E41C38' && (await ev(`document.querySelectorAll('.hdr .chip').length === 1 && !document.querySelector('.hdr .chip').textContent.includes('game day')`)));
   ok('game day: the other team\'s later game stays tinted in its own color', c.game && c.bg.includes(PACKER) && c.tags.join() === 'Packer game');
   await open('/?view=home&game=packer');
   ok('game day: ?game=packer still forces the Packer accent for demos', (await accent()) === '#203731');
@@ -657,9 +657,10 @@ try {
   await sleep(4500);
   ok('keyboard: an abandoned due-date picker is dropped with the draft', (await ev(`!document.querySelector('.scrim') && !document.querySelector('.kbd') && !!document.querySelector('.week')`)));
 
-  // ---------- header chips: a narrow slot (logo + season picture on the real frame) cuts the countdown with "…", never the game chip
+  // ---------- header chip: one only, whole in the real header; in a narrower slot the countdown ends in "…"
   await open('/?view=home&game=husker');
-  ok('header chips: in a narrow slot the countdown ends in an ellipsis inside the slot, the game chip stays whole', (await ev(`(() => { const s = document.querySelector('.hdr .hs'); s.style.flex = '0 0 380px'; const g = s.querySelector('.chip:not(.soft):not(.next)'), c = s.querySelector('.chip.soft'); if (!g || !c) return false; return /in \\d+ days$/.test(c.textContent) && c.scrollWidth > c.clientWidth && getComputedStyle(c).textOverflow === 'ellipsis' && c.getBoundingClientRect().right <= s.getBoundingClientRect().right + 0.5 && g.scrollWidth <= g.clientWidth; })()`)));
+  ok('header chip: one chip, not cut off beside the logo and season picture', (await ev(`(() => { const c = document.querySelectorAll('.hdr .chip'); return c.length === 1 && c[0].scrollWidth <= c[0].clientWidth; })()`)));
+  ok('header chip: in a narrow slot the countdown ends in an ellipsis inside the slot', (await ev(`(() => { const s = document.querySelector('.hdr .hs'); s.style.flex = '0 0 200px'; const c = s.querySelector('.chip.soft'); if (!c) return false; return /in \\d+ days$/.test(c.textContent) && c.scrollWidth > c.clientWidth && getComputedStyle(c).textOverflow === 'ellipsis' && c.getBoundingClientRect().right <= s.getBoundingClientRect().right + 0.5; })()`)));
 
   // ---------- problems: every note in one red pill on home, listed in a sheet, and all under the date at night
   await patchState((body) => { body.attention = ["Can't add or change events here", "The nightly backup didn't run"]; });
