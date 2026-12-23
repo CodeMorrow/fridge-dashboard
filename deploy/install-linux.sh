@@ -52,6 +52,7 @@ rollback() {
 on_exit() {
   local rc=$?
   set +e
+  trap '' HUP INT TERM PIPE   # a second signal, or a closed terminal, must not cut the rollback short
   if [ "$rc" -ne 0 ] && [ -n "${swapping:-}" ]; then
     if [ -n "${have_prev:-}" ]; then rollback; else echo "ERROR: no saved version to put back; the service is stopped or broken" >&2; fi
   fi
@@ -115,6 +116,8 @@ mkdir -p "$APP_DIR"
 # Build in a scratch copy while the old version keeps serving: a failed install or build leaves it running untouched.
 # Never copy secrets, dumps, backups, git history or build output from the checkout.
 stage="$(mktemp -d)"; trap on_exit EXIT
+# Without these a dropped ssh or a kill can reach on_exit with status 0, which skips the rollback.
+trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 141' PIPE
 # Common stray files in the checkout (.env.bak, a downloaded backup, a key) would land in world-readable /opt: skipped too (not a full list).
 rsync -a --include /server/.env.example --exclude '.env.*' --exclude '*.tar.gz' --exclude '*.tgz' --exclude '*.zip' --exclude '*.bak' --exclude '*.pem' --exclude '*.key' \
   --exclude /server/data --exclude /server/team-logos \
