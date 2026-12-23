@@ -621,6 +621,28 @@ try {
     const r = await ev(`+document.getElementById('stage').dataset.read`);
     ok('keyboard: after overlapping taps the abandoned page still draws new data', await drawnAfter(r).catch((e) => { if (died) throw e; return false; }));
     await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fast });
+    { // Add: by itself, while a thumb is still on the last letter, and a finger that only rolls onto it
+      const toKeyboard = async () => { await ev(`document.querySelector('.addbtn').click()`); await wait(`!!document.querySelector('.kbd')`, 'keyboard again'); };
+      const rows = (n) => ev(`[...document.querySelectorAll('.lrow .name')].filter((x) => x.textContent === ${JSON.stringify(n)}).length`);
+      const onList = () => ev(`!!document.querySelector('.addbtn') && !document.querySelector('.kbd') && !document.querySelector('.sheet')`);
+      await ev(`document.querySelector('.lhead').click()`); await wait(`!!document.querySelector('.addbtn')`, 'list'); await toKeyboard();
+      await tap('Z'); await tap('q'); await tap('Add'); await sleep(400);
+      ok('keyboard: one finger on Add adds once, and nothing on the list is tapped by the way', (await rows('Zq')) === 1 && (await onList()));
+      await toKeyboard(); await tap('Q'); await tap('z');
+      const p = await at('j', 0); await touch('touchStart', [p]); const q = await at('Add', 1); await touch('touchStart', [p, q]); await sleep(40); await touch('touchEnd', [q]); await sleep(400); // Add lifts, the letter stays down
+      ok('keyboard: Add tapped while a letter is still held adds the item, once', (await rows('Qzj')) === 1 && (await onList()), 'rows ' + (await rows('Qzj')));
+      await touch('touchEnd', []); await sleep(200);
+      await toKeyboard(); await tap('X');
+      const h2 = await at('a', 0); await touch('touchStart', [h2]);
+      const dot = await ev(`(() => { const r = document.querySelector('.key.go').previousElementSibling.getBoundingClientRect(); return { x: r.right - 2, y: r.top + r.height / 2, id: 1 }; })()`);
+      await touch('touchStart', [h2, dot]); await touch('touchMove', [h2, { ...dot, x: dot.x + 13 }]); await touch('touchEnd', [{ ...dot, x: dot.x + 13 }]); await sleep(300); await touch('touchEnd', []); await sleep(200);
+      const after = await ev(`(document.querySelector('.field .txt') || {}).textContent || 'the keyboard closed'`);
+      ok('keyboard: a finger rolling off a key onto Add does not add', after === 'Xa.', after);
+      const s0 = await at('Space', 0); await touch('touchStart', [s0]); const s1 = { ...s0, x: s0.x - 45 }; await touch('touchMove', [s1]); await sleep(100);
+      const add = await at('Add', 1); await touch('touchStart', [s1, add]); await sleep(40); await touch('touchEnd', [add]); await sleep(300);
+      ok('keyboard: Add does nothing while a finger is sliding the cursor', await ev(`!!document.querySelector('.kbd.drag')`));
+      await touch('touchEnd', []); await sleep(200);
+    }
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
   }
   await open('/?idle=2&view=keyboard&list=groceries&text=Mil');
