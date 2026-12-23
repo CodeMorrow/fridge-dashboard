@@ -1,4 +1,4 @@
-import { h, keyOf, addKey, dow, deg, longDate, fmtTime, minutesOf, eventsOn } from '../util.js';
+import { h, keyOf, addKey, deg, longDate, fmtTime, minutesOf, eventsOn } from '../util.js';
 import { dayIcon, wxText } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
@@ -45,8 +45,7 @@ const hourText = (m) => { const hr = (m / 60) % 24; return (hr % 12 || 12) + (hr
 
 export function day() {
   const p = N.params, today = keyOf(now()), k = p.k || today;
-  const sun = addKey(k, -dow(k)); // the whole week, so stepping through it asks the server (which parses each feed per range) once
-  loadCalendar(p, sun, addKey(sun, 6)); // a failed first read leaves p.events unset: the month's or home's events show
+  loadCalendar(p, k, k); // a failed first read leaves p.events unset: the month's or home's events show
   const shown = () => p.events || (p.from && p.from.events && p.from.events.length ? p.from.events : null) || S.st.calendar.events;
   const events = shown(); // the month's (unless it never loaded: a failed later refresh keeps its good list) or home's events until the day's own arrive
   const { boxes, allDay, h0, h1 } = dayLayout(events, k);
