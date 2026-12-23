@@ -723,6 +723,9 @@ test('foldShared: one event on two or three people\'s calendars shows once and l
   assert.deepEqual(out[0].also, [{ calendar: 'John', uid: undefined, rid: null }, { calendar: 'Mary', uid: undefined, rid: null }]); // the other copies, for edits
   const [m] = foldShared([ev('a', 'Family', { notes: 'Bring forms' }), ev('b', 'John', { location: 'Example Dental', notes: '#countdown' })]);
   assert.deepEqual([m.location, m.notes], ['Example Dental', 'Bring forms\n\n#countdown']); // nothing from the second copy is lost
+  // a view-only feed listed first: the person's copy is the one an edit names, and the other stays listed
+  const [p] = foldShared([ev('s', 'School', { uid: 'u1' }), ev('j', 'John', { uid: 'u2' })], new Set(['john']));
+  assert.deepEqual([p.calendarName, p.uid, p.id, p.calendars, p.also], ['John', 'u2', 'j', ['School', 'John'], [{ calendar: 'School', uid: 'u1', rid: null }]]);
 });
 
 test('weather: Open-Meteo gets the coordinates to 2 decimals (about 1 km), not the house\'s exact spot', async () => {

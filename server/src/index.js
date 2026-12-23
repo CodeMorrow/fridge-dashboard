@@ -42,7 +42,10 @@ export function lastGood(load, log = console.error) {
 const profiles = lastGood(() => loadJson('../displays.json'));
 const mock = await loadJson('../mock/state.json');
 // Team feeds are read once at start (a bad "teams" list stops the server with a clear message); changing them needs a restart.
-const data = createData({ ...config, teams: teamFeeds(await profiles().catch((e) => { console.error(e.message); process.exit(1); })) }, mock); // one line, no stack trace
+const teams = teamFeeds(await profiles().catch((e) => { console.error(e.message); process.exit(1); })); // one line, no stack trace
+// lower-cased calendar names the frame can edit (a profile's "people")
+const peopleNames = [...new Set(Object.values(await profiles()).flatMap((p) => (Array.isArray(p.people) ? p.people : []).map((x) => (x && typeof x.calendar === 'string' ? x.calendar.trim().toLowerCase() : null)).filter(Boolean)))];
+const data = createData({ ...config, teams, people: new Set(peopleNames) }, mock);
 // Sample data pins "now" to the sample week; with any live source (or MOCK_NOW=real) the real clock is used.
 const MOCK_NOW = process.env.MOCK_NOW ?? (data.live || config.todoist ? 'real' : '2026-10-21T07:42:00-05:00');
 // Lists: Todoist when configured, otherwise in-memory sample lists (shared by every display, reset on restart).
@@ -50,7 +53,6 @@ const lists = config.todoist ? createTodoistLists(createTodoist(config.todoist),
 export const resetLists = () => lists.reset && lists.reset();
 // Calendar edits reach only the calendars named in a profile's "people" (never team schedules). Sample events without a live calendar;
 // Google with a live one, if signed in (each person's Google calendar ID comes from their secret iCal address); otherwise none.
-const peopleNames = [...new Set(Object.values(await profiles()).flatMap((p) => (Array.isArray(p.people) ? p.people : []).map((x) => (x && typeof x.calendar === 'string' ? x.calendar.trim().toLowerCase() : null)).filter(Boolean)))];
 const gcalIds = new Map(config.ical.filter((c) => peopleNames.includes(c.name.toLowerCase())).map((c) => [c.name, googleCalendarId(c.url)]).filter(([, id]) => id));
 const gcal = config.ical.length && config.google ? createGcal(config.google) : null;
 const events = !config.ical.length ? createMockEvents(mock.calendar, [...new Set(mock.calendar.events.map((e) => e.calendarName))].filter((n) => peopleNames.includes(n.toLowerCase())))
