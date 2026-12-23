@@ -93,6 +93,16 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
     if (!has(r, id)) throw notFound();
   }
 
+  // A new date for a to-do. A plain due_date ends a repeating task's repeat, so that one is sent back with its rule (and time of day):
+  // only this occurrence moves (checked against a real account). Read fresh: the rule may just have changed on a phone.
+  async function setDue(id, day) {
+    const { due } = await td.task(id);
+    if (!due || !due.is_recurring) return td.update(id, { due_date: day });
+    // shortcut: a fixed-timezone time moves by whole UTC days, so across a clock change this one occurrence is an hour off
+    const at = addKey(due.date.slice(0, 10), Math.round((Date.parse(day) - Date.parse(dueKey(due.date))) / 864e5)) + due.date.slice(10);
+    return td.update(id, { due_string: due.string, due_lang: due.lang, [at.length > 10 ? 'due_datetime' : 'due_date']: at });
+  }
+
   return {
     names,
     status: () => status,
@@ -158,7 +168,7 @@ export function createTodoistLists(td, projects, now = Date.now, limitsIn = {}) 
       // Several Todoist calls, so it can fail halfway (content saved, move failed). Whatever happened, the next read must come from Todoist.
       try {
         if ('content' in p) await td.update(id, { content: p.content });
-        if ('due' in p) await (p.due ? td.update(id, { due_date: p.due }) : td.clearDue(id));
+        if ('due' in p) await (p.due ? setDue(id, p.due) : td.clearDue(id));
         if ('sectionId' in p) await td.move(id, p.sectionId ? { section_id: p.sectionId } : { project_id: projects[name] });
       } finally { caches[name].reset(); }
       return { id, ...p };
