@@ -1,7 +1,7 @@
-import { h, toast, fmtTime, evStartKey, evEndKey, longDate, monthDay, keyOf, addKey, minutesOf, wallTime, parts, DAYS, dow } from '../util.js';
+import { h, toast, fmtTime, evStartKey, evEndKey, longDate, monthDay, keyOf, addKey, minutesOf, wallTime, parts, DAYS, dow, MONTHS_LONG } from '../util.js';
 import { S, now, rename, setDue, setSection, remove, find, findOrGone, setDinner, saveEvent, removeEvent } from '../store.js';
 import { N, go, openSheet, closeSheet } from '../nav.js';
-import { ico, chip, dueLabel, problems } from './shared.js';
+import { ico, chip, dueLabel, problems, roundBtn } from './shared.js';
 import { isGame, people } from '../theme.js';
 
 const closeBtn = () => h('button', { class: 'btn act pri', type: 'button', style: 'width:100%', onclick: closeSheet }, 'Close');
@@ -179,6 +179,31 @@ export function dinnerSheet(k, draft, back) {
   scrim = openSheet(build());
 }
 
+// A to-do's due date further out than the chips: a month at a time, from this month on (a past day can't be picked). done(day) or cancel().
+export function pickDaySheet(cur, done, cancel) {
+  const today = keyOf(now());
+  let sel = cur, m = (cur && cur > today ? cur : today).slice(0, 7), scrim;
+  const build = () => {
+    const y = +m.slice(0, 4), mo = +m.slice(5, 7), first = m + '-01';
+    const step = (n) => () => { m = new Date(Date.UTC(y, mo - 1 + n, 1)).toISOString().slice(0, 7); redrawIn(scrim, build); };
+    const cells = DAYS.map((d) => h('div', { class: 'dow', 'aria-hidden': 'true' }, d[0]));
+    for (let i = 0; i < dow(first); i++) cells.push(h('div'));
+    for (let d = 1, n = new Date(Date.UTC(y, mo, 0)).getUTCDate(); d <= n; d++) {
+      const k = addKey(first, d - 1);
+      cells.push(h('button', { class: 'btn' + (k === sel ? ' sel' : ''), type: 'button', disabled: k < today, 'aria-label': longDate(k), 'aria-pressed': String(k === sel), onclick: () => { sel = k; redrawIn(scrim, build); } }, String(d)));
+    }
+    return h('div', { class: 'sheet' },
+      h('div', { class: 'hs' }, h('h2', { class: 'grow' }, MONTHS_LONG[mo - 1] + ' ' + y),
+        m > today.slice(0, 7) ? roundBtn('left', 'Previous month', step(-1)) : h('div', { style: 'width:56px' }), roundBtn('right', 'Next month', step(1))),
+      h('div', { class: 'pickgrid' }, cells),
+      h('div', { class: 'hs', style: 'margin-top:16px;--g:16px' }, h('div', { class: 'grow' }),
+        h('button', { class: 'btn act sec', type: 'button', onclick: cancel }, 'Cancel'),
+        h('button', { class: 'btn act pri', type: 'button', onclick: () => (sel ? done(sel) : cancel()) }, 'Done')));
+  };
+  scrim = openSheet(build());
+}
+export const pickDayBtn = (onclick) => h('button', { class: 'btn chip2', type: 'button', onclick }, ico('cal', 24, 2.2), 'Pick a day\u2026');
+
 // Rename / delete (and due date for to-dos). `draft` carries edits across a trip to the keyboard.
 export function editSheet(list, id, draft) {
   const item = findOrGone(list, id, 'edit that item');
@@ -195,7 +220,7 @@ export function editSheet(list, id, draft) {
   function build() {
     const today = keyOf(now());
     const opts = [null, today, addKey(today, 1), addKey(today, 2), addKey(today, 3)];
-    if (item.due && opts.indexOf(item.due) < 0) opts.splice(1, 0, item.due);
+    [item.due, d.due].forEach((x) => { if (x && opts.indexOf(x) < 0) opts.splice(1, 0, x); }); // its own date and a picked one get a chip too
     const back = { view: N.view, params: N.params };
     const openKeyboard = () => go('keyboard', {
       title: 'Rename', text: d.name, goLabel: 'Done',
@@ -209,7 +234,8 @@ export function editSheet(list, id, draft) {
         h('div', { class: 'lab2' }, 'Name'),
         h('button', { class: 'btn input', type: 'button', style: 'width:100%', onclick: openKeyboard }, d.name),
         todo && h('div', { class: 'lab2' }, 'Due'),
-        todo && h('div', { class: 'wrap' }, opts.map((o) => chip(o === d.due, o ? dueLabel(o)[0] : 'None', () => { d.due = o; redraw(); }))),
+        todo && h('div', { class: 'wrap' }, opts.map((o) => chip(o === d.due, o ? dueLabel(o)[0] : 'None', () => { d.due = o; redraw(); })),
+          pickDayBtn(() => pickDaySheet(d.due, (k) => editSheet(list, id, { ...d, due: k }), () => editSheet(list, id, d)))),
         secs.length > 0 && h('div', { class: 'lab2' }, 'Store'),
         secs.length > 0 && h('div', { class: 'wrap' }, secs.concat([{ id: null, name: 'Other' }]).map((s) => chip(s.id === d.sectionId, s.name, () => { d.sectionId = s.id; redraw(); })))),
       h('div', { class: 'hs', style: 'margin-top:16px' },

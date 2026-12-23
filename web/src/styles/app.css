@@ -294,3 +294,8 @@ svg { flex: none; }
 .adrow.pp { border-left: 4px solid var(--pc); padding-left: 12px; box-sizing: border-box; }
 .adrow.pm { background: var(--st) no-repeat; padding-left: calc(var(--sw) + 12px); box-sizing: border-box; }
 .btn:focus-visible { outline: 3px solid var(--ac); outline-offset: 2px; } /* a plugged-in keyboard or switch shows where it is; old Chrome skips the rule */
+.pickgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.pickgrid .btn { display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 14px; font-size: 22px; background: var(--alt); }
+.pickgrid .btn.sel { background: var(--ac); color: var(--on); font-weight: 700; }
+.pickgrid .btn:disabled { background: none; color: var(--mu); }
+.pickgrid .dow { text-align: center; font-size: 16px; color: var(--mu); }
