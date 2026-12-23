@@ -3,7 +3,7 @@ import '@fontsource/dm-sans/latin-500.css';
 import '@fontsource/dm-sans/latin-700.css';
 import './styles/app.css';
 import { h, keyOf, clockParts, parts } from './util.js';
-import { shouldReload, healthRetryMs, idleLimitMs } from './reload.js';
+import { shouldReload, healthRetryMs, idleLimitMs, reloadWhenUp } from './reload.js';
 import { req, report } from './api.js';
 import { S, now, init, refresh, refreshSoon, subscribe } from './store.js';
 import { N, go, closeSheet } from './nav.js';
@@ -43,7 +43,7 @@ function fatal(text, afterMs) {
   stage.style.color = '#E9F0F4';
   app.innerHTML = '';
   app.appendChild(h('div', { style: 'padding:48px;font-size:32px;line-height:1.4' }, text));
-  setTimeout(() => location.reload(), afterMs);
+  reloadWhenUp(() => req('GET', '/api/health', null, 5000), () => location.reload(), afterMs);
 }
 
 const VIEWS = { home: () => home(dark), night, month, forecast, list, keyboard, day };

@@ -14,3 +14,6 @@ export const idleLimitMs = (view, baseMs) => (view === 'keyboard' ? 3 : 1) * bas
 // After a failed /api/health check, wait before asking again: 1 min, then 2, 4, 8, then every 10. Retrying every tick would pile up
 // stalled connections if the server accepts but never answers (the browser only has a handful per host).
 export const healthRetryMs = (fails) => Math.min(60e3 * Math.pow(2, fails - 1), 600e3);
+
+// The error screens reload only once the server answers, asking every `ms`: a reload while it is down lands on the browser's error page.
+export const reloadWhenUp = (ping, reload, ms) => setTimeout(() => ping().then(reload, () => reloadWhenUp(ping, reload, ms)), ms);

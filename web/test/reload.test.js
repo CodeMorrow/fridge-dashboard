@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shouldReload, healthRetryMs, idleLimitMs } from '../src/reload.js';
+import { shouldReload, healthRetryMs, idleLimitMs, reloadWhenUp } from '../src/reload.js';
 
 // nav/store mirror the page's N and S: these tests read the same fields the page passes in.
 const base = { upMs: 20 * 3600e3, hour: 3, idleMs: 120_000, baseIdleMs: 60_000, nav: { view: 'home', sheetEl: null, touching: false }, store: { offline: false } };
@@ -43,4 +43,11 @@ test('a missed 3 AM reload is retried at 4 and 5; after 30 h up it happens at th
   assert.equal(shouldReload({ ...base, hour: 5, upMs: 3 * 3600e3 }), false); // reloaded at 3: not again at 5
   assert.equal(shouldReload({ ...base, hour: 14, upMs: 30 * 3600e3, idleMs: 20_000 }), false); // still never while in use
   assert.equal(shouldReload({ ...base, hour: 14, upMs: 30 * 3600e3, store: { offline: true } }), false);
+});
+
+test('reloadWhenUp: no reload while the server does not answer, one once it does', async () => {
+  let pings = 0, reloads = 0;
+  await new Promise((done) => reloadWhenUp(() => (++pings < 3 ? Promise.reject(new Error('down')) : Promise.resolve()), () => { reloads++; done(); }, 5));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual([pings, reloads], [3, 1]);
 });
