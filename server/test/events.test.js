@@ -41,7 +41,9 @@ function fakeGoogle() {
       const os = u.searchParams.get('originalStart');
       const at = os.length === 10 ? os.replace(/-/g, '') : new Date(os).toISOString().replace(/[-:]|\.000/g, '');
       let i = f.events.find((x) => x.id === `${id}_${at}`);
-      if (!i) f.events.push(i = { id: `${id}_${at}`, cal, iCalUID: e.iCalUID, recurringEventId: id, summary: e.summary });
+      if (!i) f.events.push(i = { id: `${id}_${at}`, cal, iCalUID: e.iCalUID, recurringEventId: id, summary: e.summary, ...(os.length === 10
+        ? { start: { date: os }, end: { date: new Date(Date.parse(os) + Date.parse(e.end.date) - Date.parse(e.start.date)).toISOString().slice(0, 10) } }
+        : { start: { dateTime: os }, end: { dateTime: new Date(Date.parse(os) + Date.parse(e.end.dateTime) - Date.parse(e.start.dateTime)).toISOString() } }) });
       return json(200, { items: i.status === 'cancelled' ? [] : [i] });
     }
     if (m[3] === '/move') { e.cal = u.searchParams.get('destination'); return json(200, e); }
@@ -136,6 +138,91 @@ test('repeating "all" with the same time of day and length sends only the title 
   assert.equal(f.patches.at(-1).end.dateTime, '2026-09-01T23:45:00.000Z');
   await store.update(ref, { calendar: 'Family', title: 'Soccer!', allDay: true, start: '2026-10-20', end: '2026-10-21' }, 'all'); // timed -> all day: times go
   assert.equal(f.patches.at(-1).start.date, '2026-09-01');
+});
+
+// One day of the series moved by itself on a phone: Tue Oct 20 from 17:30-18:30 to 19:00-20:00 CDT.
+const REF = { calendar: 'Family', uid: 'wk@google.com', rid: '2026-10-20T22:30:00.000Z' };
+const movedDay = (f, x) => f.events.push({ id: 'wk_20261020T223000Z', cal: CAL, iCalUID: 'wk@google.com', recurringEventId: 'wk', summary: 'Soccer', start: { dateTime: '2026-10-20T19:00:00-05:00' }, end: { dateTime: '2026-10-20T20:00:00-05:00' }, ...x });
+
+test('repeating "all" from a day moved by itself: a new title leaves the series\' times alone; a new time still reaches every day', async () => {
+  const { f, store } = setup();
+  movedDay(f);
+  const undo = await store.update(REF, timed('2026-10-21T00:00:00.000Z', '2026-10-21T01:00:00.000Z', { title: 'Soccer!' }), 'all');
+  assert.deepEqual(f.patches, [{ summary: 'Soccer!' }]);
+  await undo();
+  assert.deepEqual(f.patches.at(-1), { summary: 'Soccer' }, 'the undo sends no times either');
+  await store.update(REF, timed('2026-10-21T00:15:00.000Z', '2026-10-21T01:15:00.000Z'), 'all'); // 19:15
+  assert.deepEqual([f.patches.at(-1).start.dateTime, f.patches.at(-1).end.dateTime], ['2026-09-02T00:15:00.000Z', '2026-09-02T01:15:00.000Z']);
+  // back to the series' own time: new for this day, so it is sent (Google then puts this day back too)
+  f.events.find((e) => e.id === 'wk').start.dateTime = '2026-09-01T22:30:00Z';
+  await store.update(REF, timed('2026-10-20T22:30:00.000Z', '2026-10-20T23:30:00.000Z'), 'all');
+  assert.equal(f.patches.at(-1).start.dateTime, '2026-09-01T22:30:00.000Z');
+  // a later start only
+  await store.update(REF, timed('2026-10-21T00:15:00.000Z', '2026-10-21T01:00:00.000Z'), 'all');
+  assert.equal(f.patches.at(-1).start.dateTime, '2026-09-02T00:15:00.000Z');
+  // same start, other length; then the same clock times, a day longer
+  await store.update(REF, timed('2026-10-21T00:00:00.000Z', '2026-10-21T01:15:00.000Z'), 'all');
+  assert.equal(f.patches.at(-1).end.dateTime, '2026-09-02T01:15:00.000Z');
+  await store.update(REF, timed('2026-10-21T00:00:00.000Z', '2026-10-22T01:00:00.000Z'), 'all');
+  assert.equal(f.patches.at(-1).end.dateTime, '2026-09-03T01:00:00.000Z');
+});
+
+test('repeating "all", all-day series: the length is compared with the tapped day\'s own', async () => {
+  const { f, store } = setup();
+  f.events.push(
+    { id: 'ad', cal: CAL, iCalUID: 'ad@google.com', summary: 'Camp', recurrence: ['RRULE:FREQ=WEEKLY'], start: { date: '2026-09-01' }, end: { date: '2026-09-02' } },
+    { id: 'ad_20261020', cal: CAL, iCalUID: 'ad@google.com', recurringEventId: 'ad', summary: 'Camp', start: { date: '2026-10-20' }, end: { date: '2026-10-23' } }, // 3 days, this one only
+  );
+  const ref = { calendar: 'Family', uid: 'ad@google.com', rid: '2026-10-20' }, v = { calendar: 'Family', title: 'Camp!', allDay: true, start: '2026-10-20' };
+  await store.update(ref, { ...v, end: '2026-10-23' }, 'all');
+  assert.deepEqual(f.patches, [{ summary: 'Camp!' }]);
+  await store.update({ ...ref, rid: '2026-10-27' }, { ...v, start: '2026-10-27', end: '2026-10-28' }, 'all'); // a day never changed by itself
+  assert.deepEqual(f.patches.at(-1), { summary: 'Camp!' });
+  await store.update(ref, { ...v, end: '2026-10-22' }, 'all');
+  assert.deepEqual([f.patches.at(-1).start.date, f.patches.at(-1).end.date], ['2026-09-01', '2026-09-03']);
+});
+
+test('repeating "all" after a DST change, and across one: the same wall-clock times send only the title', async () => {
+  const { f, store } = setup();
+  await store.update({ ...REF, rid: '2026-11-03T23:30:00.000Z' }, timed('2026-11-03T23:30:00.000Z', '2026-11-04T00:30:00.000Z'), 'all'); // 17:30 CST, series made in CDT
+  assert.deepEqual(f.patches.at(-1), { summary: 'Haircut' });
+  // Nov 1: 1:30 AM comes twice. The page can only name the first (CDT); Google has the second (CST).
+  f.events.push({ id: 'wk_20261101T073000Z', cal: CAL, iCalUID: 'wk@google.com', recurringEventId: 'wk', start: { dateTime: '2026-11-01T01:30:00-06:00' }, end: { dateTime: '2026-11-01T03:00:00-06:00' } });
+  await store.update({ ...REF, rid: '2026-11-01T07:30:00.000Z' }, timed('2026-11-01T06:30:00.000Z', '2026-11-01T09:00:00.000Z'), 'all');
+  assert.deepEqual(f.patches.at(-1), { summary: 'Haircut' });
+});
+
+test('repeating "all": a 24-hour day made all day is a change, though midnight UTC reads as its 7 PM', async () => {
+  const { f, store } = setup();
+  movedDay(f, { end: { dateTime: '2026-10-21T19:00:00-05:00' } });
+  await store.update(REF, { calendar: 'Family', title: 'Camp', allDay: true, start: '2026-10-20', end: '2026-10-21' }, 'all');
+  assert.equal(f.patches.at(-1).start.date, '2026-09-01');
+});
+
+test('repeating "all" when the tapped day no longer exists (an earlier try moved the series): compared with the series, not a 404', async () => {
+  const { f, store } = setup();
+  movedDay(f, { status: 'cancelled' });
+  await store.update(REF, timed('2026-10-20T22:30:00.000Z', '2026-10-20T23:30:00.000Z'), 'all');
+  assert.deepEqual(f.patches.at(-1), { summary: 'Haircut' });
+  await store.update(REF, timed('2026-10-20T23:00:00.000Z', '2026-10-21T00:00:00.000Z'), 'all');
+  assert.equal(f.patches.at(-1).start.dateTime, '2026-09-01T23:00:00.000Z');
+});
+
+test('repeating "all" on a shared event: no copy gets times for a new title, and a failed second copy puts back only the title', async () => {
+  const { f, store } = setup();
+  movedDay(f);
+  const john = { cal: 'john@example.com', iCalUID: 'jw@google.com' }; // John's own series starts at another time; this day matches Family's, so they show as one
+  f.events.push(
+    { ...john, id: 'jw', summary: 'Soccer', recurrence: ['RRULE:FREQ=WEEKLY'], start: { dateTime: '2026-09-08T21:00:00Z' }, end: { dateTime: '2026-09-08T22:00:00Z' } },
+    { ...john, id: 'jw_20261020T210000Z', recurringEventId: 'jw', summary: 'Soccer', start: { dateTime: '2026-10-21T00:00:00Z' }, end: { dateTime: '2026-10-21T01:00:00Z' } },
+  );
+  const refs = [REF, { calendar: 'John', uid: 'jw@google.com', rid: '2026-10-20T21:00:00.000Z' }];
+  const v = timed('2026-10-21T00:00:00.000Z', '2026-10-21T01:00:00.000Z', { title: 'Soccer!' });
+  await updateCopies(store, refs, v, 'all');
+  assert.deepEqual(f.patches, [{ summary: 'Soccer!' }, { summary: 'Soccer!' }]);
+  f.events.find((e) => e.id === 'jw').status = 'cancelled';
+  await assert.rejects(updateCopies(store, refs, { ...v, title: 'Soccer 2' }, 'all'), { status: 404 });
+  assert.deepEqual(f.patches.slice(2), [{ summary: 'Soccer 2' }, { summary: 'Soccer!' }]);
 });
 
 test('add: a lost reply is tried again with the same id; Google already has it (409), so one copy, no error', async () => {
