@@ -724,8 +724,10 @@ test('foldShared: one event on two or three people\'s calendars shows once and l
   const [m] = foldShared([ev('a', 'Family', { notes: 'Bring forms' }), ev('b', 'John', { location: 'Example Dental', notes: '#countdown' })]);
   assert.deepEqual([m.location, m.notes], ['Example Dental', 'Bring forms\n\n#countdown']); // nothing from the second copy is lost
   // a view-only feed listed first: the person's copy is the one an edit names, and the other stays listed
-  const [p] = foldShared([ev('s', 'School', { uid: 'u1' }), ev('j', 'John', { uid: 'u2' })], new Set(['john']));
-  assert.deepEqual([p.calendarName, p.uid, p.id, p.calendars, p.also], ['John', 'u2', 'j', ['School', 'John'], [{ calendar: 'School', uid: 'u1', rid: null }]]);
+  const copies = [ev('s', 'School', { uid: 'u1', rid: 'r1' }), ev('j', 'John', { uid: 'u2', rid: 'r2' })];
+  const [p] = foldShared(copies, new Set(['john']));
+  assert.deepEqual([p.calendarName, p.uid, p.id, p.calendars, p.also], ['John', 'u2', 'j', ['School', 'John'], [{ calendar: 'School', uid: 'u1', rid: 'r1' }]]);
+  assert.equal(p.rid, 'r2');
 });
 
 test('weather: Open-Meteo gets the coordinates to 2 decimals (about 1 km), not the house\'s exact spot', async () => {
@@ -743,4 +745,10 @@ test('expansion stops a day past the window: an hourly series in a 39-day window
     assert.ok(evs.length >= 900 && evs.length < 1000, String(evs.length));
     assert.deepEqual(seen.filter((m) => /more than 1000/.test(m)), []);
   } finally { console.warn = quiet; }
+});
+
+test('data: the sample path hands the editable names to the fold', async () => {
+  const at = { start: '2026-10-22T18:00:00.000Z', end: '2026-10-22T19:00:00.000Z', allDay: false, title: 'Dentist' };
+  const data = createData({ weatherLive: false, ical: [], people: new Set(['john']) }, { weather: {}, calendar: { events: [{ ...at, id: 's', calendarName: 'School' }, { ...at, id: 'j', calendarName: 'John' }] } });
+  assert.equal((await data.events('2026-10-22', '2026-10-22')).value[0].calendarName, 'John');
 });
