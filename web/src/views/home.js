@@ -104,7 +104,7 @@ export function home(dark) {
       h('div', { class: 'grow hs', style: 'overflow:hidden;margin-left:16px' }, problemsPill(), chips()), // the alert first: when the slot is too narrow, a countdown or next-up chip is what gets cut
       pill('cal', 'Month', () => go('month')),
       pill('cloud', '10-day', () => go('forecast')),
-      roundBtn(dark ? 'sun' : 'moon', dark ? 'Switch to light theme' : 'Night mode', () => N.toggleTheme()),
+      roundBtn(dark ? 'sun' : 'moon', dark ? 'Switch to light theme' : 'Switch to dark theme', () => N.toggleTheme()),
       clock()),
     h('div', { class: 'week' }, days.map((k, i) => dayCard(k, i, w[k], gm[k] || [], byDay[k] || [], kick))),
     h('div', { class: 'lists' }, listCard('groceries', 'Groceries'), listCard('todos', 'To do')),
