@@ -184,12 +184,15 @@ async function boot() {
     if (sh === 'edit') editSheet(lname, S.st.lists[lname].items[2].id);
   } catch (e) { report('boot failed', e); fatal('Something went wrong. Reloading…', 15000); return; }
   window.addEventListener('resize', fit);
+  const up = () => { N.lastTouch = Date.now(); N.touching = false; };
   ['touchstart', 'mousedown', 'click'].forEach((t) => document.addEventListener(t, (e) => {
     N.lastTouch = Date.now(); N.touching = t !== 'click';
+    // a redraw can take the touched element off the page; its touchend then goes to it alone, never to the document (adding `up` again is a no-op)
+    if (t === 'touchstart') ['touchend', 'touchcancel'].forEach((x) => e.target.addEventListener(x, up));
     const p = e.changedTouches ? e.changedTouches[0] : e; // where a sheet opened by this tap grows from: the finger that just came down, not one already resting
     if (p && p.clientX != null && t !== 'click') { N.tapX = p.clientX; N.tapY = p.clientY; N.tapAt = Date.now(); }
   }, true));
-  ['touchend', 'touchcancel', 'mouseup'].forEach((t) => document.addEventListener(t, () => { N.lastTouch = Date.now(); N.touching = false; }, true)); // a finger held down is "in use", however long
+  ['touchend', 'touchcancel', 'mouseup'].forEach((t) => document.addEventListener(t, up, true)); // a finger held down is "in use", however long
   subscribe(onChange);
   setInterval(() => { try { tick(); } catch (e) { report('tick failed', e); } }, 1000);
   setInterval(() => { refresh().catch((e) => report('refresh failed', e)); }, 60000);

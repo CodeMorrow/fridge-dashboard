@@ -53,6 +53,17 @@ test('add: the row shows at once with a temporary id, then takes the real one', 
   await p;
   assert.equal(items()[2].id, 'real1');
   assert.equal(items()[2].sectionId, 's1');
+  assert.equal(kinds[kinds.length - 1], 'bg'); // the reply can land under a finger: that redraw waits for it
+});
+
+test('a failed add takes its row off the screen at once, with the toast', async () => {
+  const kinds = [];
+  fail = 'POST';
+  const p = addItem('groceries', 'Bread', null);
+  subscribe((k) => kinds.push(k + items().length)); // from here on: only what the reply causes
+  await p;
+  assert.equal(kinds[0], 'local2');
+  assert.match(toasts[0], /^Couldn't add Bread/);
 });
 
 test("a read outlasts the server's own wait for a slow source, or the page says Offline while the server is about to answer", async () => {
