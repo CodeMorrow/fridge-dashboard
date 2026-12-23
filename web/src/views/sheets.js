@@ -10,6 +10,11 @@ const kv = (k, v) => v && h('div', { class: 'kv' }, h('b', null, k), v);
 const personOf = (name) => people().filter((p) => p.calendar.toLowerCase() === String(name || '').toLowerCase())[0];
 // Only people's own calendars change on the frame, never a team schedule. A shared (folded) event changes every copy (server `also`).
 const editable = (e) => !isGame(e) && !!e.uid && !!personOf(e.calendarName);
+// "John's calendar", "Family's and John's calendars": everywhere an edit or delete of this event reaches.
+const whose = (ev) => {
+  const n = (ev.calendars || [ev.calendarName]).map((c) => (personOf(c) || { calendar: c }).calendar + "'s"), last = n.pop();
+  return n.length ? n.join(', ') + ' and ' + last + ' calendars' : last + ' calendar';
+};
 const shortDate = (k) => DAYS[dow(k)] + ', ' + monthDay(k);
 const ridDay = (rid) => (rid.length === 10 ? rid : keyOf(new Date(rid)));
 // A repeating event: what the server accepts. One instance can't move to another person, and the whole series keeps its weekday,
@@ -59,9 +64,9 @@ const onScreen = (arrays) => [S.st.calendar.events].concat(arrays ? arrays() : [
 // Confirm, then delete with an Undo toast. `arrays()`: the event lists on screen now, so the event leaves them at once.
 function confirmDelete(ev, done, cancel, arrays) {
   const del = (scope) => { removeEvent(ev, scope, onScreen(arrays)); done(); };
-  if (!ev.rid) return askSheet('Delete ' + ev.title + '?', shortDate(evStartKey(ev)) + (ev.allDay ? '' : ' · ' + fmtTime(new Date(ev.start))) + ' · ' + personOf(ev.calendarName).calendar + "'s calendar", [['Delete', 'dng', () => del(null)]], cancel);
+  if (!ev.rid) return askSheet('Delete ' + ev.title + '?', shortDate(evStartKey(ev)) + (ev.allDay ? '' : ' · ' + fmtTime(new Date(ev.start))) + ' · ' + whose(ev), [['Delete', 'dng', () => del(null)]], cancel);
   const day = 'Just ' + monthDay(evStartKey(ev));
-  askSheet('Delete ' + ev.title + '?', 'It repeats. Delete just this one, or every one?', [[day, 'dng', () => del('one')], ['All of them', 'dng', () => del('all')]], cancel);
+  askSheet('Delete ' + ev.title + '?', 'It repeats on ' + whose(ev) + '. Delete just this one, or every one?', [[day, 'dng', () => del('one')], ['All of them', 'dng', () => del('all')]], cancel);
 }
 
 // Add (ev null, on day k) or edit an event. Save and Delete go to `done` (where it all started), Cancel to `cancel`.
@@ -96,7 +101,8 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
     if (!ev.rid) return send(null);
     const c = repeatChoices(ev, d.who !== personOf(ev.calendarName).calendar, d.day);
     if (!c.one && !c.all) return toast("A repeating event can't change its day and person at once");
-    askSheet('Change ' + title, c.one && c.all ? 'It repeats. Change just this one, or every one?' : c.one ? 'It repeats. A new day changes just this one.' : 'It repeats. Another person takes every one.',
+    const on = 'It repeats on ' + whose(ev) + '. ';
+    askSheet('Change ' + title, c.one && c.all ? on + 'Change just this one, or every one?' : c.one ? on + 'A new day changes just this one.' : on + 'Another person takes every one.',
       [c.one && ['Just ' + monthDay(evStartKey(ev)), c.all ? 'sec' : 'pri', () => send('one')], c.all && ['All of them', 'pri', () => send('all')]], () => again(d),
       c.all && timeKey(d) !== d.t0 && 'A new time for all of them undoes changes made to single days, and deleted days come back.');
   };
@@ -116,6 +122,7 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
       h('div', { class: 'sbody vs', style: '--g:16px' },
         h('button', { class: 'btn input', type: 'button', style: 'width:100%;' + (d.title ? '' : 'color:var(--mu)'), onclick: openKeyboard }, d.title || 'Type a name…'),
         row('Who', ps.map((p, i) => chip(p.calendar === d.who, p.calendar, set(() => { d.who = p.calendar; }), 'border-left:6px solid var(--p' + i + ');padding-left:16px'))),
+        ev && ev.calendars && h('div', { class: 'mu', style: 'font-size:18px' }, 'Save ' + (d.who === personOf(ev.calendarName).calendar ? 'changes it on ' + whose(ev) : 'keeps it on ' + d.who + "'s calendar only") + '.'), // the chips show one person, the save reaches every copy
         row('Day', step(shortDate(d.day) + (d.allDay && d.len > 1 ? ' to ' + monthDay(addKey(d.day, d.len - 1)) : ''), d.allDay && d.len > 1 ? 280 : 180, '‹', '›', 'Day before', 'Day after',
           () => { d.day = addKey(d.day, -1); }, () => { d.day = addKey(d.day, 1); })),
         row('Starts', [d.allDay ? h('span', { style: 'width:262px;text-align:center;font-size:22px;font-weight:600' }, '–')
