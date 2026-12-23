@@ -220,7 +220,8 @@ export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs, fai
     const text = (await getText(url, 'calendar', maxBytes)).replace(/^\uFEFF/, '');
     // a web page here means the wrong link was copied (e.g. the "add calendar" link instead of the secret iCal address)
     if (!text.trimStart().startsWith('BEGIN:VCALENDAR')) throw new Error(`calendar "${name}" did not return iCal data (is ICAL_URLS the "Secret address in iCal format", ending in basic.ics?)`);
-    parseIcs(text); // reject an unreadable feed here, so the last good copy is served; expansion re-parses it in the worker
+    // reject an unreadable feed here, so the last good copy is served. In a worker (no window: parse only), as a big feed would stall requests
+    await expandBounded(text, null, null, name, { timeoutMs });
     return text;
   });
   let parsed = null, dropped = new Set();

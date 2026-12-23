@@ -753,3 +753,17 @@ test('data: the sample path hands the editable names to the fold', async () => {
   const data = createData({ weatherLive: false, ical: [], people: new Set(['john']) }, { weather: {}, calendar: { events: [{ ...at, id: 's', calendarName: 'School' }, { ...at, id: 'j', calendarName: 'John' }] } });
   assert.equal((await data.events('2026-10-22', '2026-10-22')).value[0].calendarName, 'John');
 });
+
+test('calendarSource: a feed that turns unreadable keeps serving the last good copy', async () => {
+  const real = globalThis.fetch;
+  let body = fixture('allday');
+  globalThis.fetch = async () => new Response(body);
+  try {
+    const src = calendarSource({ name: 'Family', url: 'https://x.test/a' });
+    await src('2026-10-01', '2026-10-31');
+    body = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nNO COLON HERE\r\nEND:VEVENT\r\nEND:VCALENDAR';
+    src.refresh();
+    const r = await src('2026-10-01', '2026-10-30'); // a range not read before, so only the kept feed can answer it
+    assert.deepEqual([r.events.length, r.stale], [2, true]);
+  } finally { globalThis.fetch = real; }
+});
