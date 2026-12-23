@@ -140,9 +140,10 @@ export async function addItem(list, content, sectionId, due) {
     if (i >= 0) arr.splice(i, 1); // never splice(-1): that would remove the last real row
     failedAdds.add(tmp.id);
     toast("Couldn't add " + content, retry(e, () => addItem(list, content, sectionId, due), 'list'));
+    emit('local'); // the row goes as the toast comes, not a moment later
   }
   delete tmp.pending;
-  emit('local');
+  emit('bg'); // the reply lands at any moment, maybe under a finger: a redraw then would take away the row being touched
 }
 
 async function change(list, id, patch, call) {
