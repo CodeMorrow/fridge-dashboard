@@ -188,7 +188,7 @@ svg { flex: none; }
 
 /* keyboard */
 .field { display: flex; align-items: center; height: 76px; padding: 0 24px; border-radius: 20px; background: var(--sf); border: 3px solid var(--ac); box-sizing: border-box; flex: none; }
-.field .txt { font-size: 32px; font-weight: 500; overflow: hidden; white-space: pre; }
+.field .txt { position: relative; font-size: 32px; font-weight: 500; overflow: hidden; white-space: pre; } /* relative: the caret's offsetLeft is measured in the text */
 .caret { display: inline-block; vertical-align: middle; width: 3px; height: 40px; background: var(--ac); margin: 0 1px; animation: blink 1.1s steps(1) infinite; }
 .key.space { touch-action: none; } /* the browser must not take a slide on the space bar as a scroll */
 .kbd.drag .key:not(.space) { color: transparent; }
