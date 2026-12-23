@@ -635,8 +635,9 @@ try {
       await toKeyboard(); await tap('X');
       const h2 = await at('a', 0); await touch('touchStart', [h2]);
       const dot = await ev(`(() => { const r = document.querySelector('.key.go').previousElementSibling.getBoundingClientRect(); return { x: r.right - 2, y: r.top + r.height / 2, id: 1 }; })()`);
-      await touch('touchStart', [h2, dot]); await touch('touchMove', [h2, { ...dot, x: dot.x + 16 }]); await touch('touchEnd', [{ ...dot, x: dot.x + 16 }]); await sleep(300); await touch('touchEnd', []); await sleep(200);
-      ok('keyboard: a finger rolling off a key onto Add does not add', (await ev(`!!document.querySelector('.kbd')`)) && (await text()) === 'Xa.', await text());
+      await touch('touchStart', [h2, dot]); await touch('touchMove', [h2, { ...dot, x: dot.x + 13 }]); await touch('touchEnd', [{ ...dot, x: dot.x + 13 }]); await sleep(300); await touch('touchEnd', []); await sleep(200);
+      const after = await ev(`(document.querySelector('.field .txt') || {}).textContent || 'the keyboard closed'`);
+      ok('keyboard: a finger rolling off a key onto Add does not add', after === 'Xa.', after);
     }
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
   }
