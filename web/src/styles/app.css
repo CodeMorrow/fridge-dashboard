@@ -296,8 +296,9 @@ svg { flex: none; }
 .adstrip > * + * { margin-left: 8px; } /* no flex gap: Chrome 61 ignores it */
 .adstrip .lab { width: 72px; flex: none; }
 .adc { font-weight: 600; flex: none; max-width: 420px; }
-.adc .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } /* in a span: ellipsis on the button itself is unreliable on old Chrome */
-.adc.pp::before, .adc.pm::before { content: ''; width: 14px; height: 14px; border-radius: 7px; margin-right: 10px; flex: none; }
-.adc.pp::before { background: var(--pc); }
-.adc.pm::before { width: var(--sw); border-radius: 2px; background: var(--st) no-repeat; } /* one bar per person, as on the month chips */
+.adi { display: flex; align-items: center; min-width: 0; } /* inside the button: Chrome 61 makes no flex items of a button's children (see .ci) */
+.adi .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.adc.pp .adi::before, .adc.pm .adi::before { content: ''; width: 14px; height: 14px; border-radius: 7px; margin-right: 10px; flex: none; }
+.adc.pp .adi::before { background: var(--pc); }
+.adc.pm .adi::before { width: var(--sw); border-radius: 2px; background: var(--st) no-repeat; } /* one bar per person, as on the month chips */
 .btn:focus-visible { outline: 3px solid var(--ac); outline-offset: 2px; } /* a plugged-in keyboard or switch shows where it is; old Chrome skips the rule */

@@ -199,33 +199,41 @@ try {
   await open('/?view=month');
   await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Saturday, October 17')).click()`); await wait(`(document.querySelector('h1') || {}).textContent === 'Saturday, October 17' && !!document.querySelector('.tl')`, 'Oct 17 day view');
   ok('day view: Back is the first thing in the header, then the date, then ‹ Today ›', (await ev(`[...document.querySelector('.hdr').children].slice(0, 5).map((e) => e.getAttribute('aria-label') || e.textContent.trim()).join('|')`)) === 'Back|Saturday, October 17|Previous day|Today|Next day');
-  ok('day view: all-day events are chips across the top of the timeline, with no side card', (await ev(`(() => { const s = document.querySelector('.tlc .adstrip'), c = s && s.querySelector('.adc'); return !!c && c.textContent === "Robin's birthday" && s.compareDocumentPosition(document.querySelector('.tl')) === Node.DOCUMENT_POSITION_FOLLOWING && getComputedStyle(c, '::before').width === '14px' && ![...document.querySelectorAll('.side .lab')].some((l) => l.textContent === 'All day'); })()`)));
+  ok('day view: all-day events are chips across the top of the timeline, with no side card', (await ev(`(() => { const s = document.querySelector('.tlc .adstrip'), c = s && s.querySelector('.adc'); return !!c && c.textContent === "Robin's birthday" && s.compareDocumentPosition(document.querySelector('.tl')) === Node.DOCUMENT_POSITION_FOLLOWING && getComputedStyle(c.querySelector('.adi'), '::before').width === '14px' && ![...document.querySelectorAll('.side .lab')].some((l) => l.textContent === 'All day'); })()`)));
   await ev(`document.querySelector('.adc').click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === "Robin's birthday"`, 'all-day event sheet');
   ok('day view: an all-day chip opens its event', true);
   await clickText('Close', '.sheet .act'); await wait(`!document.querySelector('.sheet')`, 'all-day sheet closed');
   await ev(`document.querySelector('.hdr .round[aria-label="Next day"]').click()`); await wait(`document.querySelector('h1').textContent === 'Sunday, October 18'`, 'Oct 18');
   ok('day view: a day with no all-day events has no strip', !(await ev(`!!document.querySelector('.adstrip')`)));
   { // a crowded day: six all-day events (one shared by two people) and two 15-minute ones. The strip stays one row and the boxes stay tap targets
-    const ad = (id, title, cal, more) => ({ id, title, start: '2026-10-27', end: '2026-10-28', allDay: true, location: '', calendarName: cal, ...more });
+    const ad = (id, title, cal, more) => ({ id, title, start: '2026-10-27', end: '2026-10-29', allDay: true, location: '', calendarName: cal, ...more });
     const tm = (id, title, a, b) => ({ id, title, start: '2026-10-27T' + a + ':00-05:00', end: '2026-10-27T' + b + ':00-05:00', allDay: false, location: '', calendarName: 'John' });
-    await patchState((body) => { body.events.push(ad('a1', 'Grandma visiting', 'John', { calendars: ['John', 'Mary'] }), ad('a2', 'Spirit week: pajama day at the elementary school, bring a stuffed animal', 'Mary'), ad('a3', 'Trash pickup moved', 'John'),
-      ad('a4', 'Library books due', 'Mary'), ad('a5', 'Half day', 'John'), ad('a6', 'Dentist reminder', 'Mary'), tm('t1', 'Call', '09:00', '09:15'), tm('t2', 'Pills', '09:30', '09:45')); }, '*api/calendar*');
+    await patchState((body) => { if (body.dinner) body.dinner.recent = ['Tacos', 'Soup']; if (!body.events) return; body.events.push(ad('a1', 'Grandma visiting', 'John', { calendars: ['John', 'Mary'] }), ad('a2', 'Spirit week: pajama day at the elementary school, bring a stuffed animal', 'Mary'), ad('a3', 'Trash pickup moved', 'John'),
+      ad('a4', 'Library books due', 'Mary'), ad('a5', 'Half day', 'John'), ad('a6', 'Dentist reminder', 'Mary'), tm('t1', 'Call', '09:00', '09:15'), tm('t2', 'Pills', '09:30', '09:45')); }, '*api/*'); // calendar reads get the events, state reads recent dinners (for the redraw below)
     await open('/?view=month');
     await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Tuesday, October 27')).click()`); await wait(`(document.querySelector('h1') || {}).textContent === 'Tuesday, October 27' && document.querySelectorAll('.adc').length === 6`, 'crowded day');
     await sleep(1000); // the day's own read (also patched) answers and redraws
     const m = JSON.parse(await ev(`JSON.stringify((() => { const s = document.querySelector('.adstrip'), t = document.querySelector('.tl').getBoundingClientRect(), c = document.querySelector('.tlc').getBoundingClientRect();
       const small = [...document.querySelectorAll('.tev, .adc')].filter((e) => e.getBoundingClientRect().height < 55.5).map((e) => e.textContent + ' ' + Math.round(e.getBoundingClientRect().height));
       const out = [...document.querySelectorAll('.tev')].filter((e) => { const r = e.getBoundingClientRect(); return r.top < t.top - 1 || r.bottom > t.bottom + 1; }).length;
-      const two = getComputedStyle(document.querySelector('.adc.pm'), '::before');
-      const one = document.querySelector('.adc.pp'), t1 = one.querySelector('.t');
+      const two = getComputedStyle(document.querySelector('.adc.pm .adi'), '::before');
+      const one = document.querySelector('.adc.pp .adi'), t1 = one.querySelector('.t');
       return { strip: s.offsetHeight, scrolls: s.scrollWidth > s.clientWidth, small, out, tlInCard: t.bottom <= c.bottom + 1, twoW: two.width, twoColors: two.backgroundImage.split('rgb(').slice(1).map((x) => x.split(')')[0]).filter((x, i, a) => a.indexOf(x) === i).length, // distinct opaque colors
-        oneDot: getComputedStyle(one, '::before').backgroundColor !== 'rgba(0, 0, 0, 0)', gapPx: getComputedStyle(document.querySelector('.adc')).marginLeft, ell: getComputedStyle(t1).textOverflow,
+        oneDot: getComputedStyle(one, '::before').backgroundColor !== 'rgba(0, 0, 0, 0)', inSpan: [...document.querySelectorAll('.adc')].every((b) => b.children.length === 1 && b.firstChild.tagName === 'SPAN' && getComputedStyle(b.firstChild).display === 'flex' && b.firstChild.firstChild.className === 't'), gapPx: getComputedStyle(document.querySelector('.adc')).marginLeft, ell: getComputedStyle(t1).textOverflow,
         longCut: [...document.querySelectorAll('.adc')].some((b) => b.offsetWidth <= 420 && b.querySelector('.t').scrollWidth > b.querySelector('.t').clientWidth) }; })())`));
-    await unpatch();
     ok('day view: many all-day events stay one row (69 px + 12 margin = day.js STRIP_PX) that scrolls sideways', m.strip === 69 && m.scrolls, JSON.stringify(m));
     ok('day view: with the all-day strip, short events and chips are still tap targets (56 px) and inside the timeline', m.small.length === 0 && m.out === 0 && m.tlInCard, JSON.stringify(m));
-    ok('day view: a shared all-day event shows one bar per person (2 people: 11 px, two colors), a single person\'s chip a dot in their color', m.twoW === '11px' && m.twoColors >= 2 && m.oneDot, JSON.stringify(m));
+    ok('day view: a shared all-day event shows one bar per person (2 people: 11 px, two colors), a single person\'s chip a dot in their color', m.twoW === '11px' && m.twoColors >= 2 && m.oneDot && m.inSpan, JSON.stringify(m)); // inSpan: the dot and the "…" need a flex span, not the button (Chrome 61)
     ok('day view: chips are spaced by margin (Chrome 61 has no flex gap), a long title is cut with "…" at 420 px', m.gapPx === '8px' && m.ell === 'ellipsis' && m.longCut, JSON.stringify(m));
+    await ev(`document.querySelector('.adstrip').scrollLeft = 300`);
+    await ev(`document.querySelector('.side .pillb').click()`); await wait(`!!document.querySelector('.sheet .chip2')`, 'dinner sheet');
+    await ev(`[...document.querySelectorAll('.sheet .chip2')].find((c) => !c.classList.contains('sel')).click()`);
+    const rDin = await ev(`[...document.querySelectorAll('.sheet .act')].find((b) => b.textContent === 'Save').click(), +document.getElementById('stage').dataset.read`);
+    await drawnAfter(rDin);
+    ok('day view: a redraw after a change keeps the swiped all-day strip where it was', (await ev(`!!document.querySelector('.side .v') && document.querySelector('.adstrip').scrollLeft`)) === 300);
+    await ev(`document.querySelector('.hdr .round[aria-label="Next day"]').click()`); await wait(`document.querySelector('h1').textContent === 'Wednesday, October 28' && document.querySelectorAll('.adc').length >= 5`, 'Oct 28');
+    ok('day view: the next day\'s strip starts at its first chip', (await ev(`document.querySelector('.adstrip').scrollLeft`)) === 0);
+    await unpatch();
   }
   await open('/');
   await ev(`document.querySelectorAll('.day .hd')[1].click()`); await wait(`!!document.querySelector('.tl')`, 'card header opens the day');
