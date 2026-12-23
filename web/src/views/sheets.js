@@ -96,7 +96,8 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
     const body = Object.assign({ calendar: d.who, title }, d.allDay ? { allDay: true, start: d.day, end: addKey(d.day, d.len) }
       : { allDay: false, start: wallTime(d.day, d.s).toISOString(), end: wallTime(d.day, d.e).toISOString() });
     if (!ev) { saveEvent('POST', body, onScreen(arrays)); return done(); }
-    const send = (scope) => { saveEvent('PATCH', Object.assign(body, { calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, to: d.who, scope, also: ev.also }), onScreen(arrays), ev); done(); };
+    // the name goes only if it changed: the one shown may not be the real one ("(No title)" stands for none, a very long one is cut)
+    const send = (scope) => { saveEvent('PATCH', Object.assign(body, { title: title === ev.title.trim() ? undefined : title, calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, to: d.who, scope, also: ev.also }), onScreen(arrays), ev); done(); };
     if (!ev.rid) return send(null);
     const c = repeatChoices(ev, d.who !== personOf(ev.calendarName).calendar, d.day);
     if (!c.one && !c.all) return toast("A repeating event can't change its day and person at once");

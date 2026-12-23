@@ -22,6 +22,7 @@ globalThis.fetch = async (url, init = {}) => {
   return new Response(fail ? '{"error":"nope"}' : '{"ok":true}', { status: fail ? (fail === true ? 500 : fail) : 200 });
 };
 const titles = (a) => a.map((e) => e.title + ' ' + e.start.slice(11, 16)).sort();
+const noTitle = { calendar: 'Family', uid: 'u1', rid: null, to: 'Family', scope: null, allDay: false, start: T('14:00'), end: T('15:00') };
 const add = { calendar: 'Family', title: 'Piano', allDay: false, start: T('16:00'), end: T('17:00') };
 
 test('add: on screen at once (state and the month list), pulsing; kept until the feed has it, then the feed copy alone', async () => {
@@ -278,4 +279,10 @@ test('a day read that lands during the Undo wait does not bring the deleted even
   await p;
   assert.deepEqual(sent, []); // Undo: nothing sent
   assert.deepEqual(titles(await calendar('2026-10-22', '2026-10-22')), ['Dentist 12:15']); // and a later read shows it again
+});
+
+test('an edit that leaves the name alone keeps showing it, in the event and in the message', async () => {
+  await saveEvent('PATCH', noTitle, [], dentist);
+  assert.deepEqual(titles(S.st.calendar.events), ['Dentist 14:00']);
+  assert.ok(toasts.includes('Saved Dentist'), toasts.join());
 });

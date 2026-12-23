@@ -90,6 +90,18 @@ test('one-off: edit patches it (switching to all day clears the time), moves it 
   await assert.rejects(store.remove({ ...ref, calendar: 'John' }, null), { status: 404 });
 });
 
+test('an edit without a title leaves the name alone, on Google and on sample events', async () => {
+  const { f, store } = setup();
+  delete f.events[0].summary; // an untitled event
+  const { title, ...v } = timed('2026-10-22T17:00:00.000Z', '2026-10-22T18:00:00.000Z');
+  await store.update({ calendar: 'Family', uid: 'one@google.com', rid: null }, v, null);
+  assert.equal('summary' in f.patches[0], false);
+  assert.equal(f.events[0].start.dateTime, '2026-10-22T17:00:00.000Z');
+  const cal = { events: [{ id: 'e1', title: 'Dentist', calendarName: 'Family' }] };
+  await createMockEvents(cal, ['Family']).update({ calendar: 'Family', uid: 'e1' }, v);
+  assert.deepEqual([cal.events[0].title, cal.events[0].start], ['Dentist', '2026-10-22T17:00:00.000Z']);
+});
+
 test('repeating: "one" changes or deletes that instance by its first start; a moved instance is found by rid, not its new time', async () => {
   const { f, store } = setup();
   const ref = { calendar: 'Family', uid: 'wk@google.com', rid: '2026-09-22T22:30:00.000Z' };
