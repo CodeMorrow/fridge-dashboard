@@ -724,20 +724,26 @@ try {
     const openDentist = async () => { await open('/?view=home'); await ev(`[...document.querySelectorAll('.evb')].find((b) => b.textContent.includes('Dentist')).click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Dentist'`, 'dentist sheet'); };
     const askDelete = async () => { await clickText('Delete', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Delete Dentist?'`, 'delete question'); };
     await openDentist(); await askDelete();
-    ok('shared event: the delete question names every calendar', (await sheetText()).includes("John's and Family's calendars"), await sheetText());
+    ok('shared event: the delete question names every calendar', (await sheetText()).includes("Family's and John's calendars"), await sheetText());
     await clickText('Cancel', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Dentist'`, 'dentist sheet again');
     await clickText('Edit', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit event'`, 'dentist form');
-    ok('shared event: the edit sheet names every calendar, and fits', (await sheetText()).includes("Save changes it on John's and Family's calendars.") && (await ev(`(() => { const b = document.querySelector('.sheet .sbody'); return b.scrollHeight <= b.clientHeight + 1; })()`)), await sheetText());
-    await clickText('Mary', '.sheet .chip2'); await wait(`document.querySelector('.sheet').textContent.includes("Save keeps it on Mary's calendar only.")`, 'moved note').catch(() => 0);
-    ok('shared event: picking another person says the other copies go', (await sheetText()).includes("Save keeps it on Mary's calendar only."), await sheetText());
+    ok('shared event: the edit sheet names every calendar, and fits', (await sheetText()).includes("Save changes it on Family's and John's calendars.") && (await ev(`(() => { const b = document.querySelector('.sheet .sbody'); return b.scrollHeight <= b.clientHeight + 1; })()`)), await sheetText());
+    await clickText('Mary', '.sheet .chip2'); await wait(`document.querySelector('.sheet').textContent.includes("Mary's calendar and")`, 'moved note').catch(() => 0);
+    ok('shared event: picking another person says which copies go', (await sheetText()).includes("Save puts it on Mary's calendar and takes it off Family's and John's."), await sheetText());
+    await clickText('Family', '.sheet .chip2'); await wait(`document.querySelector('.sheet').textContent.includes("Family's calendar and")`, 'kept copy note').catch(() => 0);
+    ok('shared event: picking a person who already has a copy says only the others go', (await sheetText()).includes("Save puts it on Family's calendar and takes it off John's."), await sheetText());
     await clickText('Cancel', '.sheet .act');
     await patchState((b) => { b.calendar.events.filter((e) => e.title === 'Dentist').forEach((e) => { e.rid = e.start; }); });
     await openDentist(); await askDelete();
-    ok('shared event: the question for a repeating one names every calendar', (await sheetText()).includes("It repeats on John's and Family's calendars. Delete just this one, or every one?"), await sheetText());
+    ok('shared event: the question for a repeating one names every calendar', (await sheetText()).includes("It repeats on Family's and John's calendars. Delete just this one, or every one?"), await sheetText());
     await clickText('Cancel', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Dentist'`, 'dentist sheet after the question');
     await clickText('Edit', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit event'`, 'repeating form');
     await clickText('Save', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Change Dentist'`, 'change question');
-    ok('shared event: the question for changing a repeating one names every calendar', (await sheetText()).includes("It repeats on John's and Family's calendars. Change just this one, or every one?"), await sheetText());
+    ok('shared event: the question for changing a repeating one names every calendar', (await sheetText()).includes("It repeats on Family's and John's calendars. Change just this one, or every one?"), await sheetText());
+    await unpatch();
+    await patchState((b) => { b.calendar.events.filter((e) => e.title === 'Dentist').forEach((e) => { e.calendars.push('School'); }); }); // a view-only feed: the server leaves its copy alone
+    await openDentist(); await askDelete();
+    ok('shared event: a copy on a view-only calendar is not promised', (await sheetText()).includes("Family's and John's calendars") && !(await sheetText()).includes('School'), await sheetText());
     await unpatch();
   }
 

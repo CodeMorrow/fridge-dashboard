@@ -10,11 +10,10 @@ const kv = (k, v) => v && h('div', { class: 'kv' }, h('b', null, k), v);
 const personOf = (name) => people().filter((p) => p.calendar.toLowerCase() === String(name || '').toLowerCase())[0];
 // Only people's own calendars change on the frame, never a team schedule. A shared (folded) event changes every copy (server `also`).
 const editable = (e) => !isGame(e) && !!e.uid && !!personOf(e.calendarName);
-// "John's calendar", "Family's and John's calendars": everywhere an edit or delete of this event reaches.
-const whose = (ev) => {
-  const n = (ev.calendars || [ev.calendarName]).map((c) => (personOf(c) || { calendar: c }).calendar + "'s"), last = n.pop();
-  return n.length ? n.join(', ') + ' and ' + last + ' calendars' : last + ' calendar';
-};
+// The people whose copy an edit or delete of this event reaches: a copy on a view-only calendar (a school feed) stays as it is.
+const owners = (ev) => { const on = (ev.calendars || [ev.calendarName]).map((c) => c.toLowerCase()); return people().map((p) => p.calendar).filter((c) => on.indexOf(c.toLowerCase()) >= 0); };
+const theirs = (names) => { const n = names.map((c) => c + "'s"), last = n.pop(); return (n.length ? n.join(', ') + ' and ' : '') + last; }; // "Family's and John's"
+const whose = (ev) => { const o = owners(ev); return theirs(o) + (o.length > 1 ? ' calendars' : ' calendar'); };
 const shortDate = (k) => DAYS[dow(k)] + ', ' + monthDay(k);
 const ridDay = (rid) => (rid.length === 10 ? rid : keyOf(new Date(rid)));
 // A repeating event: what the server accepts. One instance can't move to another person, and the whole series keeps its weekday,
@@ -122,7 +121,7 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
       h('div', { class: 'sbody vs', style: '--g:16px' },
         h('button', { class: 'btn input', type: 'button', style: 'width:100%;' + (d.title ? '' : 'color:var(--mu)'), onclick: openKeyboard }, d.title || 'Type a name…'),
         row('Who', ps.map((p, i) => chip(p.calendar === d.who, p.calendar, set(() => { d.who = p.calendar; }), 'border-left:6px solid var(--p' + i + ');padding-left:16px'))),
-        ev && ev.calendars && h('div', { class: 'mu', style: 'font-size:18px' }, 'Save ' + (d.who === personOf(ev.calendarName).calendar ? 'changes it on ' + whose(ev) : 'keeps it on ' + d.who + "'s calendar only") + '.'), // the chips show one person, the save reaches every copy
+        ev && owners(ev).length > 1 && h('div', { class: 'mu', style: 'font-size:18px' }, 'Save ' + (d.who === personOf(ev.calendarName).calendar ? 'changes it on ' + whose(ev) : 'puts it on ' + d.who + "'s calendar and takes it off " + theirs(owners(ev).filter((c) => c !== d.who))) + '.'), // the chips show one person, the save reaches every copy
         row('Day', step(shortDate(d.day) + (d.allDay && d.len > 1 ? ' to ' + monthDay(addKey(d.day, d.len - 1)) : ''), d.allDay && d.len > 1 ? 280 : 180, '‹', '›', 'Day before', 'Day after',
           () => { d.day = addKey(d.day, -1); }, () => { d.day = addKey(d.day, 1); })),
         row('Starts', [d.allDay ? h('span', { style: 'width:262px;text-align:center;font-size:22px;font-weight:600' }, '–')
