@@ -26,7 +26,9 @@ say() { echo "==> $*"; }
 KEEP=(--filter='P /server/team-logos/' --exclude /server/team-logos --exclude /server/data --exclude '/server/data.before-restore-*' --exclude .env --exclude /backups --exclude /tools/frame/backups --exclude /.complete)
 PREV="${APP_DIR%/}.prev"
 # .complete marks a whole copy: an interrupted one (Ctrl-C, ssh drop, disk full) has none and is never restored.
-save_prev() { rm -f "$PREV/.complete" && rsync -a --delete "${KEEP[@]}" "$APP_DIR/" "$PREV/" && touch "$PREV/.complete"; }
+# It holds the path of the Node that copy ran on, so a rollback puts both back.
+save_prev() { rm -f "$PREV/.complete" && rsync -a --delete "${KEEP[@]}" "$APP_DIR/" "$PREV/" && readlink -f /usr/local/bin/node > "$PREV/.complete"; }
+use_node() { local b; for b in node npm npx; do ln -sfn "$1/bin/$b" "/usr/local/bin/$b"; done; }
 wait_healthy() {
   local _
   for _ in $(seq 1 30); do curl -fsS "http://$CHECK_HOST:$PORT/api/health" >/dev/null 2>&1 && return 0; sleep 1; done
@@ -36,6 +38,10 @@ wait_healthy() {
 rollback() {
   say "the new version failed: putting the previous one back"
   systemctl stop "$SVC" 2>/dev/null || true
+  local node
+  node="$(cat "$PREV/.complete" 2>/dev/null)"
+  [ -x "$node" ] || node="$old_node"   # a copy saved before the path was recorded
+  case "$node" in /usr/local/lib/node-v*/bin/node) use_node "${node%/bin/node}";; esac
   rsync -a --delete --chown=root:root "${KEEP[@]}" "$PREV/" "$APP_DIR/" || { echo "ERROR: could not copy $PREV back; the service is stopped" >&2; return; }
   systemctl restart "$SVC" || { echo "ERROR: the previous version did not start either; the service is stopped" >&2; return; }
   if [ -z "${CHECK_HOST:-}" ]; then echo "Previous version restarted (not health-checked: the failure came before the port was read)."
@@ -46,6 +52,7 @@ rollback() {
 on_exit() {
   local rc=$?
   set +e
+  trap '' HUP INT TERM PIPE   # a second signal, or a closed terminal, must not cut the rollback short
   if [ "$rc" -ne 0 ] && [ -n "${swapping:-}" ]; then
     if [ -n "${have_prev:-}" ]; then rollback; else echo "ERROR: no saved version to put back; the service is stopped or broken" >&2; fi
   fi
@@ -88,17 +95,20 @@ apt-get update -qq
 apt-get install -y -qq curl ca-certificates rsync xz-utils ufw >/dev/null
 
 say "Node $NODE_VERSION (official build, checksum checked)"
-if [ "$(/usr/local/bin/node -v 2>/dev/null || true)" != "$NODE_VERSION" ]; then
+# Only unpacked here: /usr/local/bin keeps pointing at the old Node until the swap, and the old one stays until the health check passes.
+old_node="$(readlink -f /usr/local/bin/node 2>/dev/null || true)"
+node_dir="/usr/local/lib/node-$NODE_VERSION"
+if [ "$("$node_dir/bin/node" -v 2>/dev/null || true)" != "$NODE_VERSION" ]; then
   tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
   base="https://nodejs.org/dist/$NODE_VERSION"; tar="node-$NODE_VERSION-linux-x64.tar.xz"
   curl -fsSL "$base/$tar" -o "$tmp/$tar"
   echo "$NODE_SHA256  $tmp/$tar" | sha256sum -c - >/dev/null || die "Node download does not match NODE_SHA256 (set NODE_SHA256 too when you change NODE_VERSION)"
-  rm -rf "/usr/local/lib/node-$NODE_VERSION"; mkdir -p "/usr/local/lib/node-$NODE_VERSION"
-  tar -xJf "$tmp/$tar" -C "/usr/local/lib/node-$NODE_VERSION" --strip-components=1
-  for b in node npm npx; do ln -sf "/usr/local/lib/node-$NODE_VERSION/bin/$b" "/usr/local/bin/$b"; done
-  find /usr/local/lib -maxdepth 1 -name 'node-v*' ! -name "node-$NODE_VERSION" -exec rm -rf {} +   # old versions
+  # Unpacked beside the final name, so a half-unpacked Node is never mistaken for a whole one.
+  rm -rf "$node_dir.part"; mkdir -p "$node_dir.part"
+  tar -xJf "$tmp/$tar" -C "$node_dir.part" --strip-components=1
+  rm -rf "$node_dir"; mv "$node_dir.part" "$node_dir"
 fi
-node -v
+"$node_dir/bin/node" -v
 
 say "service user and code in $APP_DIR"
 id fridge >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin fridge
@@ -106,6 +116,8 @@ mkdir -p "$APP_DIR"
 # Build in a scratch copy while the old version keeps serving: a failed install or build leaves it running untouched.
 # Never copy secrets, dumps, backups, git history or build output from the checkout.
 stage="$(mktemp -d)"; trap on_exit EXIT
+# Without these a dropped ssh or a kill can reach on_exit with status 0, which skips the rollback.
+trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 141' PIPE
 # Common stray files in the checkout (.env.bak, a downloaded backup, a key) would land in world-readable /opt: skipped too (not a full list).
 rsync -a --include /server/.env.example --exclude '.env.*' --exclude '*.tar.gz' --exclude '*.tgz' --exclude '*.zip' --exclude '*.bak' --exclude '*.pem' --exclude '*.key' \
   --exclude /server/data --exclude /server/team-logos \
@@ -115,7 +127,7 @@ rsync -a --include /server/.env.example --exclude '.env.*' --exclude '*.tar.gz' 
 # The build runs as nobody, so no dependency's code (vite, esbuild, a plugin) ever runs as root; its HOME and npm cache live in the stage.
 chown -R nobody:nogroup "$stage"
 # shellcheck disable=SC2016 # $1 is expanded by the inner sh, on purpose
-runuser -u nobody -- env HOME="$stage/.npm-home" npm_config_cache="$stage/.npm-home/cache" sh -c \
+runuser -u nobody -- env PATH="$node_dir/bin:$PATH" HOME="$stage/.npm-home" npm_config_cache="$stage/.npm-home/cache" sh -c \
   'cd "$1" && npm ci --ignore-scripts --no-audit --no-fund && npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund' sh "$stage"
 rm -rf "$stage/.npm-home"; chown -R root:root "$stage"   # back to root before anything else reads it
 # $PREV holds the last version that passed the health check (code only: KEEP leaves out .env, dinners and logos), refreshed
@@ -128,6 +140,7 @@ fi
 # Stop only to swap, so the live service never runs on a half-replaced tree; a failure from here to the health check puts $PREV back.
 swapping=1
 systemctl stop "$SVC" 2>/dev/null || true
+use_node "$node_dir"
 # Keep the target's own .env, dinners (server/data) and team logos (git-ignored, the owner's own files): excluded and protected
 # from --delete. Code ends up root-owned.
 rsync -a --delete --chown=root:root "${KEEP[@]}" "$stage/" "$APP_DIR/"
@@ -262,6 +275,7 @@ swapping=
 echo "Service is up."
 say "saving this version to $PREV (put back if a later deploy fails)"
 save_prev || echo "WARNING: could not save this version to $PREV (a later rollback uses an older copy, or the next deploy saves the running version first)"
+find /usr/local/lib -maxdepth 1 -name 'node-v*' ! -name "node-$NODE_VERSION" -exec rm -rf {} + || echo "WARNING: could not delete old Node versions in /usr/local/lib"
 
 if [ -n "${SSH_ALLOW:-}" ] && [ -n "${APP_ALLOW:-}" ]; then
   SSHP="$(sshd -T 2>/dev/null | awk '$1=="port"{print $2; exit}')"; SSHP="${SSHP:-22}"
