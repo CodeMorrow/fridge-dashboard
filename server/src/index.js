@@ -309,7 +309,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
         now, weather: w.value, calendar: { events: c.value }, lists: l.value,
         dinner: { tonight: dmap[today] ?? null, week: sentWeek(dmap, today), recent: recentDinners(dmap) }, countdowns: countdownsFor(today, far), headsUp: headsUpFor(today), attention: attention(),
         stale: { weather: w.stale, calendar: c.stale, lists: l.stale },
-        partial: { calendar: !!c.partial }, // a calendar series was dropped (too slow to expand), so some events may be missing
+        partial: { calendar: !!(c.partial || c.missing) }, // a series was dropped (too slow to expand) or a calendar gave nothing, so some events are missing
         down: { calendar: !!c.down }, // no calendar could be read (down since the server started, or its last copy is over a day old): no events at all
         // when each source's data was really fetched (null: never) so an out-of-date note can show its true age
         asOf: { weather: iso(w.at), calendar: iso(c.at), lists: iso(l.at) },
