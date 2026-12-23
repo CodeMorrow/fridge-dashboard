@@ -250,7 +250,7 @@ systemctl enable "$SVC" >/dev/null
 systemctl restart "$SVC"
 
 # Read as the server reads it (server/src/config.js): spaces around the name and "=" allowed, the first line of a name wins.
-env_get() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" server/.env 2>/dev/null | head -n 1 | tr -d "\"'\r" | sed 's/[[:space:]]*$//' || true; }
+env_get() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" server/.env 2>/dev/null | head -n 1 | tr -d "\"'\r" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' || true; }
 PORT="$(env_get PORT)"; PORT="${PORT:-8080}"
 [ "$PORT" -ge 1024 ] 2>/dev/null || die "PORT must be a number of 1024 or more (the service is not allowed to bind lower ports); fix server/.env"
 HOST="$(env_get HOST)"; HOST="${HOST:-127.0.0.1}"

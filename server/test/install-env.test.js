@@ -12,8 +12,8 @@ test('install-linux.sh env_get: spaces, quotes, CRLF and a repeated name read as
   const dir = mkdtempSync(join(tmpdir(), 'fd-env-'));
   try {
     mkdirSync(join(dir, 'server'));
-    writeFileSync(join(dir, 'server', '.env'), '# PORT=1\n  PORT = 9090 \r\nHOST="192.0.2.5"\nPORT=7070\n');
-    const r = spawnSync('bash', ['-c', `set -euo pipefail; ${fn}\necho "[$(env_get PORT)][$(env_get HOST)][$(env_get NOPE)]"`], { cwd: dir, encoding: 'utf8' });
-    assert.equal(r.stdout, '[9090][192.0.2.5][]\n', r.stderr);
+    writeFileSync(join(dir, 'server', '.env'), '# PORT=1\n  PORT = 9090 \r\nHOST="192.0.2.5"\nPORT=7070\nQ=\' 81 \'\n');
+    const r = spawnSync('bash', ['-c', `set -euo pipefail; ${fn}\necho "[$(env_get PORT)][$(env_get HOST)][$(env_get NOPE)][$(env_get Q)]"`], { cwd: dir, encoding: 'utf8' });
+    assert.equal(r.stdout, '[9090][192.0.2.5][][81]\n', r.stderr);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
