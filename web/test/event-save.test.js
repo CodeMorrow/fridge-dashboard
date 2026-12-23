@@ -380,3 +380,31 @@ test('a cached calendar read hides a delete still waiting for Undo, and shows th
   await del;
   assert.deepEqual(titles(await week()), ['Dentist 12:15']);
 });
+
+test('Undo and a refused delete both make open views read again, so the event comes back on them', async () => {
+  const before = () => calVersion();
+  const del = removeEvent(S.st.calendar.events[0], null, [S.st.calendar.events]);
+  let v = before(); // a view that reads now gets a list without the event
+  toastEls[toastEls.length - 1].kids[1].on.click(); // Undo
+  await del;
+  assert.notEqual(calVersion(), v);
+  fail = 429; v = before();
+  await removeEvent(S.st.calendar.events[0], null, [S.st.calendar.events], 0);
+  assert.notEqual(calVersion(), v);
+});
+
+test('a read from the cache does not count as the feed confirming an edit; and a view changing its list leaves the cache alone', async () => {
+  const week = () => calendar('2026-10-18', '2026-10-24');
+  (await week()).push(Object.assign({}, dentist, { title: 'Scribble' }));
+  assert.deepEqual(titles(await week()), ['Dentist 12:15']);
+  feed = [Object.assign({}, dentist, { start: T('12:15') })];
+  await saveEvent('PATCH', edit({ title: 'Dentist', start: T('14:00'), end: T('15:00') }), [], dentist);
+  await week(); // the lagging feed, read and cached: still 12:15
+  const moved = S.st.calendar.events.find((e) => e.title === 'Dentist');
+  const back = saveEvent('PATCH', edit({ title: 'Dentist', start: T('12:15'), end: T('13:15') }), [], moved);
+  await week(); // another day of the week, the save still out: the old 12:15 copy must not end the hold
+  await back; // the feed catches up with the first move only
+  feed = [Object.assign({}, dentist, { start: T('14:00'), end: T('15:00') })];
+  await refresh();
+  assert.deepEqual(titles(S.st.calendar.events), ['Dentist 12:15']);
+});
