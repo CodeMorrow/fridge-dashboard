@@ -131,6 +131,13 @@ function fastStart(ev, fromKey, dur) {
 const ridKey = (t) => t.convertToZone(ICAL.Timezone.utcTimezone).toString();
 const cancelled = (item) => item.component.getFirstPropertyValue('status') === 'CANCELLED';
 
+// Is a shaped event on any of the dates fromKey..toKey?
+function overlaps(o, fromKey, toKey) {
+  if (o.allDay) return o.start <= toKey && o.end > fromKey;
+  const from = dayStart(fromKey), to = dayStart(addKey(toKey, 1));
+  return Date.parse(o.start) < to && (Date.parse(o.end) > from || Date.parse(o.start) >= from);
+}
+
 // Events overlapping the Chicago dates fromKey..toKey (inclusive), recurring series expanded.
 export function expand(events, fromKey, toKey, calName, opts = {}) {
   const from = dayStart(fromKey), to = dayStart(addKey(toKey, 1));
@@ -171,8 +178,7 @@ export function expand(events, fromKey, toKey, calName, opts = {}) {
     for (const h of hits) {
       if (cancelled(h.item)) continue; // a single cancelled instance of a series
       const o = shape(h, calName);
-      const hit = o.allDay ? o.start <= toKey && o.end > fromKey : Date.parse(o.start) < to && (Date.parse(o.end) > from || Date.parse(o.start) >= from);
-      if (hit) out.push(o);
+      if (overlaps(o, fromKey, toKey)) out.push(o);
     }
     } catch (e) { logOnce('exp:' + uidOf(ev.component) + e.message, `calendar: skipped event ${uidOf(ev.component)} while expanding: ${short(e.message)}`); }
   }
@@ -227,7 +233,7 @@ export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs, fai
   let parsed = null, dropped = new Set();
   const memo = new Map(), good = new Map(); // good: window -> last events that expanded, kept across refetches (at most 20 windows)
   let lastAt = null; // when the events last served (any window) were fetched: the age to show once nothing can be served
-  const source = async (fromKey, toKey) => {
+  const read = async (fromKey, toKey) => {
     const r = await feed();
     if (r.value !== parsed) { parsed = r.value; memo.clear(); dropped = new Set(); }
     const k = fromKey + '|' + toKey;
@@ -250,6 +256,14 @@ export function calendarSource({ name, url, maxBytes = 5_000_000, timeoutMs, fai
       if (!g || Date.now() - g.at > GOOD_MAX_MS) throw err; // too old to show as if it were the calendar
       return { events: g.events, stale: true, partial: g.partial, at: g.at };
     }
+  };
+  // A one-day ask (the Day view) reads its Sunday-Saturday week, so the other six days need no new worker and parse.
+  // shortcut: MAX_HITS and MAX_OUT then apply to the week; a series repeating about every 11 minutes or less could lose later days.
+  const source = async (fromKey, toKey) => {
+    if (fromKey !== toKey) return read(fromKey, toKey);
+    const sunday = addKey(fromKey, -new Date(fromKey).getUTCDay());
+    const r = await read(sunday, addKey(sunday, 6));
+    return { ...r, events: r.events.filter((e) => overlaps(e, fromKey, toKey)) };
   };
   source.refresh = feed.reset; // after a calendar edit: the next read fetches the feed again
   source.lastAt = () => lastAt;

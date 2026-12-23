@@ -115,7 +115,7 @@ const isDate = (v) => v === null || validKey(v); // a real calendar date (2026-0
 
 // Anyone on the LAN can change the lists (no login, by design). A cheap brake: at most config.writeLimit changes a minute per client.
 // ranges: the same brake, counted apart and twice as loose, on /api/calendar windows (each new one costs a worker thread and a feed
-// parse; the Day view fetches one per day, so flipping through days quickly must not hit it).
+// parse; the Day view asks one day at a time, so flipping through days quickly must not hit it).
 const writes = new Map(), ranges = new Map(), pageLogs = new Map();
 export function writeAllowed(ip, m = writes, limit = config.writeLimit) {
   const t = performance.now(); // monotonic: a wall clock stepped back (NTP, DST fix) must not lock clients out
