@@ -62,6 +62,8 @@ export function day() {
   const step = (n) => () => go('day', { k: addKey(k, n), from: p.from });
   // holiday picture and team logos after the date; a game's tag in team colors, or the holiday tint for today on a holiday (as on the week card)
   const g = games(events)[k] || [], tint = teamTint(g, k === today), hol = holidayIdFor(k);
+  const strip = document.querySelector('.adstrip'), stripX = strip && N.params === p ? strip.scrollLeft : 0; // a refresh redraw keeps a swiped strip where it was
+  Promise.resolve().then(() => { const s = document.querySelector('.adstrip'); if (s) s.scrollLeft = stripX; });
   return h('div', { class: 'screen' },
     h('div', { class: 'hdr' },
       pill('left', 'Back', () => (p.from ? go('month', p.from) : go('home'))),
@@ -77,7 +79,7 @@ export function day() {
     h('div', { class: 'hs grow', style: '--g:16px;align-items:stretch;flex:1 1 0;min-height:0' },
       h('div', { class: 'card grow tlc', style: 'display:flex;flex-direction:column' },
         allDay.length > 0 && h('div', { class: 'adstrip' }, h('span', { class: 'lab' }, 'All day'),
-          allDay.map((e) => h('button', { ...personAttrs(e, 'btn chip2 adc'), type: 'button', onclick: open(e) }, e.title))),
+          allDay.map((e) => h('button', { ...personAttrs(e, 'btn chip2 adc'), type: 'button', onclick: open(e) }, h('span', { class: 't' }, e.title)))),
         h('div', { class: 'tl', style: 'flex:1 1 0;height:auto' },
           hours.map((m) => h('div', { class: 'hrl', style: 'top:' + pct(m), 'aria-hidden': 'true' }, h('span', null, hourText(m)))),
           boxes.map((x) => { const pa = personAttrs(x.e, 'btn tev' + (x.b <= nowMin ? ' past' : ''));

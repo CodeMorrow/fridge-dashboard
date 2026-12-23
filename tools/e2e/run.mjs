@@ -208,7 +208,7 @@ try {
   { // a crowded day: six all-day events (one shared by two people) and two 15-minute ones. The strip stays one row and the boxes stay tap targets
     const ad = (id, title, cal, more) => ({ id, title, start: '2026-10-27', end: '2026-10-28', allDay: true, location: '', calendarName: cal, ...more });
     const tm = (id, title, a, b) => ({ id, title, start: '2026-10-27T' + a + ':00-05:00', end: '2026-10-27T' + b + ':00-05:00', allDay: false, location: '', calendarName: 'John' });
-    await patchState((body) => { body.events.push(ad('a1', 'Grandma visiting', 'John', { calendars: ['John', 'Mary'] }), ad('a2', 'Spirit week: pajama day at school', 'Mary'), ad('a3', 'Trash pickup moved', 'John'),
+    await patchState((body) => { body.events.push(ad('a1', 'Grandma visiting', 'John', { calendars: ['John', 'Mary'] }), ad('a2', 'Spirit week: pajama day at the elementary school, bring a stuffed animal', 'Mary'), ad('a3', 'Trash pickup moved', 'John'),
       ad('a4', 'Library books due', 'Mary'), ad('a5', 'Half day', 'John'), ad('a6', 'Dentist reminder', 'Mary'), tm('t1', 'Call', '09:00', '09:15'), tm('t2', 'Pills', '09:30', '09:45')); }, '*api/calendar*');
     await open('/?view=month');
     await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Tuesday, October 27')).click()`); await wait(`(document.querySelector('h1') || {}).textContent === 'Tuesday, October 27' && document.querySelectorAll('.adc').length === 6`, 'crowded day');
@@ -217,11 +217,15 @@ try {
       const small = [...document.querySelectorAll('.tev, .adc')].filter((e) => e.getBoundingClientRect().height < 55.5).map((e) => e.textContent + ' ' + Math.round(e.getBoundingClientRect().height));
       const out = [...document.querySelectorAll('.tev')].filter((e) => { const r = e.getBoundingClientRect(); return r.top < t.top - 1 || r.bottom > t.bottom + 1; }).length;
       const two = getComputedStyle(document.querySelector('.adc.pm'), '::before');
-      return { strip: s.offsetHeight, scrolls: s.scrollWidth > s.clientWidth, small, out, tlInCard: t.bottom <= c.bottom + 1, twoW: two.width, twoBg: two.backgroundImage.split('var(').length + two.backgroundImage.split('rgb').length }; })())`));
+      const one = document.querySelector('.adc.pp'), t1 = one.querySelector('.t');
+      return { strip: s.offsetHeight, scrolls: s.scrollWidth > s.clientWidth, small, out, tlInCard: t.bottom <= c.bottom + 1, twoW: two.width, twoColors: two.backgroundImage.split('rgb(').slice(1).map((x) => x.split(')')[0]).filter((x, i, a) => a.indexOf(x) === i).length, // distinct opaque colors
+        oneDot: getComputedStyle(one, '::before').backgroundColor !== 'rgba(0, 0, 0, 0)', gapPx: getComputedStyle(document.querySelector('.adc')).marginLeft, ell: getComputedStyle(t1).textOverflow,
+        longCut: [...document.querySelectorAll('.adc')].some((b) => b.offsetWidth <= 420 && b.querySelector('.t').scrollWidth > b.querySelector('.t').clientWidth) }; })())`));
     await unpatch();
     ok('day view: many all-day events stay one row (69 px + 12 margin = day.js STRIP_PX) that scrolls sideways', m.strip === 69 && m.scrolls, JSON.stringify(m));
     ok('day view: with the all-day strip, short events and chips are still tap targets (56 px) and inside the timeline', m.small.length === 0 && m.out === 0 && m.tlInCard, JSON.stringify(m));
-    ok('day view: a shared all-day event shows one bar per person (2 people: 11 px)', m.twoW === '11px', JSON.stringify(m));
+    ok('day view: a shared all-day event shows one bar per person (2 people: 11 px, two colors), a single person\'s chip a dot in their color', m.twoW === '11px' && m.twoColors >= 2 && m.oneDot, JSON.stringify(m));
+    ok('day view: chips are spaced by margin (Chrome 61 has no flex gap), a long title is cut with "…" at 420 px', m.gapPx === '8px' && m.ell === 'ellipsis' && m.longCut, JSON.stringify(m));
   }
   await open('/');
   await ev(`document.querySelectorAll('.day .hd')[1].click()`); await wait(`!!document.querySelector('.tl')`, 'card header opens the day');
