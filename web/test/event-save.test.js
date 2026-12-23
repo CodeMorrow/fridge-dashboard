@@ -2,7 +2,7 @@ import { toasts } from './dom-stub.js';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { resetToasts } from '../src/util.js';
-import { S, setState, refresh, saveEvent, removeEvent, calVersion, resetHolds, calendar } from '../src/store.js';
+import { S, setState, refresh, saveEvent, titleToSend, removeEvent, calVersion, resetHolds, calendar } from '../src/store.js';
 import { pulse } from '../src/theme.js';
 
 // A fake server: the feed is what /api/state returns; /api/events answers 200, or 500 when `fail` is set.
@@ -22,6 +22,7 @@ globalThis.fetch = async (url, init = {}) => {
   return new Response(fail ? '{"error":"nope"}' : '{"ok":true}', { status: fail ? (fail === true ? 500 : fail) : 200 });
 };
 const titles = (a) => a.map((e) => e.title + ' ' + e.start.slice(11, 16)).sort();
+const noTitle = { calendar: 'Family', uid: 'u1', rid: null, to: 'Family', scope: null, allDay: false, start: T('14:00'), end: T('15:00') };
 const add = { calendar: 'Family', title: 'Piano', allDay: false, start: T('16:00'), end: T('17:00') };
 
 test('add: on screen at once (state and the month list), pulsing; kept until the feed has it, then the feed copy alone', async () => {
@@ -278,4 +279,29 @@ test('a day read that lands during the Undo wait does not bring the deleted even
   await p;
   assert.deepEqual(sent, []); // Undo: nothing sent
   assert.deepEqual(titles(await calendar('2026-10-22', '2026-10-22')), ['Dentist 12:15']); // and a later read shows it again
+});
+
+test('an edit that leaves the name alone keeps showing it, in the event and in the message', async () => {
+  await saveEvent('PATCH', noTitle, [], dentist);
+  assert.deepEqual(titles(S.st.calendar.events), ['Dentist 14:00']);
+  assert.ok(toasts.includes('Saved Dentist'), toasts.join());
+});
+
+test('an edit made while a rename is still out sends the new name too, so a failed rename is not lost', async () => {
+  assert.equal(titleToSend(dentist, 'Dentist'), undefined);
+  assert.equal(titleToSend(dentist, 'Orthodontist'), 'Orthodontist');
+  fail = 502;
+  const p = saveEvent('PATCH', Object.assign({}, noTitle, { title: 'Orthodontist' }), [], dentist);
+  const copy = S.st.calendar.events[0];
+  assert.equal(titleToSend(copy, 'Orthodontist'), 'Orthodontist');
+  await p;
+  fail = false;
+  await saveEvent('PATCH', noTitle, [], dentist);
+  assert.equal(titleToSend(S.st.calendar.events[0], 'Dentist'), undefined); // only its time changed: the name still stays home
+});
+
+test('a failed edit that left the name alone still says which event', async () => {
+  fail = true;
+  await saveEvent('PATCH', noTitle, [], dentist);
+  assert.deepEqual(toasts, ["Couldn't save DentistTry again"]);
 });

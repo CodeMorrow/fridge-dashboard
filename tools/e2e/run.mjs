@@ -765,7 +765,9 @@ try {
   await clickText('Edit', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit event'`, 'edit sheet');
   await ev(`document.querySelector('[aria-label="Start later"]').click()`); await ev(`document.querySelector('[aria-label="Start later"]').click()`);
   await clickText('Family', '.sheet .chip2');
+  await ev(`(() => { const s = XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send = function (b) { if (b) window.__sent = b; s.call(this, b); }; })()`);
   await clickText('Save', '.sheet .act'); await wait(`!document.querySelector('.sheet') && (document.querySelector('h1') || {}).textContent === 'Thursday, October 22'`, 'day view after edit');
+  ok('calendar: an edit that leaves the name alone does not send it ("(No title)" must not become a real name)', !('title' in JSON.parse(await ev(`window.__sent`))) && !!(await until(() => find22('Lunch with Mom'), 5000, 'lunch keeps its name')), await ev(`window.__sent`));
   ok('calendar: Save from an edit opened on the Day view returns to the Day view', true);
   const lunch = await until(async () => { const e = await find22('Lunch with Mom'); return e && e.calendarName === 'Family' && e; }, 10000, 'edited lunch');
   ok('calendar: the edit moves it to Family at 1:00 to 2:00 PM (the length stays)', Date.parse(lunch.start) === Date.parse('2026-10-22T13:00:00-05:00') && Date.parse(lunch.end) === Date.parse('2026-10-22T14:00:00-05:00'), JSON.stringify(lunch));
