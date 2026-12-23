@@ -621,6 +621,13 @@ try {
     const r = await ev(`+document.getElementById('stage').dataset.read`);
     ok('keyboard: after overlapping taps the abandoned page still draws new data', await drawnAfter(r).catch((e) => { if (died) throw e; return false; }));
     await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fast });
+    { // Add tapped while a thumb is still on the last letter: it adds once, and nothing on the list screen is tapped by the way
+      await ev(`document.querySelector('.lhead').click()`); await wait(`!!document.querySelector('.addbtn')`, 'list'); await ev(`document.querySelector('.addbtn').click()`); await wait(`!!document.querySelector('.kbd')`, 'keyboard again');
+      await tap('Z'); await tap('q');
+      const p = await at('j', 0); await touch('touchStart', [p]); const q = await at('Add', 1); await touch('touchStart', [p, q]); await touch('touchMove', [p]); await sleep(100); await touch('touchEnd', []); await sleep(600);
+      const added = await ev(`[...document.querySelectorAll('.lrow .name')].filter((n) => n.textContent === 'Zqj').length`);
+      ok('keyboard: Add tapped while a letter is still held adds the item, once', added === 1 && !(await ev(`!!document.querySelector('.kbd')`)), 'rows ' + added);
+    }
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
   }
   await open('/?idle=2&view=keyboard&list=groceries&text=Mil');
