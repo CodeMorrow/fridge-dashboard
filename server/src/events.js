@@ -20,7 +20,7 @@ export function createMockEvents(calendar, names) {
     names,
     reset() { calendar.events = structuredClone(seed); seq = 1; },
     async add(v) { calendar.events.push({ id: 'new' + seq, uid: 'new' + seq++, location: '', ...fields(v) }); },
-    async update(ref, v) { const e = find(ref), was = { ...e }; Object.assign(e, fields(v)); return async () => { Object.assign(e, was); }; },
+    async update(ref, v) { const e = find(ref), was = { ...e }; Object.assign(e, fields({ title: e.title, ...v })); return async () => { Object.assign(e, was); }; },
     async remove(ref) { calendar.events.splice(calendar.events.indexOf(find(ref)), 1); },
   };
 }

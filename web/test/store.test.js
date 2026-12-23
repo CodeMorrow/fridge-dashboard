@@ -125,6 +125,18 @@ test('the limit message stays one message when another failure shows in between'
   assert.equal(toasts.filter((t) => /Too many/.test(t)).length, 1);
 });
 
+test('the limit message stays for a full minute after the latest refusal', async () => {
+  const real = globalThis.setTimeout, times = [];
+  globalThis.setTimeout = (f, ms, ...a) => { times.push(ms); return real(f, ms, ...a); };
+  try {
+    fail = 'POST'; code = 429;
+    await setChecked('groceries', 'a', true);
+    await setChecked('groceries', 'b', true);
+  } finally { globalThis.setTimeout = real; }
+  assert.equal(times.filter((ms) => ms === 60000).length, 2);
+  assert.ok(!times.includes(8000), times.join());
+});
+
 test('add with a due date: the date goes out after the add, on the real id; Try again after a failed add sends both', async () => {
   await addItem('groceries', 'Bread', null, '2026-10-30');
   await sleep(50);

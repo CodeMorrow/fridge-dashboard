@@ -120,8 +120,10 @@ const stamps = (id) => { if (!edits.has(id)) edits.set(id, {}); return edits.get
 const newest = (id, field) => { const o = stamps(id), n = ++seq; o[field] = n; return () => o[field] === n; };
 // The same for an event, on each calendar it is on: a change to the whole series is newer than those to its days, and the other way round.
 const newestEv = (ev, all) => {
-  const n = ++seq, os = [ev].concat(ev.also || []).map((r) => { const o = stamps('event ' + r.uid), k = all ? 'all' : 'day ' + r.rid; o[k] = n; return { o, k }; });
-  return () => os.every(({ o, k }) => (all ? Object.keys(o).every((x) => o[x] <= n) : o[k] === n && !(o.all > n)));
+  const n = ++seq, os = [ev].concat(ev.also || []).map((r) => { const o = stamps('event ' + r.uid), k = all ? 'all' : 'day ' + r.rid, was = o[k] || 0; o[k] = n; return { o, k, was }; });
+  const last = () => os.every(({ o, k }) => (all ? Object.keys(o).every((x) => o[x] <= n) : o[k] === n && !(o.all > n)));
+  last.undo = () => os.forEach(({ o, k, was }) => { if (o[k] === n) o[k] = was; }); // a delete taken back: the edit before it is the newest again
+  return last;
 };
 const isTemp = (it) => String(it.id).indexOf('tmp') === 0;
 // A failed write's Try again: the same call from the start (a delete without the Undo wait). Not for a 4xx: sending it again gets the same no.
@@ -306,12 +308,17 @@ export function overlay(events) {
   if (!pend.length && !hidden.length) return events;
   return events.filter((e) => !pend.some((p) => p.old && sameId(e, p.old)) && !hidden.some((d) => d.hit(e))).concat(pend.map((p) => p.ev));
 }
+// The name to send with an edit: none if it didn't change, as the one shown may not be the real one ("(No title)" stands for none, a very
+// long one is cut). But a copy whose own new name may still fail to save (`named`) sends it again.
+export const titleToSend = (old, title) => (title === old.title.trim() && !old.named ? undefined : title);
 // `arrays` are the event lists on screen (as for removeEvent); `old` is the event being changed (none for an add).
 export async function saveEvent(method, body, arrays, old) {
   const last = old ? newestEv(old, body.scope === 'all') : () => true; // an add stands alone
+  const title = body.title === undefined ? old.title : body.title; // left out: the name didn't change (sheets.js)
   let undo = null, entry = null; // entry: this save's overlay (not the delete hold `held` above)
   if (body.scope !== 'all') {
-    const ev = Object.assign({}, old, { title: body.title, allDay: body.allDay, start: body.start, end: body.end, saved: Date.now() });
+    const ev = Object.assign({}, old, { title, allDay: body.allDay, start: body.start, end: body.end, saved: Date.now() });
+    if (body.title !== undefined) ev.named = true;
     ev.calendarName = old ? body.to || old.calendarName : body.calendar;
     if (!old || ev.calendarName !== old.calendarName) { // a shared event moved to one person: the server keeps that person's own copy if any
       const own = old && (old.also || []).filter((r) => r.calendar === ev.calendarName)[0];
@@ -343,10 +350,10 @@ export async function saveEvent(method, body, arrays, old) {
     };
     emit('local');
   }
-  try { await write(() => req(method, '/api/events', body, EVENT_MS)); } catch (e) { if (undo) { undo(); forgetMonths(); emit('local'); } evFail(e, 'save ' + body.title, () => { if (last()) saveEvent(method, body, arrays, old); }, method === 'POST'); return; } // a month read meanwhile holds the failed event
+  try { await write(() => req(method, '/api/events', body, EVENT_MS)); } catch (e) { if (undo) { undo(); forgetMonths(); emit('local'); } evFail(e, 'save ' + title, () => { if (last()) saveEvent(method, body, arrays, old); }, method === 'POST'); return; } // a month read meanwhile holds the failed event
   if (entry) entry.at = Date.now(); // the wait for the feed (HOLD_MS) starts once Google has the change, however slow the save was
   forgetMonths();
-  toast('Saved ' + body.title);
+  toast('Saved ' + title);
 }
 
 // Like a list delete: gone from the screen at once, sent after the Undo toast runs out. `arrays` are the event lists on screen
@@ -380,5 +387,5 @@ export function removeEvent(ev, scope, arrays, ms = UNDO_MS) {
   return undoable('Deleted “' + ev.title + '”', ms, async (release) => {
     release();
     try { await write(() => req('DELETE', '/api/events', body, EVENT_MS)); hold.at = Date.now(); if (hidden.indexOf(hold) < 0) hidden.push(hold); forgetMonths(); } catch (e) { restore(); evFail(e, 'delete ' + ev.title, () => { if (last()) removeEvent(ev, scope, arrays, 0); }); emit('local'); } // the hold restarts once Google has it
-  }, restore);
+  }, () => { last.undo(); restore(); });
 }

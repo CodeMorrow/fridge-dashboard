@@ -275,7 +275,7 @@ test('calendar edits on the sample week: add, edit and move, delete; team games 
   assert.equal((await call('DELETE', '/api/events', { ...ref, calendar: 'Mary' })).status, 200);
   assert.equal((await day()).some((e) => e.uid === ev.uid), false);
   assert.equal((await call('DELETE', '/api/events', { ...ref, calendar: 'Mary' })).status, 404);
-  for (const [bad, why] of [[{ calendar: 'Huskers' }, 'team schedule'], [{ title: '' }, 'no title'], [{ allDay: 'yes' }, 'allDay'], [{ end: add.start }, 'zero length'],
+  for (const [bad, why] of [[{ calendar: 'Huskers' }, 'team schedule'], [{ title: '' }, 'no title'], [{ title: undefined }, 'title left out'], [{ allDay: 'yes' }, 'allDay'], [{ end: add.start }, 'zero length'],
     [{ allDay: true, start: '2026-10-22', end: '2026-10-22' }, 'all-day end is exclusive'], [{ start: 'soon' }, 'not a time'], [{ start: '2026-10-22T14:00', end: '2026-10-22T15:00' }, 'a time without a zone'], [{ scope: 'some' }, 'scope']]) {
     assert.equal((await call('POST', '/api/events', { ...add, ...bad })).status, 400, why);
   }

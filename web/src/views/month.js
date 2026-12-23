@@ -23,8 +23,9 @@ export function month() {
   const params = N.params;
   loadCalendar(params, gridStart, gridEnd); // a failure says so (params.failed) instead of showing an empty month
   const events = params.events || NONE;
-  if (params.byDayOf !== events || params.n !== events.length) { // once per fetch, not once per redraw (or after a delete or its Undo)
-    params.byDayOf = events; params.n = events.length;
+  // once per change, not once per redraw. Entry by entry: store.js edits this list in place, but always swaps an event for a new object
+  if (!params.seen || params.seen.length !== events.length || events.some((e, i) => e !== params.seen[i])) {
+    params.seen = events.slice();
     params.byDay = bucketByDay(events.filter((e) => !isGame(e)), gridStart, gridEnd); // a game shows as its team tag instead
     params.games = games(events);
     params.kick = gameStarts(events);

@@ -143,7 +143,7 @@ async function dinnerRoute(req, res, date) {
 
 // POST /api/events adds, PATCH edits, DELETE deletes. Body: calendar (a "people" name), title, allDay, start, end (all-day: dates, end
 // exclusive; timed: ISO instants). PATCH and DELETE also name the event: uid, rid (one of a repeating series), scope ("one" | "all");
-// PATCH may give "to", another person's calendar to move the event to. A shared event also lists its other copies in "also"
+// PATCH may give "to", another person's calendar to move the event to, and leaves out a title that didn't change. A shared event also lists its other copies in "also"
 // ([{ calendar, uid, rid }]): an edit or delete reaches every copy, and a move to one person leaves only that person's copy.
 // Deletes are not undone here: the page waits out its Undo toast first.
 const instantOk = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d\d:?\d\d)$/i.test(v) && !Number.isNaN(Date.parse(v)) && validKey(v.slice(0, 10)); // a real date: V8 reads Feb 31 as Mar 3. With a zone: a bare time would be read in the server's own
@@ -174,9 +174,10 @@ async function eventsRoute(req, res) {
     await removeCopies(events, [ref, ...also], scope);
     return sendJson(res, 200, { ok: true });
   }
-  const v = { calendar: cal(b.to ?? b.calendar), title: cleanText(b.title), allDay: b.allDay, start: b.start, end: b.end };
+  const keep = req.method === 'PATCH' && b.title === undefined; // an edit that leaves the name alone doesn't send it
+  const v = { calendar: cal(b.to ?? b.calendar), ...(keep ? {} : { title: cleanText(b.title) }), allDay: b.allDay, start: b.start, end: b.end };
   if (!v.calendar) return sendJson(res, 400, { error: 'unknown calendar' });
-  if (!v.title) return sendJson(res, 400, { error: 'title required (1-200 chars)' });
+  if (!keep && !v.title) return sendJson(res, 400, { error: 'title required (1-200 chars)' });
   if (typeof v.allDay !== 'boolean') return sendJson(res, 400, { error: 'allDay must be true or false' });
   const ok = v.allDay ? validKey(v.start) && validKey(v.end) : instantOk(v.start) && instantOk(v.end);
   const days = ok && (Date.parse(v.end) - Date.parse(v.start)) / 864e5;

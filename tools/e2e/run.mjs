@@ -561,6 +561,13 @@ try {
     await open('/?view=keyboard&list=groceries&text=' + encodeURIComponent('WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'));
     const inView = () => ev(`(() => { const t = document.querySelector('.field .txt').getBoundingClientRect(), c = document.querySelector('.field .caret').getBoundingClientRect(); return c.left >= t.left - 1 && c.right <= t.right + 1; })()`);
     ok('keyboard: in text wider than the field the caret at the end is in view', await inView());
+    const fullNote = () => ev(`(() => { const n = document.querySelector('.field [role=status]'); if (!n) return ''; const r = n.getBoundingClientRect(), c = document.querySelector('[aria-label="Clear"]').getBoundingClientRect(); return n.textContent + (r.width > 0 && r.right <= c.left + 1 ? '' : ' (hidden)'); })()`);
+    ok('keyboard: no note while nothing was refused', (await fullNote()) === '');
+    await clickText('a', '.key');
+    ok('keyboard: a letter past 60 says why nothing is typed, and the caret stays in view', (await fullNote()) === '60 letters is the most' && (await field()).length === 61 && await inView(), await fullNote());
+    await ev(`document.querySelector('.key[aria-label="Backspace"]').click()`);
+    ok('keyboard: the note goes once there is room again', (await fullNote()) === '');
+    await clickText('W', '.key'); if ((await field()).length !== 61) await clickText('w', '.key'); // back to 60 for the slides below
     const sr = await ev(`(() => { const r = document.querySelector('.key.space').getBoundingClientRect(); return [r.right - 10, r.top + r.height / 2]; })()`);
     await mouse('mousePressed', sr[0], sr[1]);
     for (let x = sr[0] - 10; x >= 5; x -= 10) await mouse('mouseMoved', x, sr[1]); // part way: about 44 letters back, off the key's left end
@@ -598,6 +605,15 @@ try {
     ok('keyboard: the 123 key switches once a tap, and digits type', (await text()) === 'Milk a7', await text());
     await tap('ABC'); await tap('Shift'); await tap('B');
     ok('keyboard: Shift switches once a tap', (await text()) === 'Milk a7B', await text());
+    { // a cursor slide in progress: a second finger on a letter types nothing
+      const p = await at('Space', 0); await touch('touchStart', [p]); await touch('touchMove', [{ ...p, x: p.x - 45 }]);
+      const q = await at('e', 1); await touch('touchStart', [{ ...p, x: p.x - 45 }, q]); await touch('touchEnd', []); await sleep(200);
+      ok('keyboard: a letter touched during a cursor slide types nothing', (await text()) === 'Milk a7B', await text());
+    }
+    await roll('Space', 'Backspace'); // the redraw after a slide leaves the caret two letters back: put it at the end again
+    await ev(`document.querySelector('.field').dispatchEvent(new MouseEvent('click', { clientX: 1200, bubbles: true }))`);
+    for (const t = Date.now(); Date.now() - t < 6800;) await roll('x', 'Backspace'); // longer than this page's 6 s idle limit, with no click or touch reaching the document
+    ok('keyboard: overlapping typing counts as using the screen', (await ev(`!!document.querySelector('.kbd')`)) && (await text()) === 'Milk a7B');
     // the last keys pressed left the page while touched, so nothing told the document the fingers are up: the page must still know
     await roll('Space', 'c');
     ok('keyboard: overlapping space and letter, then nobody touches it', (await text()) === 'Milk a7B c', await text());
@@ -760,7 +776,9 @@ try {
   await clickText('Edit', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit event'`, 'edit sheet');
   await ev(`document.querySelector('[aria-label="Start later"]').click()`); await ev(`document.querySelector('[aria-label="Start later"]').click()`);
   await clickText('Family', '.sheet .chip2');
+  await ev(`(() => { const s = XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send = function (b) { if (b) window.__sent = b; s.call(this, b); }; })()`);
   await clickText('Save', '.sheet .act'); await wait(`!document.querySelector('.sheet') && (document.querySelector('h1') || {}).textContent === 'Thursday, October 22'`, 'day view after edit');
+  ok('calendar: an edit that leaves the name alone does not send it ("(No title)" must not become a real name)', !('title' in JSON.parse(await ev(`window.__sent`))) && !!(await until(() => find22('Lunch with Mom'), 5000, 'lunch keeps its name')), await ev(`window.__sent`));
   ok('calendar: Save from an edit opened on the Day view returns to the Day view', true);
   const lunch = await until(async () => { const e = await find22('Lunch with Mom'); return e && e.calendarName === 'Family' && e; }, 10000, 'edited lunch');
   ok('calendar: the edit moves it to Family at 1:00 to 2:00 PM (the length stays)', Date.parse(lunch.start) === Date.parse('2026-10-22T13:00:00-05:00') && Date.parse(lunch.end) === Date.parse('2026-10-22T14:00:00-05:00'), JSON.stringify(lunch));
@@ -809,6 +827,23 @@ try {
     await openDentist(); await askDelete();
     ok('shared event: a copy on a view-only calendar is not promised', (await sheetText()).includes("Family's and John's calendars") && !(await sheetText()).includes('School'), await sheetText());
     await unpatch();
+  }
+
+  // ---------- the month shows an edited time at once, not when the save lands (the save is held back 8 s here)
+  {
+    const cell = () => ev(`document.querySelector('.cell[aria-label^="Thursday, October 29"]').textContent`);
+    for (const [title, h] of [['Haircut', 14], ['Vet', 18]]) await fetch(base + '/api/events', { method: 'POST', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ calendar: 'John', title, allDay: false, start: `2026-10-29T${h}:00:00Z`, end: `2026-10-29T${h + 1}:00:00Z` }) });
+    await open('/?view=month'); await wait(`document.querySelector('.cell[aria-label^="Thursday, October 29"]').textContent.includes('9:00 Haircut')`, 'Haircut on the month');
+    await ev(`(() => { const s = XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send = function (b) { if (b) setTimeout(() => s.call(this, b), 8000); else s.call(this, b); }; })()`);
+    await ev(`document.querySelector('.cell[aria-label^="Thursday, October 29"]').click()`); await wait(`[...document.querySelectorAll('.tev')].some((b) => b.textContent.startsWith('Haircut'))`, 'Haircut on the day');
+    await ev(`[...document.querySelectorAll('.tev')].find((b) => b.textContent.startsWith('Haircut')).click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Haircut'`, 'haircut sheet');
+    await clickText('Edit', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit event'`, 'haircut form');
+    await ev(`document.querySelector('[aria-label="Start later"]').click()`); await clickText('Save', '.sheet .act'); await wait(`!document.querySelector('.sheet')`, 'day view after the edit');
+    await ev(`[...document.querySelectorAll('.tev')].find((b) => b.textContent.startsWith('Vet')).click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Vet'`, 'vet sheet'); // a delete taken back puts Vet last in the list again, as before the edit
+    await clickText('Delete', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Delete Vet?'`, 'confirm'); await clickText('Delete', '.sheet .act'); await wait(`!!document.querySelector('.toast.undo')`, 'undo toast'); await clickText('Undo', '.toast.undo .btn');
+    await clickText('Back', '.hdr .btn'); await wait(`(document.querySelector('h1') || {}).textContent === 'October 2026'`, 'month');
+    ok('month: an edited time shows at once, before the save lands', (await cell()).includes('9:15 Haircut') && (await onDay('2026-10-29')).some((e) => e.title === 'Haircut' && Date.parse(e.start) === Date.parse('2026-10-29T14:00:00Z')), await cell());
+    await until(async () => (await onDay('2026-10-29')).some((e) => Date.parse(e.start) === Date.parse('2026-10-29T14:15:00Z')), 15000, 'haircut saved');
   }
 
   // ---------- failure handling
