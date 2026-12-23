@@ -169,7 +169,7 @@ try {
   ok('keyboard: Add lands in the chosen store', (await byName('Rice')) && (await byName('Rice')).sectionId === 's1');
 
   // ---------- a finger on the screen while an add is saving: its row stays put, and the screen keeps updating afterwards
-  {
+  for (const end of ['touchEnd', 'touchCancel']) { // cancel: what the browser sends when it takes the touch over for a scroll
     await open('/?view=list&list=groceries');
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
     await ev(`(() => { const s = XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send = function (b) { if (b) setTimeout(() => s.call(this, b), 500); else s.call(this, b); }; })()`); // the add's reply lands under the finger
@@ -178,12 +178,12 @@ try {
     const p = await ev(`(() => { const r = document.querySelector('.lrow .main'); window.__row = r; const b = r.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, id: 0 }; })()`);
     await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] });
     const added = await until(async () => (await groceries()).items.find((i) => had.indexOf(i.id) < 0), 5000, 'the add on the server'); await sleep(400);
-    ok('list: the reply to an add does not redraw the row under a finger', await ev(`window.__row.isConnected`));
+    ok('list: the reply to an add does not redraw the row under a finger (' + end + ')', await ev(`window.__row.isConnected`));
     await ev(`void window.__row.remove()`); // any other redraw under a finger (a failed save): the touched row is gone when it lifts
     const r0 = await ev(`+document.getElementById('stage').dataset.read`);
     for (const dy of [30, 60, 90]) await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...p, y: p.y - dy }] }); // a scroll, not a tap: no click follows to tidy up
-    await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    ok('list: a finger lifted from a row that is gone still counts as lifted: the screen keeps updating', await drawnAfter(r0).catch((e) => { if (died) throw e; return false; }));
+    await send('Input.dispatchTouchEvent', { type: end, touchPoints: [] });
+    ok('list: a finger lifted from a row that is gone still counts as lifted: the screen keeps updating (' + end + ')', await drawnAfter(r0).catch((e) => { if (died) throw e; return false; }));
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
     await fetch(`${base}/api/lists/groceries/items/${added.id}`, { method: 'DELETE', headers: { 'x-dashboard': '1' } });
   }

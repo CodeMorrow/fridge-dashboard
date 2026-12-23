@@ -55,6 +55,16 @@ test('add: the row shows at once with a temporary id, then takes the real one', 
   assert.equal(kinds[kinds.length - 1], 'bg'); // the reply can land under a finger: that redraw waits for it
 });
 
+test('a failed add takes its row off the screen at once, with the toast', async () => {
+  const kinds = [];
+  fail = 'POST';
+  const p = addItem('groceries', 'Bread', null);
+  subscribe((k) => kinds.push(k + items().length)); // from here on: only what the reply causes
+  await p;
+  assert.equal(kinds[0], 'local2');
+  assert.match(toasts[0], /^Couldn't add Bread/);
+});
+
 test('add with a due date: the date goes out after the add, on the real id; Try again after a failed add sends both', async () => {
   await addItem('groceries', 'Bread', null, '2026-10-30');
   await sleep(50);
