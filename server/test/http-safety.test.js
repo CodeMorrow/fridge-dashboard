@@ -27,6 +27,13 @@ test('Host header must be well formed: junk that merely starts like an IP or a b
   assert.equal((await raw('/api/state', { headers: { host: '[::1]:8080' } })).status, 200);
 });
 
+test('a path that is no URL is a 400 without a stack trace in the log', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  for (const path of ['//', '///', '//:x']) assert.equal((await raw(path)).status, 400, path);
+  assert.equal(log.mock.callCount(), 0);
+  assert.equal((await raw('/api/health')).status, 200);
+});
+
 test('a chunked body without a JSON content type is refused like any other', async () => {
   const r = await raw('/api/lists/groceries/items', { method: 'POST', headers: { 'x-dashboard': '1', 'content-type': 'text/plain', 'transfer-encoding': 'chunked' }, chunks: ['{"content":', '"Chunked"}'] });
   assert.equal(r.status, 415);

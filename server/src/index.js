@@ -279,7 +279,8 @@ const clock = () => {
 export const server = createServer({ connectionsCheckingInterval: 2000 }, async (req, res) => {
   try {
     if (!allowedHost(req.headers.host)) return sendJson(res, 403, { error: 'bad host' });
-    const url = new URL(req.url, 'http://x');
+    let url;
+    try { url = new URL(req.url, 'http://x'); } catch { return sendJson(res, 400, { error: 'bad path' }); } // e.g. GET //
     const { pathname } = url;
     // Writes need a custom header: a web page on another site can't send it without a CORS preflight, which we never grant (CSRF).
     const isWrite = req.method !== 'GET' && req.method !== 'HEAD';
