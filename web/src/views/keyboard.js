@@ -22,9 +22,10 @@ export function keyboard() {
   const type = (c) => text.length < 60 && set(before + c + after, { caret: at + 1 });
   const chars = (t) => Array.from(t).map((c) => h('span', { class: 'ch' }, c)); // one span a letter, so a tap can find its gap
   // the caret stays in view when the text is wider than the field (all caps, a long name typed on a phone)
-  const showCaret = () => { const t = document.querySelector('.field .txt'), c = t && t.querySelector('.caret');
-    if (c) t.scrollLeft = Math.min(Math.max(t.scrollLeft, c.offsetLeft + 8 - t.clientWidth), Math.max(0, c.offsetLeft - 8)); };
-  queueMicrotask(showCaret); // after this draw is on the page
+  const old = document.querySelector('.field .txt'), was = old ? old.scrollLeft : 0; // a redraw keeps the text where it was, so a tap doesn't jump it
+  const showCaret = (from) => { const t = document.querySelector('.field .txt'), c = t && t.querySelector('.caret');
+    if (c) t.scrollLeft = Math.min(Math.max(from === undefined ? t.scrollLeft : from, c.offsetLeft + 8 - t.clientWidth), Math.max(0, c.offsetLeft - 8)); };
+  Promise.resolve().then(() => showCaret(was)); // after this draw is on the page (no queueMicrotask: Chrome 61)
   const caretTo = (i) => { P.caret = i; N.render(); };
   // tap the text: the caret goes to the nearest gap between letters (past the end: the end)
   const tapField = (e) => {
