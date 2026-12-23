@@ -101,7 +101,8 @@ function themeTick() {
   if (target !== dark && (idleFor() > IDLE_MS || N.view === 'night')) setDark(target);
 }
 
-N.toggleTheme = () => { manual = { dark: !dark, was: wantDark(now()) }; setDark(!dark); };
+// The sun/moon button only flips the colors: the view stays (the night layout still comes after the idle minute in dark).
+N.toggleTheme = () => { manual = { dark: !dark, was: wantDark(now()) }; dark = !dark; theme(); render(); };
 
 // The holiday theme follows the page's own date (so ?now= works); ?season=id forces one for demos.
 const seasonToday = () => (Q.get('season') ? SEASONS[Q.get('season')] || null : seasonFor(keyOf(now())));
