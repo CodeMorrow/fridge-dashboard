@@ -27,7 +27,8 @@ types=$(tar -tvzf "$archive" | cut -c1 | sort -u | tr -d '\n')
 [ -z "${types//[-d]/}" ] || die "the archive holds links or special files (types: $types); a backup.sh archive has only files and folders"
 grep -qx 'server/.env' <<<"$listing" || die "the archive has no server/.env"
 # The running service would write its own copy of the dinners over the restored one: stop it first.
-if [ "$APP_DIR" = /opt/fridge-dashboard ] && command -v systemctl >/dev/null && systemctl is-active --quiet fridge-dashboard; then
+# Guarded: the folder the service runs from, wherever it was installed. A restore into any other folder (the drill) is fine.
+if command -v systemctl >/dev/null && systemctl is-active --quiet fridge-dashboard && [ "$APP_DIR" -ef "$(systemctl show -p WorkingDirectory --value fridge-dashboard)" ]; then
   die "stop the service first: sudo systemctl stop fridge-dashboard (start it again after the restore)"
 fi
 

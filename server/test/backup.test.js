@@ -245,3 +245,19 @@ test('restore: the data from before is kept beside the restored copy, so restori
     assert.deepEqual(readdirSync(join(t.root, 'app', 'server')).filter((n) => n.startsWith('.restore')), []);
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });
+
+test('restore: refuses the folder the running service uses, wherever it is, and still allows a drill elsewhere', () => {
+  const t = setup();
+  try {
+    assert.equal(t.run().status, 0);
+    const app = join(t.root, 'app'), drill = join(t.root, 'drill'), bin = join(t.root, 'bin');
+    mkdirSync(join(drill, 'server'), { recursive: true }); mkdirSync(bin);
+    writeFileSync(join(bin, 'systemctl'), `#!/bin/sh\n[ "$1" = show ] && echo '${app}'\nexit 0\n`); // active, running from app
+    chmodSync(join(bin, 'systemctl'), 0o755);
+    const run = (dir) => spawnSync('bash', [restoreScript, join(t.out, t.list()[0])], { env: { ...process.env, APP_DIR: dir, OWNER: owner, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8', timeout: 20000 });
+    const r = run(app);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /stop the service first/);
+    assert.equal(run(drill).status, 0);
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
