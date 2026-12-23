@@ -2,10 +2,7 @@
   "weather": {
     "current": {
       "temp": 52,
-      "code": 0,
-      "text": "Sunny",
-      "hi": 68,
-      "lo": 47
+      "code": 0
     },
     "daily": [
       {
@@ -371,7 +368,6 @@
   },
   "lists": {
     "groceries": {
-      "projectId": "mock-groceries",
       "items": [
         {
           "id": "g1",
@@ -439,7 +435,6 @@
       ]
     },
     "todos": {
-      "projectId": "mock-todos",
       "items": [
         {
           "id": "t1",
