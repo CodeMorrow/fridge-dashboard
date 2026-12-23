@@ -1,9 +1,11 @@
-import { spawnSync } from 'node:child_process';
 // Direct tests for paths that were only covered indirectly (or not at all): readCapped, clearDue, the whole-feed calendar
 // fallback, MOCK_NOW parsing, and HEAD on static files.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { readCapped, getText } from '../src/http-util.js';
@@ -154,4 +156,21 @@ test('getText: a failed fetch, a non-2xx and an oversized body are errors named 
     globalThis.fetch = async () => new Response('ok');
     assert.equal(await getText('https://secret.example/abc', 'calendar', 100), 'ok');
   } finally { globalThis.fetch = real; }
+});
+
+test('a dinner file left by an earlier process with the same id is not read', () => {
+  const script = `import { writeFileSync, existsSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+    const f = join(tmpdir(), 'fridge-dinners-' + process.pid + '.json'); writeFileSync(f, '{"2026-01-01":"Old"}');
+    await import(${JSON.stringify(new URL('../src/index.js', import.meta.url).href)}); process.exit(existsSync(f) ? 1 : 0);`;
+  const env = { ...process.env, NODE_ENV: 'test' }; delete env.DINNERS_FILE;
+  assert.equal(spawnSync(process.execPath, ['--input-type=module', '-e', script], { env, timeout: 10000 }).status, 0);
+});
+
+test('a DINNERS_FILE named by the caller is not removed at start', () => {
+  const f = join(mkdtempSync(join(tmpdir(), 'fridge-keep-')), 'd.json');
+  writeFileSync(f, '{}');
+  const script = `await import(${JSON.stringify(new URL('../src/index.js', import.meta.url).href)}); process.exit(0);`;
+  assert.equal(spawnSync(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, NODE_ENV: 'test', DINNERS_FILE: f }, timeout: 10000 }).status, 0);
+  assert.ok(existsSync(f));
+  rmSync(dirname(f), { recursive: true });
 });

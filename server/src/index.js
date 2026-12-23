@@ -3,7 +3,7 @@ import { countdownsFor } from './holidays.js';
 import { createDinners, recentDinners } from './dinners.js';
 import { logProblem } from './log.js';
 import { readFile } from 'node:fs/promises';
-import { statSync, existsSync, realpathSync } from 'node:fs';
+import { statSync, existsSync, realpathSync, rmSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, normalize, extname, sep } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -22,7 +22,9 @@ const sentWeek = (m, today) => { const from = addKey(today, -400); return Object
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const DIST = here('../../web/dist');
 const LOGOS = here('../team-logos');
-const dinners = createDinners(process.env.DINNERS_FILE || (process.env.NODE_ENV === 'test' ? join(tmpdir(), 'fridge-dinners-' + process.pid + '.json') : here('../data/dinners.json'))); // tests never touch server/data
+const testDinners = process.env.NODE_ENV === 'test' && join(tmpdir(), 'fridge-dinners-' + process.pid + '.json');
+if (testDinners) rmSync(testDinners, { force: true }); // an earlier run with the same process id leaves its file behind
+const dinners = createDinners(process.env.DINNERS_FILE || testDinners || here('../data/dinners.json')); // tests never touch server/data
 const loadJson = async (p) => JSON.parse(await readFile(here(p), 'utf8'));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8' };
 
