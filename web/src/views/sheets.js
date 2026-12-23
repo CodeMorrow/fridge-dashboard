@@ -38,7 +38,7 @@ const FIXES = [[/^Offline|out of date ·/i, "The screen shows the last good data
 // One red pill for whatever is wrong: the note itself when there is one, a count when there are more; a tap lists them with what to do.
 export function problemsPill() {
   const p = problems();
-  return p.length > 0 && h('button', { class: 'btn pill warnp', type: 'button', onclick: () => problemsSheet(p) },
+  return p.length > 0 && h('button', { class: 'btn pill warnp' + (p.length > 1 ? ' many' : ''), type: 'button', onclick: () => problemsSheet(p) },
     h('span', { class: 'dot' }), h('span', { class: 't' }, p.length === 1 ? p[0] : p.length + ' problems'), h('span', null, '›')); // an element, so .pill spaces it and it never shrinks away
 }
 

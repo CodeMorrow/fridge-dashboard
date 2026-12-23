@@ -39,7 +39,7 @@ h1.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the Day v
 .chip { background: var(--ac); color: var(--on); border-radius: 20px; padding: 8px 16px; font-size: 18px; font-weight: 700; white-space: nowrap; }
 .chip.soft { background: var(--soft); color: var(--ac); }
 .hs > .chip.soft { min-width: 96px; overflow: hidden; text-overflow: ellipsis; } /* home header: a countdown ends in "…" rather than mid-word */
-.chip.next { display: flex; max-width: 420px; } /* a long title is cut, the time never is */
+.chip.next { display: flex; max-width: 420px; min-width: 0; } /* a long title is cut, the time never is */
 .chip.next .nt { overflow: hidden; text-overflow: ellipsis; min-width: 0; margin-right: 4px; }
 .mu { color: var(--mu); }
 svg { flex: none; }
@@ -227,7 +227,8 @@ svg { flex: none; }
 .toast.undo .bar { position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: var(--ua); animation: drain linear forwards; }
 @keyframes drain { from { width: 100%; } to { width: 0; } }
 .stale { font-size: 18px; font-weight: 700; color: var(--dg); white-space: nowrap; }
-.pill.warnp { color: var(--dg); border-color: var(--dg); flex: none; max-width: 100%; } /* home: whatever is wrong, one pill (sheets.js problemsSheet); never wider than its slot, so a long note ends in "…" and keeps its "›" */
+.pill.warnp { color: var(--dg); border-color: var(--dg); flex: 0 100000 auto; min-width: 120px; max-width: 100%; } /* whatever is wrong, one pill (sheets.js problemsSheet); never wider than its slot. On home it gives way before the chip does: the note ends in "…" and keeps its "›", and the sheet has it whole */
+.pill.warnp.many { flex: none; } /* "2 problems" is the whole message: the chip is cut instead */
 .warnp .t { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dot { display: block; width: 12px; height: 12px; border-radius: 6px; background: var(--dg); margin-right: 10px; flex: none; }
 .prob { display: flex; align-items: flex-start; font-size: 22px; line-height: 1.35; }

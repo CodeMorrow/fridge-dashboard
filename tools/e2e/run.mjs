@@ -663,6 +663,25 @@ try {
   ok('header chip: in a narrow slot the countdown ends in an ellipsis inside the slot', (await ev(`(() => { const s = document.querySelector('.hdr .hs'); s.style.flex = '0 0 200px'; const c = s.querySelector('.chip.soft'); if (!c) return false; return /in \\d+ days$/.test(c.textContent) && c.scrollWidth > c.clientWidth && getComputedStyle(c).textOverflow === 'ellipsis' && c.getBoundingClientRect().right <= s.getBoundingClientRect().right + 0.5; })()`)));
 
   // ---------- problems: every note in one red pill on home, listed in a sheet, and all under the date at night
+  // 430 px is the narrowest real slot (season picture); the stand-in logo is there because CI has no team logo files
+  const squeeze = `(() => { const s = document.querySelector('.hdr .hs'); s.style.flex = '0 0 430px'; if (!s.querySelector('.glogo')) { const l = document.createElement('span'); l.className = 'glogo hl'; s.insertBefore(l, s.querySelector('.chip')); l.style.flex = 'none'; } const p = s.querySelector('.warnp'), t = p.querySelector('.t'), c = s.querySelector('.chip'), edge = s.getBoundingClientRect().right + 0.5; return { chip: c.textContent, whole: c.scrollWidth <= c.clientWidth && c.getBoundingClientRect().right <= edge, time: c.lastElementChild ? c.lastElementChild.getBoundingClientRect().right <= edge : null, cut: t.scrollWidth > t.clientWidth, pill: Math.round(p.getBoundingClientRect().width), arrow: p.lastElementChild.getBoundingClientRect().right <= p.getBoundingClientRect().right }; })()`;
+  await patchState((body) => { body.attention = ["Can't add or change events here"]; });
+  await open('/?view=home');
+  let sq = await ev(squeeze);
+  ok('header chip: beside a long problem note the countdown stays whole and the note is cut, keeping its "›"', sq.whole && sq.cut && sq.pill >= 120 && sq.arrow, JSON.stringify(sq));
+  await open('/?view=home&now=2026-10-21T11:35:00-05:00');
+  sq = await ev(squeeze);
+  ok('header chip: beside a long problem note the next-up chip keeps its time', sq.chip === 'Dentistin 40 min' && sq.time && sq.pill >= 120 && sq.arrow, JSON.stringify(sq));
+  const longTitle = (body) => { body.calendar.events.forEach((x) => { if (x.title === 'Dentist') x.title = 'Dentist appointment across town with both kids'; }); };
+  await patchState((body) => { longTitle(body); body.attention = ["Can't add or change events here"]; });
+  await open('/?view=home&now=2026-10-21T11:35:00-05:00');
+  sq = await ev(squeeze);
+  ok('header chip: with a long title the next-up chip still keeps its time, and the note keeps 120 px', sq.chip.endsWith('kidsin 40 min') && sq.time && sq.pill >= 120 && sq.arrow, JSON.stringify(sq));
+  await patchState((body) => { longTitle(body); body.attention = ["Can't add or change events here", "The nightly backup didn't run"]; });
+  await open('/?view=home&now=2026-10-21T11:35:00-05:00');
+  sq = await ev(squeeze);
+  ok('header chip: the "2 problems" count is never cut; the chip is', sq.cut === false && sq.time && sq.arrow, JSON.stringify(sq));
+  await unpatch();
   await patchState((body) => { body.attention = ["Can't add or change events here", "The nightly backup didn't run"]; });
   await open('/?view=home');
   ok('problems: two notes make one "2 problems ›" pill in the home header, inside its slot', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'); if (!p) return false; const r = p.getBoundingClientRect(); return p.textContent === '2 problems›' && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && r.height >= 55.5 && !document.querySelector('.hdr .stale'); })()`)));
