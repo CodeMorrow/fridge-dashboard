@@ -138,7 +138,7 @@ function tick() {
     refreshSoon();
   }
   if (Q.get('view') && !Q.get('idle')) return; // demo mode: stay put
-  if (N.sheetEl && idleFor() > IDLE_MS) closeSheet(); // a forgotten detail sheet must not sit over the dashboard
+  if (N.sheetEl && idleFor() > idleLimit()) closeSheet(); // a forgotten detail sheet must not sit over the dashboard
   if (N.view !== 'home' && N.view !== 'night' && idleFor() > idleLimit()) go(idleView());
   else if (N.view === 'home' && dark && idleFor() > IDLE_MS && !N.sheetEl) go('night');
   themeTick();
