@@ -9,7 +9,7 @@ import { holidayIdFor } from '../season.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
 // shortcut: assumes the 1280x720 frame's timeline height (about 560 px); a taller screen only makes short events taller than needed
-const TL_PX = 560, TAP_PX = 56;
+const TL_PX = 560, TAP_PX = 56, STRIP_PX = 81; // STRIP_PX: the all-day strip (one row: 56 chip + 12 + 12 + 1 line, app.css .adstrip) takes that much of the timeline
 
 // Day k's timed events as boxes on an hour scale: a = start, b = end, in minutes after midnight (cut at the day's edges). The scale is
 // 7 AM-10 PM, widened by whole hours to fit. A box is drawn at least a tap target tall, so boxes that overlap as drawn sit side by side.
@@ -25,7 +25,7 @@ export function dayLayout(events, k) {
   });
   const h0 = Math.min(420, Math.floor(Math.min.apply(null, boxes.map((x) => x.a).concat(1440)) / 60) * 60);
   const h1 = Math.max(1320, Math.ceil(Math.max.apply(null, boxes.map((x) => x.b).concat(0)) / 60) * 60);
-  const min = (h1 - h0) * TAP_PX / TL_PX;
+  const min = (h1 - h0) * TAP_PX / (TL_PX - (allDay.length ? STRIP_PX : 0));
   boxes.forEach((x) => { x.top = Math.min(x.a, h1 - min); x.v = Math.max(x.b, x.top + min); }); // a late short event is drawn upward from the scale's end
   boxes.sort((x, y) => x.top - y.top || y.v - x.v);
   let group = [], cols = [], end = -1;

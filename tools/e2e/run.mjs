@@ -62,8 +62,8 @@ try {
   const groceries = async () => (await state()).lists.groceries;
   const byName = async (n) => (await groceries()).items.find((i) => i.content === n);
   // Change the page's /api/state answers until unpatch(): fn edits the parsed body.
-  const patchState = async (fn) => {
-    await send('Fetch.enable', { patterns: [{ urlPattern: '*api/state*', requestStage: 'Response' }] });
+  const patchState = async (fn, urlPattern = '*api/state*') => {
+    await send('Fetch.enable', { patterns: [{ urlPattern, requestStage: 'Response' }] });
     onEvent = async (d) => {
       if (d.method !== 'Fetch.requestPaused') return;
       const id = d.params.requestId;
@@ -205,6 +205,24 @@ try {
   await clickText('Close', '.sheet .act'); await wait(`!document.querySelector('.sheet')`, 'all-day sheet closed');
   await ev(`document.querySelector('.hdr .round[aria-label="Next day"]').click()`); await wait(`document.querySelector('h1').textContent === 'Sunday, October 18'`, 'Oct 18');
   ok('day view: a day with no all-day events has no strip', !(await ev(`!!document.querySelector('.adstrip')`)));
+  { // a crowded day: six all-day events (one shared by two people) and two 15-minute ones. The strip stays one row and the boxes stay tap targets
+    const ad = (id, title, cal, more) => ({ id, title, start: '2026-10-27', end: '2026-10-28', allDay: true, location: '', calendarName: cal, ...more });
+    const tm = (id, title, a, b) => ({ id, title, start: '2026-10-27T' + a + ':00-05:00', end: '2026-10-27T' + b + ':00-05:00', allDay: false, location: '', calendarName: 'John' });
+    await patchState((body) => { body.events.push(ad('a1', 'Grandma visiting', 'John', { calendars: ['John', 'Mary'] }), ad('a2', 'Spirit week: pajama day at school', 'Mary'), ad('a3', 'Trash pickup moved', 'John'),
+      ad('a4', 'Library books due', 'Mary'), ad('a5', 'Half day', 'John'), ad('a6', 'Dentist reminder', 'Mary'), tm('t1', 'Call', '09:00', '09:15'), tm('t2', 'Pills', '09:30', '09:45')); }, '*api/calendar*');
+    await open('/?view=month');
+    await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Tuesday, October 27')).click()`); await wait(`(document.querySelector('h1') || {}).textContent === 'Tuesday, October 27' && document.querySelectorAll('.adc').length === 6`, 'crowded day');
+    await sleep(1000); // the day's own read (also patched) answers and redraws
+    const m = JSON.parse(await ev(`JSON.stringify((() => { const s = document.querySelector('.adstrip'), t = document.querySelector('.tl').getBoundingClientRect(), c = document.querySelector('.tlc').getBoundingClientRect();
+      const small = [...document.querySelectorAll('.tev, .adc')].filter((e) => e.getBoundingClientRect().height < 55.5).map((e) => e.textContent + ' ' + Math.round(e.getBoundingClientRect().height));
+      const out = [...document.querySelectorAll('.tev')].filter((e) => { const r = e.getBoundingClientRect(); return r.top < t.top - 1 || r.bottom > t.bottom + 1; }).length;
+      const two = getComputedStyle(document.querySelector('.adc.pm'), '::before');
+      return { strip: s.offsetHeight, scrolls: s.scrollWidth > s.clientWidth, small, out, tlInCard: t.bottom <= c.bottom + 1, twoW: two.width, twoBg: two.backgroundImage.split('var(').length + two.backgroundImage.split('rgb').length }; })())`));
+    await unpatch();
+    ok('day view: many all-day events stay one row (69 px + 12 margin = day.js STRIP_PX) that scrolls sideways', m.strip === 69 && m.scrolls, JSON.stringify(m));
+    ok('day view: with the all-day strip, short events and chips are still tap targets (56 px) and inside the timeline', m.small.length === 0 && m.out === 0 && m.tlInCard, JSON.stringify(m));
+    ok('day view: a shared all-day event shows one bar per person (2 people: 11 px)', m.twoW === '11px', JSON.stringify(m));
+  }
   await open('/');
   await ev(`document.querySelectorAll('.day .hd')[1].click()`); await wait(`!!document.querySelector('.tl')`, 'card header opens the day');
   ok('home: a day card\'s header opens that day, not the forecast', (await ev(`document.querySelector('h1').textContent`)) === 'Thursday, October 22');
