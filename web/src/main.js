@@ -66,6 +66,7 @@ function render() {
   if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => fitCards(app)); // text grows a few px once a font face is in: fit again
   if (shown.view === N.view && shown.params === N.params) [].forEach.call(app.querySelectorAll('.js-scroll'), (x, i) => { const t = tops[i] || [0, 0]; x.scrollTop = t[0]; x.scrollLeft = t[1]; }); // a data refresh keeps your place; navigating resets it
   shown = { view: N.view, params: N.params };
+  app.classList.toggle('typing', N.view === 'keyboard'); // messages move clear of the keys
   if ((dark && N.view === 'night') !== stage.classList.contains('dim')) theme(); // any touch leaves night, so the night palette lifts with it
   tickClock();
 }

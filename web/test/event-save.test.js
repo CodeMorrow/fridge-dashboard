@@ -1,4 +1,4 @@
-import { toasts } from './dom-stub.js';
+import { toasts, toastEls } from './dom-stub.js';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { resetToasts } from '../src/util.js';
@@ -278,4 +278,38 @@ test('a day read that lands during the Undo wait does not bring the deleted even
   await p;
   assert.deepEqual(sent, []); // Undo: nothing sent
   assert.deepEqual(titles(await calendar('2026-10-22', '2026-10-22')), ['Dentist 12:15']); // and a later read shows it again
+});
+
+const tryAgain = async () => { fail = false; sent = []; toastEls[toastEls.length - 1].kids[1].on.click(); await new Promise((r) => setTimeout(r, 30)); };
+
+test('two adds refused by the limit: the one Try again sends both', async () => {
+  fail = 429;
+  await saveEvent('POST', Object.assign({}, add), []);
+  await saveEvent('POST', Object.assign({}, add, { title: 'Swim' }), []);
+  await tryAgain();
+  assert.deepEqual(sent.sort(), ['POST Piano', 'POST Swim']);
+});
+
+test('one event edited twice, both refused: Try again sends only the newer edit', async () => {
+  fail = 429;
+  await saveEvent('PATCH', edit({ title: 'E1' }), [], dentist);
+  await saveEvent('PATCH', edit({ title: 'E2' }), [], dentist);
+  await tryAgain();
+  assert.deepEqual(sent, ['PATCH E2']);
+});
+
+test('two days of a series refused: both are resent; a day is not resent over a newer change to the whole series', async () => {
+  const day = (rid) => Object.assign({}, dentist, { rid });
+  fail = 429;
+  await saveEvent('PATCH', edit({ rid: 'r1', scope: 'one', title: 'D1' }), [], day('r1'));
+  await saveEvent('PATCH', edit({ rid: 'r2', scope: 'one', title: 'D2' }), [], day('r2'));
+  await tryAgain();
+  assert.deepEqual(sent.sort(), ['PATCH D1', 'PATCH D2']);
+  fail = 429;
+  await saveEvent('PATCH', edit({ rid: 'r1', scope: 'one', title: 'D3' }), [], day('r1'));
+  fail = false;
+  await saveEvent('PATCH', edit({ rid: 'r2', scope: 'all', title: 'All' }), [], day('r2'));
+  const limit = toastEls.filter((e) => /Too many/.test(e.textContent)).pop();
+  sent = []; limit.kids[1].on.click(); await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(sent, []);
 });
