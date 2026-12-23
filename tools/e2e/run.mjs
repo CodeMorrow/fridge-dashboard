@@ -521,6 +521,10 @@ try {
     ok('keyboard: a slide far left stops at the start', (await field()) === '|M iilk', await field());
     await ev(`document.querySelector('.key[aria-label="Backspace"]').click()`);
     ok('keyboard: Backspace at the start does nothing', (await field()) === '|M iilk', await field());
+    await tap(sp[0], sp[1]); await sleep(200);
+    ok('keyboard: no space at the start', (await field()) === '|M iilk', await field());
+    await clickText('x', '.key');
+    ok('keyboard: typing after a slide far left lands at the start (the slide stopped at 0, not below)', (await field()) === 'x|M iilk', await field());
     await ev(`document.querySelector('[aria-label="Clear"]').click()`); await clickText('O', '.key');
     ok('keyboard: Clear puts the caret back at the end', (await field()) === 'O|', await field());
     await open('/?view=keyboard&list=groceries&text=' + encodeURIComponent('WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'));
