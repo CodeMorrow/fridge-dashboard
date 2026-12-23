@@ -638,6 +638,10 @@ try {
       await touch('touchStart', [h2, dot]); await touch('touchMove', [h2, { ...dot, x: dot.x + 13 }]); await touch('touchEnd', [{ ...dot, x: dot.x + 13 }]); await sleep(300); await touch('touchEnd', []); await sleep(200);
       const after = await ev(`(document.querySelector('.field .txt') || {}).textContent || 'the keyboard closed'`);
       ok('keyboard: a finger rolling off a key onto Add does not add', after === 'Xa.', after);
+      const s0 = await at('Space', 0); await touch('touchStart', [s0]); const s1 = { ...s0, x: s0.x - 45 }; await touch('touchMove', [s1]); await sleep(100);
+      const add = await at('Add', 1); await touch('touchStart', [s1, add]); await sleep(40); await touch('touchEnd', [add]); await sleep(300);
+      ok('keyboard: Add does nothing while a finger is sliding the cursor', await ev(`!!document.querySelector('.kbd.drag')`));
+      await touch('touchEnd', []); await sleep(200);
     }
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
   }
