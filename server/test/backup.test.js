@@ -245,3 +245,22 @@ test('restore: the data from before is kept beside the restored copy, so restori
     assert.deepEqual(readdirSync(join(t.root, 'app', 'server')).filter((n) => n.startsWith('.restore')), []);
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });
+
+test('restore: refuses the folder the running service uses, wherever it is, and still allows a drill elsewhere', () => {
+  const t = setup();
+  try {
+    assert.equal(t.run().status, 0);
+    const app = join(t.root, 'app'), drill = join(t.root, 'drill'), bin = join(t.root, 'bin');
+    mkdirSync(join(drill, 'server'), { recursive: true }); mkdirSync(bin);
+    // active unless STOPPED; answers only the exact question asked of this unit
+    writeFileSync(join(bin, 'systemctl'), `#!/bin/sh\ncase "$*" in\n  "is-active --quiet fridge-dashboard") [ -z "$STOPPED" ] ;;\n  "show -p WorkingDirectory --value fridge-dashboard") echo "\${WD-${app}}" ;;\n  *) exit 1 ;;\nesac\n`);
+    chmodSync(join(bin, 'systemctl'), 0o755);
+    const run = (dir, env) => spawnSync('bash', [restoreScript, join(t.out, t.list()[0])], { env: { ...process.env, APP_DIR: dir, OWNER: owner, PATH: `${bin}:${process.env.PATH}`, ...env }, encoding: 'utf8', timeout: 20000 });
+    const r = run(app);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /stop the service first/);
+    assert.equal(run(drill).status, 0);
+    assert.notEqual(run(drill, { WD: '' }).status, 0); // the folder can't be read: refuse
+    assert.equal(run(app, { STOPPED: '1' }).status, 0); // the documented way: stop, then restore
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
