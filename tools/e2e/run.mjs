@@ -783,7 +783,7 @@ try {
   // The Day view's own read is held until the add sheet is open, then let through: Save must still draw into the list the Day view
   // shows by then. On a slow runner that read often answered after the tap (CI: "Yoga first drawn NOT pulsing, 2422 ms").
   let heldDay = null;
-  await send('Fetch.enable', { patterns: [{ urlPattern: '*api/calendar?from=2026-10-22&to=2026-10-22*', requestStage: 'Request' }] });
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*api/calendar?from=2026-10-18&to=2026-10-24*', requestStage: 'Request' }] });
   onEvent = (d) => { if (d.method === 'Fetch.requestPaused') { if (heldDay) send('Fetch.continueRequest', { requestId: d.params.requestId }); else heldDay = d.params.requestId; } };
   await openThu();
   await clickText('Add event', '.act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'New event'`, 'add sheet');
