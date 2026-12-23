@@ -300,7 +300,7 @@ try {
   await ev(`document.querySelector('.hdr .round').click()`); await wait(`document.getElementById('stage').className !== ${JSON.stringify(before)}`, 'theme flip');
   ok('theme toggle flips light/dark at once', (await ev(`document.getElementById('stage').className`)) !== before);
   ok('home: the moon button keeps you on home (no night layout)', (await ev(`!document.querySelector('.bigclock') && !!document.querySelector('.day')`)));
-  ok('home: in dark the button reads Switch to light theme', (await ev(`document.querySelector('.hdr .round').getAttribute('aria-label')`)) === 'Switch to light theme');
+  ok('home: in dark the button reads Switch to light theme', (await ev(`document.querySelector('.hdr .round')?.getAttribute('aria-label')`)) === 'Switch to light theme');
   await ev(`document.querySelector('.hdr .round').click()`); await wait(`document.getElementById('stage').className === ${JSON.stringify(before)}`, 'theme flip back');
   ok('home: the sun button flips back to light and stays on home', !(await ev(`!!document.querySelector('.bigclock')`)) && (await ev(`!!document.querySelector('.day')`)));
 
