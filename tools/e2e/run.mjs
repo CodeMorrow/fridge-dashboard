@@ -211,8 +211,22 @@ try {
     ok('day picker: Done goes back to the edit sheet with the new day picked, nothing saved yet', (await dueChips()).includes('*Nov 28') && (await todoBy('Vet')).due === '2026-11-15', await dueChips());
     await clickText('Save', '.sheet .act'); await until(async () => (await todoBy('Vet')).due === '2026-11-28', 10000, 'Vet moved to Nov 28');
     ok('edit sheet: Save keeps the picked day', !(await ev(`!!document.querySelector('.sheet')`)));
+    await ev(`[...document.querySelectorAll('.lrow')].find((r) => r.textContent.includes('Vet')).querySelector('.edit').click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit to-do'`, 'edit to-do again');
+    await clickText('Tomorrow', '.sheet .chip2'); await wait(`!!document.querySelector('.sheet .chip2.sel') && document.querySelector('.sheet .chip2.sel').textContent === 'Tomorrow'`, 'draft Tomorrow');
+    await clickText('Pick a day…', '.sheet .chip2'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'October 2026'`, 'picker on the draft month');
+    for (const mo of ['November 2026', 'December 2026', 'January 2027']) { await ev(`document.querySelector('[aria-label="Next month"]').click()`); await wait(`document.querySelector('.sheet h2').textContent === ${JSON.stringify(mo)}`, mo); }
+    ok('day picker: Next month rolls into January 2027, Friday the 1st under F', await ev(`(() => { const g = [...document.querySelector('.pickgrid').children]; const i = g.indexOf(document.querySelector('[aria-label="Friday, January 1"]')); return i === 7 + 5 && g[i % 7].textContent === 'F'; })()`));
+    await clickText('Cancel', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit to-do'`, 'edit sheet after Cancel');
+    ok('day picker: Cancel keeps the edit sheet\'s unsaved draft (Tomorrow)', (await dueChips()).includes('*Tomorrow'), await dueChips());
+    await clickText('Cancel', '.sheet .act'); await wait(`!document.querySelector('.sheet')`, 'edit sheet closed');
+    await ev(`document.querySelector('.addbtn').click()`); await wait(`!!document.querySelector('.kbd')`, 'to-do keyboard (cancel trip)');
+    await clickText('Today', '.chip2'); await clickText('Pick a day…', '.chip2'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'October 2026'`, 'picker from the keyboard');
+    await clickText('Cancel', '.sheet .act'); await wait(`!document.querySelector('.sheet') && !!document.querySelector('.kbd')`, 'keyboard after Cancel');
+    ok('day picker: Cancel from the add screen goes back to the keyboard with Today still picked', (await dueChips()).startsWith('None|*Today|'), await dueChips());
+    await clickText('Cancel', '.hdr .btn'); await wait(`!document.querySelector('.kbd')`, 'left the keyboard');
   }
 
+  // ---------- long lists scroll and keep their place
   for (let i = 1; i <= 30; i++) await fetch(base + '/api/lists/todos/items', { method: 'POST', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ content: 'Extra to-do ' + i }) });
   await open('/?view=list&list=todos&layout=grouped');
   const dims = await ev(`(() => { const s = document.querySelector('.js-scroll'); return [s.scrollHeight, s.clientHeight]; })()`);

@@ -222,6 +222,7 @@ export function editSheet(list, id, draft) {
     const opts = [null, today, addKey(today, 1), addKey(today, 2), addKey(today, 3)];
     [item.due, d.due].forEach((x) => { if (x && opts.indexOf(x) < 0) opts.splice(1, 0, x); }); // its own date and a picked one get a chip too
     const back = { view: N.view, params: N.params };
+    const again = (x) => { if (!find(list, id)) closeSheet(); editSheet(list, id, x); }; // gone meanwhile: a toast, no sheet (as after Delete's Cancel)
     const openKeyboard = () => go('keyboard', {
       title: 'Rename', text: d.name, goLabel: 'Done',
       onDone: (t) => { go(back.view, back.params); editSheet(list, id, { ...d, name: t }); },
@@ -235,7 +236,7 @@ export function editSheet(list, id, draft) {
         h('button', { class: 'btn input', type: 'button', style: 'width:100%', onclick: openKeyboard }, d.name),
         todo && h('div', { class: 'lab2' }, 'Due'),
         todo && h('div', { class: 'wrap' }, opts.map((o) => chip(o === d.due, o ? dueLabel(o)[0] : 'None', () => { d.due = o; redraw(); })),
-          pickDayBtn(() => pickDaySheet(d.due, (k) => editSheet(list, id, { ...d, due: k }), () => editSheet(list, id, d)))),
+          pickDayBtn(() => pickDaySheet(d.due, (k) => again({ ...d, due: k }), () => again(d)))),
         secs.length > 0 && h('div', { class: 'lab2' }, 'Store'),
         secs.length > 0 && h('div', { class: 'wrap' }, secs.concat([{ id: null, name: 'Other' }]).map((s) => chip(s.id === d.sectionId, s.name, () => { d.sectionId = s.id; redraw(); })))),
       h('div', { class: 'hs', style: 'margin-top:16px' },

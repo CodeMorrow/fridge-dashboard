@@ -54,6 +54,23 @@ test('add: the row shows at once with a temporary id, then takes the real one', 
   assert.equal(items()[2].sectionId, 's1');
 });
 
+test('add with a due date: the date goes out after the add, on the real id; Try again after a failed add sends both', async () => {
+  await addItem('groceries', 'Bread', null, '2026-10-30');
+  await sleep(50);
+  assert.deepEqual(log, ['POST ', 'PATCH /real1']);
+  assert.equal(find('real1').due, '2026-10-30');
+  assert.equal(db.find((x) => x.id === 'real1').due, '2026-10-30');
+  log.length = 0; fail = 'POST'; code = 503; // busy: the add surely didn't land, so it offers Try again
+  await addItem('groceries', 'Jam', null, '2026-11-02');
+  await sleep(50);
+  assert.deepEqual(log, ['POST ']); // a failed add sends no date
+  fail = null;
+  toastEls[toastEls.length - 1].kids[1].on.click();
+  await sleep(80);
+  assert.deepEqual(log, ['POST ', 'POST ', 'PATCH /real2']);
+  assert.equal(db.find((x) => x.id === 'real2').due, '2026-11-02');
+});
+
 test('add that fails removes only its own temporary row, even if a refresh replaced the list meanwhile', async () => {
   fail = 'POST';
   const p = addItem('groceries', 'Bread');

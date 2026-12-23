@@ -127,12 +127,12 @@ export async function addItem(list, content, sectionId, due) {
   if (list === 'todos') tmp.due = null;
   items(list).push(tmp);
   emit('local');
-  tmp.pending = write(() => req('POST', '/api/lists/' + list + '/items', sectionId ? { content, sectionId } : { content }));
+  // the real id is set inside the chain, before anything chained on it (the date below, an edit) runs: on the frame's old engine an
+  // `await` here would resume only after those, and they would still see the temporary id and send nothing
+  tmp.pending = write(() => req('POST', '/api/lists/' + list + '/items', sectionId ? { content, sectionId } : { content })).then((r) => { moved.set(tmp.id, r.id); tmp.id = r.id; return r; });
   if (due) setDue(list, tmp.id, due); // sent once the add has its real id; a failed add sends nothing
   try {
-    const r = await tmp.pending;
-    moved.set(tmp.id, r.id);
-    tmp.id = r.id; // only the id (and date) from the reply: a rename or check made while the add was out must stay on screen
+    const r = await tmp.pending; // only the id (above) and date from the reply: a rename or check made while the add was out must stay on screen
     if (r.due !== undefined && !tmp.due) tmp.due = r.due; // a date set meanwhile (here or in the edit sheet) is on its way: keep it
     if (S.srv && S.srv[list]) S.srv[list][tmp.id] = { content: r.content === undefined ? content : r.content, checked: !!r.checked, due: r.due === undefined ? null : r.due, sectionId: r.sectionId === undefined ? sectionId || null : r.sectionId };
   } catch (e) {
