@@ -563,6 +563,39 @@ try {
     await ev(`document.querySelector('.key[aria-label="Backspace"]').click()`);
     ok('keyboard: an emoji is one letter to the caret and Backspace', (await field()) === 'Pie |', await field());
   }
+  { // fast typing: the next finger lands before the last one lifts (real touches; the browser sends no click for either)
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    const touch = (type, pts) => send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    const at = (label, id) => ev(`(() => { const b = [...document.querySelectorAll('.key')].find((x) => x.textContent === ${JSON.stringify(label)} || x.getAttribute('aria-label') === ${JSON.stringify(label)}); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, id: ${id} }; })()`);
+    const roll = async (a, b) => { const p = await at(a, 0); await touch('touchStart', [p]); const q = await at(b, 1); await touch('touchStart', [p, q]); await touch('touchMove', [p]); /* b lifts: CDP takes a missing point as lifted */ await touch('touchEnd', []); await sleep(200); };
+    const tap = async (a) => { await touch('touchStart', [await at(a, 0)]); await sleep(40); await touch('touchEnd', []); await sleep(200); };
+    const text = () => ev(`document.querySelector('.field .txt').textContent`);
+    // polls every 2 s here, not 60, for the last check. All on one page: headless Chrome drops touches on a second page load
+    const fast = (await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const s = window.setInterval; window.setInterval = (f, ms) => s(f, ms === 60000 ? 2000 : ms); })()` })).result.identifier;
+    await open('/?idle=2&view=keyboard&list=groceries&text=M');
+    await roll('i', 'l');
+    ok('keyboard: overlapping taps type both letters, in order', (await text()) === 'Mil', await text());
+    await tap('k');
+    ok('keyboard: a plain tap types one letter, not two', (await text()) === 'Milk', await text());
+    await roll('Space', 'a');
+    ok('keyboard: a letter tapped while the space bar is still down comes after its space', (await text()) === 'Milk a', await text());
+    await roll('b', 'Backspace');
+    ok('keyboard: Backspace overlapping a letter deletes that letter', (await text()) === 'Milk a', await text());
+    await roll('Space', 'Backspace');
+    ok('keyboard: Backspace tapped while the space bar is still down takes that space, not the letter before', (await text()) === 'Milk a', await text());
+    await tap('123'); await tap('7');
+    ok('keyboard: the 123 key switches once a tap, and digits type', (await text()) === 'Milk a7', await text());
+    await tap('ABC'); await tap('Shift'); await tap('B');
+    ok('keyboard: Shift switches once a tap', (await text()) === 'Milk a7B', await text());
+    // the last keys pressed left the page while touched, so nothing told the document the fingers are up: the page must still know
+    await roll('Space', 'c');
+    ok('keyboard: overlapping space and letter, then nobody touches it', (await text()) === 'Milk a7B c', await text());
+    await wait(`!!document.querySelector('.week')`, 'home after the idle time');
+    const r = await ev(`+document.getElementById('stage').dataset.read`);
+    ok('keyboard: after overlapping taps the abandoned page still draws new data', await drawnAfter(r).catch((e) => { if (died) throw e; return false; }));
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fast });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  }
   await open('/?idle=2&view=keyboard&list=groceries&text=Mil');
   await sleep(3500); // past the 2 s idle limit of other views, inside the keyboard's 3x
   ok('keyboard: a typed draft survives the normal idle time', (await ev(`!!document.querySelector('.kbd') && document.querySelector('.field .txt').textContent === 'Mil'`)));
