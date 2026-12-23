@@ -6,4 +6,4 @@ console.warn = (m) => parentPort.postMessage({ warn: String(m) }); // the main t
 const { text, fromKey, toKey, calName, skip, slot } = workerData;
 const events = parseIcs(text);
 parentPort.postMessage({ uids: events.map((e) => uidOf(e.component)) });
-parentPort.postMessage({ out: expand(events, fromKey, toKey, calName, { skip: new Set(skip), onEach: (i) => Atomics.store(slot, 0, i + 1) }) });
+parentPort.postMessage({ out: fromKey ? expand(events, fromKey, toKey, calName, { skip: new Set(skip), onEach: (i) => Atomics.store(slot, 0, i + 1) }) : [] });
