@@ -258,7 +258,7 @@ async function sendLogo(res, id) {
 // Read per request by /api/state only, so a malformed MOCK_NOW cannot break other API calls (health included).
 // Trash goes to the curb Tuesday night. Holiday shifts are not handled (shortcut: fixed weekday, add a date list if pickup moves).
 export const headsUpFor = (today) => (new Date(today + 'T00:00:00Z').getUTCDay() === 2 ? [{ label: 'Trash tonight' }] : []);
-// After a restart a source has nothing cached, so /api/state waits for its upstream (up to 10 s), and the frame gives up at 10 s.
+// After a restart a source has nothing cached, so /api/state waits for its upstream (up to 10 s), and the frame gives up at 15 s.
 // Until a source's first answer, past STATE_MS the reply goes out with it empty and stale, and the fetch fills the cache for the next poll.
 // Later reads are not capped: a slow refetch after a write must bring the written data, not an older copy (the frame keeps its own until then).
 const STATE_MS = 6000;

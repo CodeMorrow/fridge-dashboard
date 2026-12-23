@@ -4,13 +4,14 @@ import { N } from './nav.js';
 // times out (Chrome 61 has no AbortController for fetch), so a stalled connection is closed instead of piling up: the browser only
 // allows a handful of connections to one host, and leaked ones would eventually block taps.
 // Writes carry x-dashboard (the server refuses writes without it: cross-site request forgery) and wait longer than the
-// server's own 10 s upstream timeout, so the server's error arrives before ours gives up.
+// server's own 10 s upstream timeout, so the server's error arrives before ours gives up. A read waits longer than that too (15 s): the
+// server may answer with its last good copy only once a slow source has timed out, and giving up first would show "Offline".
 export function req(method, url, body, ms) {
   const write = method !== 'GET';
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open(method, url);
-    x.timeout = ms || (write ? 25000 : 10000);
+    x.timeout = ms || (write ? 25000 : 15000);
     if (write) x.setRequestHeader('x-dashboard', '1');
     if (body) x.setRequestHeader('content-type', 'application/json');
     x.onload = () => {
