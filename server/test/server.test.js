@@ -287,9 +287,9 @@ test('calendar edits on the sample week: add, edit and move, delete; team games 
 
 test('a source too slow for /api/state is sent empty and stale, until its first answer only', async () => {
   const slow = (v, ms) => new Promise((r) => setTimeout(r, ms, v));
-  assert.deepEqual(await capped('t1', new Promise(() => {}), [], 20), { value: [], stale: true, at: null });
+  assert.deepEqual(await capped('t1', new Promise(() => {}), [], 20), { value: [], stale: true, at: null, down: true });
   await capped('t1', Promise.resolve({ value: [], stale: true, at: null }), [], 20); // an upstream that failed has not answered
-  assert.deepEqual(await capped('t1', new Promise(() => {}), [], 20), { value: [], stale: true, at: null });
+  assert.deepEqual(await capped('t1', new Promise(() => {}), [], 20), { value: [], stale: true, at: null, down: true });
   assert.deepEqual(await capped('t1', Promise.resolve({ value: [1], stale: false, at: 5 }), [], 20), { value: [1], stale: false, at: 5 });
   // e.g. a write reset the cache and the refetch is slow: wait for it, never an older or empty copy
   assert.deepEqual(await capped('t1', slow({ value: [2], stale: false, at: 6 }, 60), [], 20), { value: [2], stale: false, at: 6 });

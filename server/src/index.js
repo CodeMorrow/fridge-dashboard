@@ -264,7 +264,8 @@ async function sendLogo(res, id) {
 // Trash goes to the curb Tuesday night. Holiday shifts are not handled (shortcut: fixed weekday, add a date list if pickup moves).
 export const headsUpFor = (today) => (new Date(today + 'T00:00:00Z').getUTCDay() === 2 ? [{ label: 'Trash tonight' }] : []);
 // After a restart a source has nothing cached, so /api/state waits for its upstream (up to 10 s), and the frame gives up at 15 s.
-// Until a source's first answer, past STATE_MS the reply goes out with it empty and stale, and the fetch fills the cache for the next poll.
+// Until a source's first answer, past STATE_MS the reply goes out with it empty, stale and down, and the fetch fills the cache for the next poll.
+// down: an empty calendar must read "not loading", not "nothing planned", however long the upstream hangs.
 // Later reads are not capped: a slow refetch after a write must bring the written data, not an older copy (the frame keeps its own until then).
 const STATE_MS = 6000;
 const answered = new Set();
@@ -272,7 +273,7 @@ export const capped = (key, p, empty, ms = STATE_MS) => {
   const mine = p.then((r) => { if (r.at) answered.add(key); return r; }); // a failure (at: null) is not an answer: the next poll is capped again
   if (answered.has(key)) return mine;
   let t;
-  const late = new Promise((r) => { t = setTimeout(r, ms, { value: empty, stale: true, at: null }); });
+  const late = new Promise((r) => { t = setTimeout(r, ms, { value: empty, stale: true, at: null, down: true }); });
   return Promise.race([mine, late]).finally(() => clearTimeout(t));
 };
 const emptyLists = () => Object.fromEntries(lists.names.map((n) => [n, { viewStyle: 'list', sections: [], items: [] }]));
