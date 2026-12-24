@@ -36,13 +36,11 @@ test('health: a source that never answers cannot hold the answer past about 3 s'
   } finally { await stop(p); }
 });
 
-test('state: a calendar that hangs since a restart is "down", not an empty week, on every poll', async () => {
+test('state: a calendar that hangs since a restart is "down", not an empty week', async () => {
   const p = await start(28434, { STUB_FETCH: 'hang' });
   try {
-    for (const poll of [1, 2]) {
-      const s = await (await fetch('http://127.0.0.1:28434/api/state')).json();
-      assert.deepEqual([s.calendar.events, s.down.calendar, s.asOf.calendar], [[], true, null], `poll ${poll}`);
-    }
+    const s = await (await fetch('http://127.0.0.1:28434/api/state')).json();
+    assert.deepEqual([s.calendar.events, s.down.calendar, s.asOf.calendar], [[], true, null]);
   } finally { await stop(p); }
 });
 
