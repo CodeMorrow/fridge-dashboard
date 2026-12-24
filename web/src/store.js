@@ -295,7 +295,7 @@ export function remove(list, id, ms = UNDO_MS) {
 // usual 25 s, so a slow save that then succeeds is not rolled back with "Couldn't save" (a retry would add a duplicate). The event is already on screen meanwhile.
 const EVENT_MS = 90000;
 function evFail(e, what, again, add) {
-  if (/503/.test(e.message)) return toast("Calendar edits aren't set up yet. Tell John.");
+  if (/503/.test(e.message)) return toast("Calendar edits aren't set up yet. Get this looked at.");
   failed(e, "Couldn't " + what, again, add);
 }
 let calV = 0;
