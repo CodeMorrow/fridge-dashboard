@@ -31,7 +31,7 @@ export function forecast() {
       clock()),
     h('div', { class: 'hs grow', style: '--g:16px;align-items:stretch;flex:1 1 0;min-height:0' },
       h('div', { class: 'card grow', style: 'padding:12px 16px' },
-        down && h('div', { class: 'empty' }, "The weather isn't loading right now. It comes back on its own. If it's still like this tomorrow, tell John."),
+        down && h('div', { class: 'empty' }, "The weather isn't loading right now. It comes back on its own. If it's still like this tomorrow, get it looked at."),
         w.daily.map((x) => h('div', { class: 'frow' + (x.date === today ? ' today' : '') },
           h('div', { style: 'width:92px;font-size:20px;font-weight:700' }, x.date === today ? 'Today' : dayLabel(x.date)),
           h('span', { class: 'icp' }, wico(dayIcon(x), 34), wico(nightIcon(x), 34)),

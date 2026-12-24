@@ -686,7 +686,7 @@ try {
   await open('/?view=home');
   ok('problems: two notes make one "2 problems ›" pill in the home header, inside its slot', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'); if (!p) return false; const r = p.getBoundingClientRect(); return p.textContent === '2 problems›' && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && r.height >= 55.5 && !document.querySelector('.hdr .stale'); })()`)));
   await ev(`document.querySelector('.hdr .warnp').click()`); await wait(`!!document.querySelector('.sheet .prob')`, 'problems sheet');
-  ok('problems: the pill opens a sheet with each note and what to do', (await ev(`(() => { const r = [...document.querySelectorAll('.sheet .prob')]; return document.querySelector('.sheet h2').textContent === '2 things need fixing' && r.length === 2 && /calendar app on your phone/.test(r[0].textContent) && /Tell John/.test(r[1].textContent); })()`)));
+  ok('problems: the pill opens a sheet with each note and what to do', (await ev(`(() => { const r = [...document.querySelectorAll('.sheet .prob')]; return document.querySelector('.sheet h2').textContent === '2 things need fixing' && r.length === 2 && /calendar app on your phone/.test(r[0].textContent) && /get this looked at/.test(r[1].textContent); })()`)));
   await open('/?view=night&theme=dark');
   ok('problems: night shows every note under the date', (await ev(`[...document.querySelectorAll('.notes .stale')].map((x) => x.textContent).join('|')`)) === "Can't add or change events here|The nightly backup didn't run");
   await unpatch();
@@ -788,7 +788,7 @@ try {
   await patchState((body) => { delete body.weather; });
   await open('/?view=forecast');
   ok('forecast: without weather data it shows a page, not a blank screen', (await ev(`!!document.querySelector('h1') && document.querySelector('h1').textContent === 'Forecast' && document.body.textContent.includes("The weather isn't loading right now") && document.body.textContent.includes('No hourly weather right now')`)));
-  ok('forecast: without weather data it says what to do if it lasts, and credits no weather source', (await ev(`document.body.textContent.includes("If it's still like this tomorrow, tell John.") && !document.querySelector('.credit')`)));
+  ok('forecast: without weather data it says what to do if it lasts, and credits no weather source', (await ev(`document.body.textContent.includes("If it's still like this tomorrow, get it looked at.") && !document.querySelector('.credit')`)));
   await open('/?theme=dark&view=night');
   ok('night: without weather data it shows dashes, not a blank screen', (await ev(`!!document.querySelector('.bigclock') && document.body.textContent.includes('–')`)));
   await open('/?view=home');

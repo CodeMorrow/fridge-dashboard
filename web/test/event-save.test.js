@@ -181,10 +181,10 @@ test('in order: the first saved, the second fails: the first edit shows', async 
   await refresh();
 });
 
-test('calendar edits not set up (503): says to tell John, no Try again', async () => {
+test('calendar edits not set up (503): says to get it looked at, no Try again', async () => {
   fail = 503;
   await saveEvent('POST', Object.assign({}, add), []);
-  assert.deepEqual(toasts, ["Calendar edits aren't set up yet. Tell John."]);
+  assert.deepEqual(toasts, ["Calendar edits aren't set up yet. Get this looked at."]);
 });
 
 test('Try again on a failed add sends it again and it shows', async () => {

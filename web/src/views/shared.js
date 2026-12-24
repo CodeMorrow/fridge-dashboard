@@ -66,7 +66,7 @@ export const oldSince = () => oldOf(S.offline ? ['weather', 'calendar', 'lists']
 export const weatherOld = () => !!oldOf(['weather']);
 export function oldNote() {
   const since = oldSince();
-  return since && h('div', { class: 'oldmsg' }, h('b', null, 'Not updated since ' + ageText(since, now())), h('div', null, "These events and lists may be wrong. If it's still like this tomorrow, tell John."));
+  return since && h('div', { class: 'oldmsg' }, h('b', null, 'Not updated since ' + ageText(since, now())), h('div', null, "These events and lists may be wrong. If it's still like this tomorrow, get it looked at."));
 }
 
 // due date chip for a to-do: [label, highlight?]
