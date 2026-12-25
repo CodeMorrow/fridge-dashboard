@@ -799,7 +799,7 @@ test('calendarSource: a feed that turns unreadable keeps serving the last good c
 });
 
 test('.env: a quoted ICAL_URLS may put one calendar on each line', () => {
-  const env = Object.fromEntries(parseEnv('PORT=8080\r\nICAL_URLS="\r\nFamily=https://x.test/a.ics?k=1,\r\nPartner=webcal://y.test/b.ics\r\n"\r\nPLACE=\'Omaha\'\r\nEMPTY=\nHOST=h\n'));
+  const env = Object.fromEntries(parseEnv('PORT=8080\r\nICAL_URLS="\r\nFamily=https://x.test/a.ics?k=1\r\n# Off=https://x.test/off.ics\r\nPartner=webcal://y.test/b.ics\r\n"\r\nPLACE=\'Omaha\'\r\nEMPTY=\nHOST=h\n'));
   assert.deepEqual([env.PORT, env.PLACE, env.EMPTY, env.HOST], ['8080', 'Omaha', '', 'h']);
   assert.deepEqual(parseIcalUrls(env.ICAL_URLS).map((c) => c.name), ['Family', 'Partner']);
 });

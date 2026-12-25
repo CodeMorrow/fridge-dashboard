@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 // Tiny .env reader; real env vars win. A value in quotes may run over several lines (ICAL_URLS, one calendar per line).
 export function parseEnv(text) {
-  const found = text.matchAll(/^[ \t]*([A-Z0-9_]+)[ \t]*=[ \t]*("[^"]*"|'[^']*'|.*?)[ \t\r]*$/gm);
+  const found = text.matchAll(/^[^\S\n]*([A-Z0-9_]+)[^\S\n]*=[^\S\n]*("[^"]*"|'[^']*'|.*?)[^\S\n]*$/gm);
   return Array.from(found, (m) => [m[1], m[2].replace(/^(["'])([\s\S]*)\1$/, '$2')]); // KEY="value" -> value
 }
 const envFile = fileURLToPath(new URL('../.env', import.meta.url));
@@ -12,7 +12,7 @@ try {
   if (process.env.NODE_ENV !== 'test') for (const [key, value] of parseEnv(readFileSync(envFile, 'utf8'))) if (!(key in process.env)) process.env[key] = value;
 } catch { /* no .env yet, fine */ }
 
-// ICAL_URLS="Family=https://...,Partner=https://..." (commas or new lines between entries; name before the first "="). webcal:// is read as https://.
+// ICAL_URLS="Family=https://...,Partner=https://..." (commas or new lines between entries, # starts a commented-out line; name before the first "="). webcal:// is read as https://.
 // The name can't contain : / ? # so a URL's own "=" (for example ?cid=1) is never mistaken for the separator.
 // Errors never include any part of the value: it is a credential.
 // Names key everything (teams, people, which Google calendar an edit goes to), so they must differ, case ignored: unnamed entries
@@ -21,7 +21,7 @@ export function parseIcalUrls(s) {
   const unquote = (x) => x.trim().replace(/^(["'])(.*)\1$/, '$2').trim();
   const seen = new Set();
   let unnamed = 0;
-  return (s || '').split(/[,\n]/).map(unquote).filter(Boolean).map((entry, i) => {
+  return (s || '').replace(/^\s*#.*$/gm, '').split(/[,\n]/).map(unquote).filter(Boolean).map((entry, i) => {
     const m = entry.match(/^([^=:/?#]+)=(.+)$/);
     const name = m ? unquote(m[1]) : 'Calendar' + (++unnamed > 1 ? ' ' + unnamed : '');
     if (seen.has(name.toLowerCase())) throw new Error(`ICAL_URLS entry ${i + 1} repeats the name "${name}"; give each calendar its own Name=`);
