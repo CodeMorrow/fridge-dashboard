@@ -552,17 +552,18 @@ const C = { light: '#123456', dark: '#ABCDEF' };
 const profile = (teams) => ({ accent: C, gameDay: { husker: C, packer: C }, teams });
 const HP = [{ id: 'packer', calendar: 'Packers', priority: 2 }, { id: 'husker', calendar: 'Huskers', priority: 1 }];
 
-test('teams: events from a team feed get the team id (name matched case-insensitively), other feeds get none', async () => {
+test('teams: events from a team feed get the team id and rank (name matched case-insensitively), other feeds get none', async () => {
   const real = globalThis.fetch;
   globalThis.fetch = async (url) => new Response(fixture(String(url).includes('team') ? 'team' : 'allday'));
   try {
-    const cfg = { weatherLive: false, teams: teamFeeds({ fridge: profile(HP) }), ical: [{ name: 'HUSKERS', url: 'https://x.test/team.ics' }, { name: 'Family', url: 'https://x.test/family.ics' }] };
+    const cfg = { weatherLive: false, teams: teamFeeds({ fridge: profile([{ ...HP[1], priority: 7 }]) }), ical: [{ name: 'HUSKERS', url: 'https://x.test/team.ics' }, { name: 'Family', url: 'https://x.test/family.ics' }] };
     const data = createData(cfg, { weather: {}, calendar: { events: [] } });
     const evs = (await data.events('2026-10-01', '2026-11-30')).value;
     assert.deepEqual(evs.map((e) => [e.title, e.team]), [
       ['Book fair', undefined], ['Fall break', undefined], ['Nebraska at Iowa (time TBA)', 'husker'], ['(No title)', 'husker'], ['Nebraska vs Colorado', 'husker'],
     ]); // the cancelled game is hidden; an untitled one still counts
-    assert.ok(evs.filter((e) => e.calendarName === 'Family').every((e) => !('team' in e)));
+    assert.ok(evs.filter((e) => e.calendarName === 'Family').every((e) => !('team' in e) && !('teamRank' in e)));
+    assert.ok(evs.filter((e) => e.team).every((e) => e.teamRank === 7)); // the page picks a day's colors by this
     // a 7:30 pm Chicago kickoff is the next day in UTC but stays on its local date
     const night = evs.find((e) => e.title === 'Nebraska vs Colorado');
     assert.equal(night.start, '2026-11-29T01:30:00.000Z');
