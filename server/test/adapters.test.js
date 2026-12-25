@@ -574,7 +574,7 @@ test('teams: events from a team feed get the team id (name matched case-insensit
 test('teams: sorted by priority; no teams is an empty list', () => {
   assert.deepEqual(parseTeams(profile(HP), 'fridge').map((t) => t.id), ['husker', 'packer']);
   assert.deepEqual(parseTeams({}, 'fridge'), []);
-  assert.deepEqual([...teamFeeds({ a: profile(HP), b: profile([HP[1]]) })], [['huskers', 'husker'], ['packers', 'packer']]);
+  assert.deepEqual([...teamFeeds({ a: profile(HP), b: profile([HP[1]]) })], [['huskers', { id: 'husker', priority: 1 }], ['packers', { id: 'packer', priority: 2 }]]);
 });
 
 test('teams: a bad list is refused with a message that names the field, never the value', () => {
@@ -586,7 +586,6 @@ test('teams: a bad list is refused with a message that names the field, never th
     [profile([{ id: 'hawkeye', calendar: 'Hawks', priority: 1 }]), /teams\[0\]\.id must be one of the gameDay keys/],
     [profile([{ id: 'husker', calendar: 'Huskers', priority: 1, url }]), /teams\[0\] must be/],
     [profile(['husker']), /teams\[0\] must be/],
-    [profile([HP[1], { id: 'husker', calendar: 'Other', priority: 3 }]), /teams\[1\]\.id repeats/],
     [profile([HP[1], { id: 'packer', calendar: 'huskers ', priority: 3 }]), /teams\[1\]\.calendar repeats/],
     [profile([HP[1], { id: 'packer', calendar: 'Packers', priority: 1 }]), /teams\[1\]\.priority repeats/],
   ];

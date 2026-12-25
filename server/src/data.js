@@ -61,10 +61,10 @@ export function createData(cfg, mock) {
       results.forEach((r, i) => { if (quiet) return; if (r.status === 'rejected') logProblem('calendar ' + cfg.ical[i].name, r.reason); else if (!r.value.stale) logOk('calendar ' + cfg.ical[i].name); });
       const stale = ok.length < results.length || ok.some((r) => r.stale);
       if (!quiet) status.calendar = ok.length === 0 ? 'down' : stale ? 'stale' : 'ok';
-      // an event from a team's schedule feed (cfg.teams: lower-cased calendar name -> team id) is that team's game
+      // an event from a team's schedule feed (cfg.teams: lower-cased calendar name -> { id, priority }) is that team's game
       const value = foldShared(ok.flatMap((r) => r.events).map((e) => {
         const team = cfg.teams && cfg.teams.get(e.calendarName.toLowerCase());
-        return team ? { ...e, team } : e;
+        return team ? { ...e, team: team.id, teamRank: team.priority } : e;
       }), cfg.people).sort((a, b) => (a.allDay === b.allDay ? Date.parse(a.start) - Date.parse(b.start) : a.allDay ? -1 : 1));
       // the data is as old as its oldest source (a failed one: when it last served events); none loaded at all means unknown (null)
       const ats = results.map((r, i) => (r.status === 'fulfilled' ? r.value.at : sources[i].lastAt())).filter(Boolean);

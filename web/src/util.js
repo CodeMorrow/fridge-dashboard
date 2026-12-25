@@ -97,11 +97,11 @@ export const cardTimes = (times) => { let ap = null; return times.map((t) => { c
 export function gamesByDay(events, teams, schedule) {
   const prio = Object.create(null);
   (teams || []).forEach((t) => { prio[t.id] = t.priority == null ? 99 : t.priority; }); // no priority: after the ranked teams
-  const map = {};
-  const put = (k, id) => { if (id in prio && (map[k] = map[k] || []).indexOf(id) < 0) map[k].push(id); };
-  (events || []).forEach((e) => { if (e.team) put(evStartKey(e), e.team); });
+  const map = {}; // date key -> team id -> the best rank of its games that day (an event's own feed may rank below the team's best)
+  const put = (k, id, rank) => { if (!(id in prio)) return; const day = (map[k] = map[k] || {}); day[id] = Math.min(id in day ? day[id] : Infinity, rank == null ? prio[id] : rank); };
+  (events || []).forEach((e) => { if (e.team) put(evStartKey(e), e.team, e.teamRank); });
   (schedule || []).forEach((g) => put(g.date, g.team));
-  for (const k in map) map[k].sort((a, b) => prio[a] - prio[b]);
+  for (const k in map) { const day = map[k]; map[k] = Object.keys(day).sort((a, b) => day[a] - day[b]); }
   return map;
 }
 
