@@ -27,7 +27,7 @@ Copy `server/.env.example` to `server/.env`. Never commit it: most values are cr
 | `PORT`, `HOST` | Where the server listens (default `8080` on `127.0.0.1`, loopback only). Set `HOST` to the LAN address in production. |
 | `WEATHER=live`, `LAT`, `LON`, `PLACE` | Open-Meteo forecast for `LAT`/`LON` (both required with `WEATHER=live`); `PLACE` is the name the forecast screen shows, left out, none shows. Days and times are America/Chicago. In the US, the National Weather Service forecast for days 1-7 is laid over it; if NWS is down, Open-Meteo alone is shown. |
 | `NWS_CONTACT` | Optional contact sent only to api.weather.gov, which may block generic requests. |
-| `ICAL_URLS` | `Name=url,...`: each calendar's secret iCal address, plus team schedule feeds. Names are unique and matched ignoring case. Unnamed entries become Calendar, Calendar 2, and so on. |
+| `ICAL_URLS` | `Name=url,...` (commas, or one per line inside quotes): each calendar's secret iCal address, plus team schedule feeds. Names are unique and matched ignoring case. Unnamed entries become Calendar, Calendar 2, and so on. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` | Calendar edits (see below). All three or none. |
 | `TODOIST_TOKEN`, `TODOIST_GROCERIES_ID`, `TODOIST_TODOS_ID` | Shared lists (see below). All three or none. |
 | `WRITE_LIMIT` | Changes allowed per minute per client (default 60). |

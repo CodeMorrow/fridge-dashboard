@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { parseIcs, expand, calendarSource, resetLogOnce } from '../src/adapters/calendar-ics.js';
 import { normalize } from '../src/adapters/weather.js';
 import { cached } from '../src/cache.js';
-import { parseIcalUrls, parseTeams, teamFeeds, num, contact, placeName } from '../src/config.js';
+import { parseEnv, parseIcalUrls, parseTeams, teamFeeds, num, contact, placeName } from '../src/config.js';
 import { dayStart, keyOf, addKey, wallToUtc, zoneFor, knownZone } from '../src/tz.js';
 import { createData, foldShared } from '../src/data.js';
 import { resetProblemLog, logProblem, logOk } from '../src/log.js';
@@ -796,4 +796,10 @@ test('calendarSource: a feed that turns unreadable keeps serving the last good c
     const r = await src('2026-10-01', '2026-10-30'); // a range not read before, so only the kept feed can answer it
     assert.deepEqual([r.events.length, r.stale], [2, true]);
   } finally { globalThis.fetch = real; }
+});
+
+test('.env: a quoted ICAL_URLS may put one calendar on each line', () => {
+  const env = Object.fromEntries(parseEnv('PORT=8080\r\nICAL_URLS="\r\nFamily=https://x.test/a.ics?k=1,\r\nPartner=webcal://y.test/b.ics\r\n"\r\nPLACE=\'Omaha\'\r\nEMPTY=\nHOST=h\n'));
+  assert.deepEqual([env.PORT, env.PLACE, env.EMPTY, env.HOST], ['8080', 'Omaha', '', 'h']);
+  assert.deepEqual(parseIcalUrls(env.ICAL_URLS).map((c) => c.name), ['Family', 'Partner']);
 });
