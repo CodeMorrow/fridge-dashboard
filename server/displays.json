@@ -31,18 +31,38 @@
         },
         "label": "Packer game day",
         "tag": "Packer game"
+      },
+      "creighton": {
+        "light": "#00235D",
+        "dark": "#6CADDF",
+        "soft": {
+          "light": "#E1E6F1",
+          "dark": "#14293F"
+        },
+        "label": "Creighton game day",
+        "tag": "Creighton game"
       }
     },
     "teams": [
       {
         "id": "husker",
-        "calendar": "Huskers",
+        "calendar": "Husker_football",
         "priority": 1
       },
       {
         "id": "packer",
         "calendar": "Packers",
         "priority": 2
+      },
+      {
+        "id": "husker",
+        "calendar": "Husker_basketball",
+        "priority": 3
+      },
+      {
+        "id": "creighton",
+        "calendar": "Creighton_basketball",
+        "priority": 4
       }
     ],
     "people": [

@@ -328,7 +328,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     if (req.method === 'GET' && d) {
       const all = await profiles();
       const profile = Object.hasOwn(all, d[1]) ? all[d[1]] : undefined; // own keys only: "constructor" must 404
-      return profile ? sendJson(res, 200, { ...profile, place: config.place, teams: parseTeams(profile, d[1]).map(({ id, priority }) => ({ id, priority })) }) : sendJson(res, 404, { error: 'unknown display' });
+      return profile ? sendJson(res, 200, { ...profile, place: config.place, teams: parseTeams(profile, d[1]).filter((t, i, all) => all.findIndex((u) => u.id === t.id) === i).map(({ id, priority }) => ({ id, priority })) }) : sendJson(res, 404, { error: 'unknown display' });
     }
     // POST /api/clientlog { msg, src, line, view }: an error on a page, into the server log (journalctl); the frame's console is unread.
     // A write (header, JSON; not the household's write budget); logProblem cuts it to 160 characters and drops repeats within the hour.

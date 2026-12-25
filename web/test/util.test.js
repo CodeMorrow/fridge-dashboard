@@ -161,3 +161,10 @@ test('cardTimes: AM/PM only on the first time and where it switches', () => {
   assert.deepEqual(cardTimes(['11:30 AM', '12:00 PM', '12:30 PM', '12:00 AM', undefined]), ['11:30 AM', '12:00 PM', '12:30', '12:00 AM', undefined]); // noon, and back to AM
   assert.deepEqual(cardTimes([]), []);
 });
+
+test('gamesByDay: two feeds of one team rank by the feed that plays that day', () => {
+  const teams = [{ id: 'husker', priority: 1 }, { id: 'packer', priority: 2 }];
+  const ev = (team, teamRank) => ({ team, teamRank, start: '2026-11-22', allDay: true });
+  assert.deepEqual(gamesByDay([ev('husker', 3), ev('packer', 2)], teams)['2026-11-22'], ['packer', 'husker']); // basketball ranks below
+  assert.deepEqual(gamesByDay([ev('husker', 3), ev('packer', 2), ev('husker', 1)], teams)['2026-11-22'], ['husker', 'packer']); // football that day too
+});
