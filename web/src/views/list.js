@@ -39,7 +39,7 @@ export function groupsOf(secs, open, done) {
   return groups;
 }
 
-const SUN = '<svg width="160" height="120" viewBox="0 0 160 120"><circle cx="80" cy="64" r="36" fill="#F0B429"/><path d="M80 6v14M28 24l10 10M132 24l-10 10M14 68h16M130 68h16" stroke="#F0B429" stroke-width="6" stroke-linecap="round"/><path d="M8 108q36-24 72 0t72 0" fill="none" stroke="#2E9E6A" stroke-width="6" stroke-linecap="round"/></svg>';
+const SUN = '<svg width="160" height="120" viewBox="0 0 160 120"><circle cx="80" cy="64" r="36" fill="#F0B429"/><path d="M80 6v14M28 24l10 10M132 24l-10 10M14 68h16M130 68h16" stroke="#F0B429" stroke-width="6" stroke-linecap="round"/><path d="M8 104q36-22 72 0t72 0" fill="none" stroke="#2E9E6A" stroke-width="6" stroke-linecap="round"/></svg>';
 const BAG = '<svg width="160" height="120" viewBox="0 0 160 120"><path d="M40 40h80l-8 76H48z" fill="#D9A766"/><path d="M62 52V30a18 18 0 0 1 36 0v22" fill="none" stroke="#8A4B25" stroke-width="6"/><circle cx="68" cy="84" r="5" fill="#141C2A"/><circle cx="92" cy="84" r="5" fill="#141C2A"/><path d="M68 96q12 10 24 0" fill="none" stroke="#141C2A" stroke-width="4" stroke-linecap="round"/></svg>';
 const emptyArt = (todo) => h('div', { class: 'empty' },
   h('div', { 'aria-hidden': 'true', html: todo ? SUN : BAG }),
