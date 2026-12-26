@@ -45,4 +45,6 @@ test('list: an empty list with no stores says "All done" once, not "Nothing need
   const text = list().textContent;
   assert.match(text, /All done/);
   assert.doesNotMatch(text, /Nothing needed/);
+  S.st.lists.todos.sections = [{ id: 's1', name: 'Store' }];
+  assert.match(list().textContent, /Nothing needed/); // lists with stores keep it
 });
