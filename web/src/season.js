@@ -38,12 +38,12 @@ export const SEASONS = {
 };
 Object.keys(SEASONS).forEach((id) => { SEASONS[id].id = id; });
 
-// The id of the theme for a date key (YYYY-MM-DD), or null. Christmas Dec 1-25, New Year Dec 26-Jan 7, Thanksgiving week Monday to Saturday,
+// The id of the theme for a date key (YYYY-MM-DD), or null. Christmas Dec 1-25, New Year Dec 26-Jan 1, Thanksgiving week Monday to Saturday,
 // every other holiday on its own day.
 export function seasonIdFor(k) {
   const y = +k.slice(0, 4), m = +k.slice(5, 7), d = +k.slice(8, 10);
   if (m === 12) return d <= 25 ? 'christmas' : 'newyear';
-  if (m === 1 && d <= 7) return 'newyear';
+  if (m === 1 && d === 1) return 'newyear';
   const tg = nth(y, 11, 4, 4);
   if (k >= addKey(tg, -3) && k <= addKey(tg, 2)) return 'thanksgiving';
   const single = [['valentines', key(y, 2, 14)], ['easter', easter(y)], ['mothers', nth(y, 5, 0, 2)], ['memorial', nth(y, 5, 1, -1)], ['fathers', nth(y, 6, 0, 3)],
