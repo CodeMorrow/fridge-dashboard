@@ -7,14 +7,13 @@ import { SEASONS, seasonIdFor, seasonFor, holidayIdFor, HOLIDAY_NAMES } from '..
 import { SEASON_ICONS } from '../src/season-icons.js';
 import { HOLIDAYS } from '../../server/src/holidays.js';
 
-test('Christmas is Dec 1-25, New Year Dec 26-Jan 7', () => {
+test('Christmas is Dec 1-25, New Year Dec 26-Jan 1', () => {
   assert.equal(seasonIdFor('2026-11-30'), null);
   assert.equal(seasonIdFor('2026-12-01'), 'christmas');
   assert.equal(seasonIdFor('2026-12-25'), 'christmas');
   assert.equal(seasonIdFor('2026-12-26'), 'newyear');
   assert.equal(seasonIdFor('2027-01-01'), 'newyear');
-  assert.equal(seasonIdFor('2027-01-07'), 'newyear');
-  assert.equal(seasonIdFor('2027-01-08'), null);
+  assert.equal(seasonIdFor('2027-01-02'), null);
 });
 
 test('Thanksgiving week runs Monday to Saturday around the 4th Thursday', () => {
@@ -33,11 +32,11 @@ test('every other holiday is themed on its own day only', () => {
   assert.equal(seasonIdFor('2027-02-15'), null);
 });
 
-test('exactly the right days are themed in a year: 52 (Dec 1-31, Jan 1-7, Thanksgiving week, 8 single days)', () => {
+test('exactly the right days are themed in a year: 46 (Dec 1-31, Jan 1, Thanksgiving week, 8 single days)', () => {
   for (let y = 2026; y <= 2036; y++) {
     let n = 0;
     for (let t = Date.UTC(y, 0, 1); t < Date.UTC(y + 1, 0, 1); t += 864e5) if (seasonIdFor(new Date(t).toISOString().slice(0, 10))) n++;
-    assert.equal(n, 31 + 7 + 6 + 8, String(y)); // Dec has 31 days, all themed
+    assert.equal(n, 31 + 1 + 6 + 8, String(y)); // Dec has 31 days, all themed
   }
 });
 
