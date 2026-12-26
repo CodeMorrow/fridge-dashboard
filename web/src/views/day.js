@@ -91,7 +91,7 @@ export function day() {
       h('div', { class: 'vs', style: 'width:300px;flex:none;--g:12px' },
         w && h('div', { class: 'card side' }, h('div', { class: 'lab' }, 'Weather'),
           h('div', { class: 'hs', style: '--g:12px' }, wico(dayIcon(w), 40), h('span', { class: 'dtp' }, deg(w.hi) + ' ', h('span', { class: 'mu' }, deg(w.lo)))),
-          h('div', { class: 'mu' }, wxText(w) + (w.precipChance ? ' · ' + w.precipChance + '% rain' : ''))),
+          h('div', { class: 'mu' }, wxText(w) + (w.precipChance ? ' · ' + w.precipChance + '% chance' : ''))),
         h('div', { class: 'card side' }, h('div', { class: 'lab' }, 'Dinner'),
           dinner ? h('div', { class: 'v' }, dinner) : h('div', { class: 'mu' }, 'Nothing planned'),
           h('button', { class: 'btn pillb', type: 'button', onclick: () => dinnerSheet(k, null, closeSheet) }, dinner ? 'Change' : '+ Add dinner')),

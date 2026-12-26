@@ -105,7 +105,7 @@ export function list() {
           blocks.map((g) => [
             g.title !== null && h('div', { class: 'ghead' }, h('span', { class: 'lab store' }, g.title), h('span', { class: 'mu', style: 'margin-left:8px;font-size:18px' }, g.items.length || ''), h('div', { class: 'grow' }),
               g.add && h('button', { class: 'btn edit', type: 'button', 'aria-label': 'Add to ' + g.title, onclick: () => addTo(g.id) }, ico('plus', 26, 2.4))),
-            g.items.length ? rows(g.items, false, g.noDue) : h('div', { class: 'sub-note' }, 'Nothing needed'),
+            g.items.length ? rows(g.items, false, g.noDue) : secs.length > 0 && h('div', { class: 'sub-note' }, 'Nothing needed'), // a list with no stores says only "All done"
           ]),
           !open.length && !secs.length && h('div', { class: 'empty' }, empty),
           doneBlock)),
