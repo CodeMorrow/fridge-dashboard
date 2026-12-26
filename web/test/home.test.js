@@ -156,13 +156,20 @@ test('chips: a game counts down, unless an event comes first; from 7 PM tomorrow
   const game = ev('Packers', '2026-10-21T15:30:00-05:00', { team: 'a' });
   const early = ev('Dentist', '2026-10-21T14:00:00-05:00', { end: '2026-10-21T14:30:00-05:00' });
   const swim = ev('Swim', '2026-10-22T09:00:00-05:00');
-  const texts = (hm, events) => {
+  const texts = (hm, events, headsUp = []) => {
     S.skew = Date.parse('2026-10-21T' + hm + ':00-05:00') - Date.now();
-    S.st = { headsUp: [], countdowns: [], calendar: { events } };
+    S.st = { headsUp, countdowns: [], calendar: { events } };
     try { return chips().map((e) => e.textContent); } finally { S.skew = 0; }
   };
   assert.deepEqual(texts('13:15', [game]), ['Packer game in 2 h 15 min']);
   assert.deepEqual(texts('13:15', [game, early]), ['Dentistin 45 min']);
+  const later = ev('Dentist', '2026-10-21T16:00:00-05:00'), trash = [{ label: 'Trash tonight' }];
+  assert.deepEqual(texts('14:30', [game, later], trash), ['Packer game in 1 h']); // neither the game nor the event is hidden by trash
+  assert.deepEqual(texts('13:15', [game, early], trash), ['Dentistin 45 min']);
+  assert.deepEqual(texts('10:00', [game], trash), ['Trash tonight']); // hours off: the heads-up first
+  assert.deepEqual(texts('15:30', [game]), []); // started: no countdown
+  assert.deepEqual(texts('20:00', [ev('Holiday', '2026-10-22', { allDay: true, end: '2026-10-23' }), swim]), ['Swimtomorrow 9:00 AM']); // timed before all-day
+  assert.deepEqual(texts('20:00', [ev('Holiday', '2026-10-22', { allDay: true, end: '2026-10-23' })]), ['Holidaytomorrow']);
   assert.deepEqual(texts('18:59', [swim]), []);
   assert.deepEqual(texts('19:00', [swim]), ['Swimtomorrow 9:00 AM']);
 });

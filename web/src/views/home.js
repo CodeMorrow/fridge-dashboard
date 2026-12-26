@@ -7,11 +7,11 @@ import { game, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint,
 import { eventSheet, dinnerSheet, problemsPill } from './sheets.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
+const inTime = (m) => 'in ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''));
+
 // The next timed event within 2 hours, else one going on now that ends today (a trip ending Sunday would say "until 3:00" on Friday).
 // One about to start beats one already going: "Work 9-5" must not hide the 12:15 Dentist. All-day events and games are skipped (games have their own logo and tag).
 // A running event over 4 hours (a work day, a trip) is skipped: "Work now · until 5:00" all day is noise. Before it starts it still shows.
-const inTime = (m) => 'in ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''));
-
 export function nextUp(events, d) {
   const t = d.getTime(), today = keyOf(d), by = (f) => (a, b) => f(a) - f(b);
   const timed = events.filter((x) => !x.allDay && !isGame(x));
@@ -43,9 +43,12 @@ export function chips() {
   const st = S.st, today = keyOf(now());
   const out = [];
   const nu = nextUp(st.calendar.events, now()), ng = nextGame(st.calendar.events, now());
-  if (nu && !(ng && ng.at < nu.at)) out.push(h('span', { class: 'chip next' }, h('span', { class: 'nt' }, nu.title), h('span', null, nu.when))); // first: it is the most urgent thing on the screen
+  const gameChip = ng && h('span', { class: 'chip soft' }, gameTag(ng.id) + ' ' + ng.when);
+  const gameSoon = ng && ng.at - now().getTime() <= 2 * 36e5 && !(nu && nu.at <= ng.at); // a game this close is the next event: ahead of the heads-ups
+  if (gameSoon) out.push(gameChip);
+  if (nu) out.push(h('span', { class: 'chip next' }, h('span', { class: 'nt' }, nu.title), h('span', null, nu.when))); // first: it is the most urgent thing on the screen
   st.headsUp.forEach((x) => out.push(h('span', { class: 'chip soft' }, x.label)));
-  if (ng) out.push(h('span', { class: 'chip soft' }, gameTag(ng.id) + ' ' + ng.when));
+  if (ng && !gameSoon) out.push(gameChip);
   const tm = tomorrowFirst(st.calendar.events, now());
   if (tm) out.push(h('span', { class: 'chip next' }, h('span', { class: 'nt' }, tm.title), h('span', null, 'tomorrow' + (tm.allDay ? '' : ' ' + fmtTime(new Date(tm.start))))));
   st.countdowns.forEach((c) => {
