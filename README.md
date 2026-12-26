@@ -79,6 +79,8 @@ Team logos go in `server/team-logos/<team id>.png` (PNG, WebP or SVG content). T
 
 The header shows a chip like "Christmas in 24 days" starting 30 days out. Major US holidays are built in (`HOLIDAYS` in `server/src/holidays.js`). To count down to a calendar event, put `#countdown` near the start of its description in Google Calendar. Only the first 500 characters are read. The header shows one chip: the next event, else a heads-up (trash), else the soonest countdown. On the same day, a calendar countdown beats a holiday.
 
+An event titled "Name's birthday" puts balloons and confetti on the home screen that day, and a "Happy birthday" chip (after the next event and heads-ups).
+
 On holidays the screen takes on the holiday's colors and picture: Christmas Dec 1-25, New Year Dec 26-Jan 1, Thanksgiving week (Monday to Saturday around the 4th Thursday), and Valentine's Day, Easter, Mother's Day, Memorial Day, Father's Day, the Fourth of July, Labor Day and Halloween on the day itself. The rules are in `web/src/season.js`, and a test keeps them in step with `server/src/holidays.js`. A holiday beats game-day colors, though today's game keeps its logo and tag.
 
 ## Who can change the lists and calendars (read this before the frame goes on the network)

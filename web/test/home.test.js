@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S, now } from '../src/store.js';
 import { chips, nextUp } from '../src/views/home.js';
+import { birthdays } from '../src/birthday.js';
 
 const text = (e) => (e.kids || []).map((k) => k.text ?? '').join('');
 
@@ -145,4 +146,13 @@ test('weather alone out of date: the note names it, and only the temperatures fa
   S.st = { stale: { calendar: true, lists: true }, asOf: { weather: ago(0), calendar: ago(1), lists: ago(1) } }; assert.ok(/^Calendar and lists out of date/.test(staleText()));
   S.st = { stale: { weather: true, calendar: true, lists: true }, asOf: { weather: ago(1), calendar: ago(1), lists: ago(1) } }; assert.ok(/^Out of date · /.test(staleText()));
   S.offline = true; assert.ok(/^Offline · /.test(staleText())); S.offline = false;
+});
+
+test('birthdays: "Name\'s birthday" on the day, once; a party is not one', () => {
+  S.profile = {};
+  const day = (title, start, end) => ({ title, allDay: true, start, end });
+  const evs = [day("Mary's birthday", '2026-10-21', '2026-10-22'), day('Mary’s 40th Birthday', '2026-10-21', '2026-10-22'),
+    day("Sam's birthday party", '2026-10-21', '2026-10-22'), day("Jo's birthday", '2026-10-22', '2026-10-23')];
+  assert.deepEqual(birthdays(evs, '2026-10-21'), ['Mary']);
+  assert.deepEqual(birthdays(evs, '2026-10-20'), []);
 });
