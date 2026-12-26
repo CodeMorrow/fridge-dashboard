@@ -155,4 +155,8 @@ test('birthdays: "Name\'s birthday" on the day, once; a party is not one', () =>
     day("Sam's birthday party", '2026-10-21', '2026-10-22'), day("Jo's birthday", '2026-10-22', '2026-10-23')];
   assert.deepEqual(birthdays(evs, '2026-10-21'), ['Mary']);
   assert.deepEqual(birthdays(evs, '2026-10-20'), []);
+  assert.deepEqual(birthdays(evs, '2026-10-23'), []); // past: no longer celebrated
+  const on = (title) => birthdays([day(title, '2026-10-20', '2026-10-23')], '2026-10-21'); // a multi-day event counts on each day
+  assert.deepEqual(["James' birthday", 'Sam’s 40th Birthday!', "Mary and Jo's birthday 🎂"].map(on), [['James'], ['Sam'], ['Mary and Jo']]);
+  assert.deepEqual(["Order cake for Sam's birthday", "Dinner for Mom's birthday", "No school - MLK's birthday"].map(on), [[], [], []]);
 });
