@@ -39,11 +39,17 @@ export function groupsOf(secs, open, done) {
   return groups;
 }
 
+const SUN = '<svg width="160" height="120" viewBox="0 0 160 120"><circle cx="80" cy="64" r="36" fill="#F0B429"/><path d="M80 6v14M28 24l10 10M132 24l-10 10M14 68h16M130 68h16" stroke="#F0B429" stroke-width="6" stroke-linecap="round"/><path d="M8 108q36-24 72 0t72 0" fill="none" stroke="#2E9E6A" stroke-width="6" stroke-linecap="round"/></svg>';
+const BAG = '<svg width="160" height="120" viewBox="0 0 160 120"><path d="M40 40h80l-8 76H48z" fill="#D9A766"/><path d="M62 52V30a18 18 0 0 1 36 0v22" fill="none" stroke="#8A4B25" stroke-width="6"/><circle cx="68" cy="84" r="5" fill="#141C2A"/><circle cx="92" cy="84" r="5" fill="#141C2A"/><path d="M68 96q12 10 24 0" fill="none" stroke="#141C2A" stroke-width="4" stroke-linecap="round"/></svg>';
+const emptyArt = (todo) => h('div', { class: 'empty' },
+  h('div', { 'aria-hidden': 'true', html: todo ? SUN : BAG }),
+  h('div', { class: 'cheer' }, todo ? 'All done' : 'Fully stocked'),
+  h('div', null, todo ? 'Nothing left. Go put your feet up.' : 'Add things as you run out.'));
+
 export function list() {
   const name = N.params.list, todo = name === 'todos';
   const secs = sectionsOf(name);
   let layout = layoutOf(name);
-  if (layout === 'columns' && !secs.length) layout = 'grouped';
   const filter = N.params.filter || 'all';
   const today = keyOf(now());
   let open = sortedOpen(name);
@@ -51,6 +57,9 @@ export function list() {
   if (todo && filter === 'today') open = open.filter((i) => i.due && i.due <= today);
   if (todo && filter === 'week') open = open.filter((i) => i.due && i.due <= addKey(today, 6));
   const total = openItems(name).length;
+  // the drawing only when the list is known to be empty: an out-of-date one may not be
+  const cheer = !total && !S.offline && !(S.st.stale && S.st.stale.lists);
+  if (layout === 'columns' && (!secs.length || cheer)) layout = 'grouped';
   const title = todo ? 'To do' : 'Groceries';
   // which store new items go to (first store unless chosen; null = no store)
   const sec = 'sec' in N.params ? N.params.sec : secs[0] ? secs[0].id : null;
@@ -102,12 +111,12 @@ export function list() {
     main = h('div', { class: 'hs', style: '--g:16px;align-items:stretch;flex:1 1 0;min-height:0' },
       h('div', { class: 'card grow', style: 'padding:4px 8px 12px 20px;display:flex;flex-direction:column;overflow:hidden' },
         h('div', { class: 'scroll js-scroll' },
-          blocks.map((g) => [
+          cheer ? emptyArt(todo) : blocks.map((g) => [
             g.title !== null && h('div', { class: 'ghead' }, h('span', { class: 'lab store' }, g.title), h('span', { class: 'mu', style: 'margin-left:8px;font-size:18px' }, g.items.length || ''), h('div', { class: 'grow' }),
               g.add && h('button', { class: 'btn edit', type: 'button', 'aria-label': 'Add to ' + g.title, onclick: () => addTo(g.id) }, ico('plus', 26, 2.4))),
             g.items.length ? rows(g.items, false, g.noDue) : secs.length > 0 && h('div', { class: 'sub-note' }, 'Nothing needed'), // a list with no stores says only "All done"
           ]),
-          !open.length && !secs.length && h('div', { class: 'empty' }, empty),
+          !cheer && !open.length && !secs.length && h('div', { class: 'empty' }, empty),
           doneBlock)),
       panel());
   }

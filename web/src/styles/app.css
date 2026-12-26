@@ -183,6 +183,7 @@ svg { flex: none; }
 .addbtn { display: flex; align-items: center; justify-content: center; min-height: 72px; border-radius: 36px; background: var(--ac); color: var(--on); font-size: 22px; font-weight: 700; width: 100%; }
 .addbtn > * + * { margin-left: 8px; }
 .empty { padding: 40px 0; text-align: center; font-size: 22px; color: var(--mu); }
+.cheer { font-size: 32px; font-weight: 500; color: var(--tx); margin: 16px 0 8px; }
 
 /* keyboard */
 .field { display: flex; align-items: center; height: 76px; padding: 0 24px; border-radius: 20px; background: var(--sf); border: 3px solid var(--ac); box-sizing: border-box; flex: none; }
