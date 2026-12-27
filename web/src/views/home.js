@@ -4,6 +4,7 @@ import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
 import { wico, clock, pill, roundBtn, box, sortedOpen, oldNote, weatherOld, calDown } from './shared.js';
 import { game, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
+import { birthdays, party } from '../birthday.js';
 import { eventSheet, dinnerSheet, problemsPill } from './sheets.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
@@ -49,6 +50,8 @@ export function chips() {
   if (nu) out.push(h('span', { class: 'chip next' }, h('span', { class: 'nt' }, nu.title), h('span', null, nu.when))); // first: it is the most urgent thing on the screen
   st.headsUp.forEach((x) => out.push(h('span', { class: 'chip soft' }, x.label)));
   if (ng && !gameSoon) out.push(gameChip);
+  const bd = birthdays(st.calendar.events, today);
+  if (bd.length) out.push(h('span', { class: 'chip soft' }, 'Happy birthday, ' + bd.join(' and ') + '!'));
   const tm = tomorrowFirst(st.calendar.events, now());
   if (tm) out.push(h('span', { class: 'chip next' }, h('span', { class: 'nt' }, tm.title), h('span', null, 'tomorrow' + (tm.allDay ? '' : ' ' + fmtTime(new Date(tm.start))))));
   st.countdowns.forEach((c) => {
@@ -132,5 +135,6 @@ export function home(dark) {
       clock()),
     h('div', { class: 'week' }, days.map((k, i) => dayCard(k, i, w[k], gm[k] || [], byDay[k] || [], kick))),
     h('div', { class: 'lists' }, listCard('groceries', 'Groceries'), listCard('todos', 'To do')),
+    birthdays(st.calendar.events, today).length > 0 && party(),
     old);
 }
