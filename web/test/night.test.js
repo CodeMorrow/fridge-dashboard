@@ -18,3 +18,22 @@ test('night next up: a game shows as its team tag, not the feed title; a team wi
   assert.match(rows[0], /Husker game$/);
   assert.match(rows[1], /Cubs at Cardinals$/);
 });
+
+test('night next up: tomorrow follows today\'s events while it fits', () => {
+  const ev = (title, day, h) => ({ title, start: `2026-10-${day}T${h}:00:00-05:00`, end: `2026-10-${day}T${h}:30:00-05:00` });
+  const at = (events, notes) => { S.st = { calendar: { events } }; return comingUp(new Date('2026-10-24T18:00:00-05:00'), notes); };
+  const names = (events, notes) => at(events, notes).rows.map((r) => text(r).replace(/^.*(AM|PM)/, ''));
+  const today = (n) => Array.from({ length: n }, (_, i) => ev('T' + i, 24, 19 + i));
+  const tm = [ev('Swim', 25, '09'), ev('Lunch', 25, 12), ev('Vet', 25, 18)];
+  assert.deepEqual(names([...today(1), ...tm]), ['T0', 'Tomorrow, Sunday', 'Swim', 'Lunch', 'Vet']); // exact fit: no count
+  assert.deepEqual(names([...today(2), ...tm]), ['T0', 'T1', 'Tomorrow, Sunday · +1 more', 'Swim', 'Lunch']);
+  assert.deepEqual(names([...today(3), ...tm]), ['T0', 'T1', 'T2', 'Tomorrow, Sunday · +2 more', 'Swim']);
+  assert.equal(names([...today(4), ...tm]).length, 4); // no room
+  assert.equal(at([...today(4), ...tm]).more, 0);
+  assert.equal(names([...today(5), ...tm]).length, 3); // today itself is cut
+  assert.equal(names(today(1)).length, 1);
+  // header notes shrink the card
+  assert.deepEqual(names([...today(1), ...tm], 1), ['T0', 'Tomorrow, Sunday · +1 more', 'Swim', 'Lunch']);
+  assert.deepEqual(names([...today(1), ...tm], 3), ['T0', 'Tomorrow, Sunday · +2 more', 'Swim']);
+  assert.deepEqual(names([...today(3), ...tm], 1), ['T0', 'T1', 'T2']);
+});

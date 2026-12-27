@@ -6,15 +6,19 @@ import { wico, openItems, staleNote, attentionNotes, oldNote, calDown } from './
 import { SEASON_ICONS } from '../season-icons.js';
 import { isGame, gameTag } from '../theme.js';
 
-// Simple, dark idle layout. Next up = what's left today, else "Coming up": the next three days grouped by date,
+// Simple, dark idle layout. Next up = what's left today, then tomorrow if it fits; else "Coming up": the next three days grouped by date,
 // an empty day folded into its date line. Both fill the space of 4 rows + "+N more" (5 rows at the 1280x720 stage).
 const ROWS = 4;
 // shortcut: room is counted in half rows (an .nrow is 57px, an .nday date line about 27px); measure the DOM if either grows.
 const ROOM = 2 * (ROWS + 1);
-export function comingUp(d) {
+export function comingUp(d, notes = 0) {
   const today = keyOf(d), ev = S.st.calendar.events;
   const left = (bucketByDay(ev, today, today)[today] || []).filter((e) => e.allDay || new Date(e.end) > d);
-  if (left.length) return { label: 'Next up · Later today', rows: (left.length <= ROWS ? left : left.slice(0, ROWS - 1)).map(evRow), more: left.length <= ROWS ? 0 : left.length - ROWS + 1 };
+  if (left.length) {
+    const cut = left.length > ROWS;
+    const rows = (cut ? left.slice(0, ROWS - 1) : left).map(evRow);
+    return { label: 'Next up · Later today', rows: cut ? rows : rows.concat(tomorrowRows(addKey(today, 1), ROOM - 2 * rows.length - notes)), more: cut ? left.length - ROWS + 1 : 0 };
+  }
   const from = addKey(today, 1), byDay = bucketByDay(ev, from, addKey(today, 3));
   const days = [0, 1, 2].map((i) => { const k = addKey(from, i); return { date: (i ? '' : 'Tomorrow, ') + DAYS[dow(k)] + ' ' + monthDay(k), list: byDay[k] || [] }; });
   if (days.every((x) => !x.list.length)) return { label: 'Coming up', rows: [], more: 0, empty: longDate(addKey(today, 3)) }; // one line, not three empty date lines in a big box
@@ -29,6 +33,13 @@ export function comingUp(d) {
   });
   return { label: 'Coming up', rows, more };
 }
+// Under today's events: tomorrow's, as many as fit; its heading (one row high) counts the rest.
+function tomorrowRows(k, room) {
+  const list = bucketByDay(S.st.calendar.events, k, k)[k] || [], fit = Math.floor(room / 2) - 1;
+  if (!list.length || fit < 1) return [];
+  const rest = list.length - fit;
+  return [h('div', { class: 'ntm' }, 'Tomorrow, ' + longDate(k).split(',')[0] + (rest > 0 ? ' · +' + rest + ' more' : '')), ...list.slice(0, fit).map(evRow)];
+}
 // a game shows as its team tag, as on home and month (the feed's titles are long and carry scores)
 const evRow = (e) => h('div', { class: 'nrow' }, h('span', { class: 't' }, evTime(e)), h('span', { class: 'n' }, isGame(e) ? gameTag(e.team) : e.title));
 
@@ -36,7 +47,8 @@ const stat = (label, value, grow) => h('div', { class: 'card', style: 'flex:' + 
 
 export function night() {
   const st = S.st, d = now(), p = parts(d), today = keyOf(d);
-  const nu = comingUp(d);
+  const notes = [...staleNote(), ...attentionNotes()]; // each takes about half a row from the card below
+  const nu = comingUp(d, notes.length);
   const wx0 = weatherOf(st);
   const cur = wx0.current; // missing weather: dashes, not a crash
   const clear = cur.code <= 1;
@@ -55,7 +67,7 @@ export function night() {
           S.season && h('span', { class: 'ico season night', html: SEASON_ICONS[S.season.id] }),
           h('div', { class: 'bigclock js-clock' }, h('b', { class: 'js-t' }), h('small', { class: 'js-ap' })),
           h('div', { style: 'font-size:28px;color:var(--mu);margin-top:8px' }, longDate(today)),
-          h('div', { class: 'notes' }, staleNote(), attentionNotes())), // every note, one per line: none may hide behind another
+          h('div', { class: 'notes' }, notes)), // every note, one per line: none may hide behind another
         h('div', { class: 'card' + (nu.empty ? ' none' : ' grow'), style: 'padding:24px 28px;border-radius:22px' }, // nothing planned: the card shrinks to its one line
           h('div', { class: 'lab', style: 'font-size:16px' }, nu.label),
           h('div', { style: 'margin-top:8px' },
