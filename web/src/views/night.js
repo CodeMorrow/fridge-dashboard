@@ -11,13 +11,13 @@ import { isGame, gameTag } from '../theme.js';
 const ROWS = 4;
 // shortcut: room is counted in half rows (an .nrow is 57px, an .nday date line about 27px); measure the DOM if either grows.
 const ROOM = 2 * (ROWS + 1);
-export function comingUp(d) {
+export function comingUp(d, notes = 0) {
   const today = keyOf(d), ev = S.st.calendar.events;
   const left = (bucketByDay(ev, today, today)[today] || []).filter((e) => e.allDay || new Date(e.end) > d);
   if (left.length) {
     const cut = left.length > ROWS;
     const rows = (cut ? left.slice(0, ROWS - 1) : left).map(evRow);
-    return { label: 'Next up · Later today', rows: cut ? rows : rows.concat(tomorrowRows(addKey(today, 1), ROOM - 2 * rows.length)), more: cut ? left.length - ROWS + 1 : 0 };
+    return { label: 'Next up · Later today', rows: cut ? rows : rows.concat(tomorrowRows(addKey(today, 1), ROOM - 2 * rows.length - notes)), more: cut ? left.length - ROWS + 1 : 0 };
   }
   const from = addKey(today, 1), byDay = bucketByDay(ev, from, addKey(today, 3));
   const days = [0, 1, 2].map((i) => { const k = addKey(from, i); return { date: (i ? '' : 'Tomorrow, ') + DAYS[dow(k)] + ' ' + monthDay(k), list: byDay[k] || [] }; });
@@ -47,7 +47,8 @@ const stat = (label, value, grow) => h('div', { class: 'card', style: 'flex:' + 
 
 export function night() {
   const st = S.st, d = now(), p = parts(d), today = keyOf(d);
-  const nu = comingUp(d);
+  const notes = [...staleNote(), ...attentionNotes()]; // each takes about half a row from the card below
+  const nu = comingUp(d, notes.length);
   const wx0 = weatherOf(st);
   const cur = wx0.current; // missing weather: dashes, not a crash
   const clear = cur.code <= 1;
@@ -66,7 +67,7 @@ export function night() {
           S.season && h('span', { class: 'ico season night', html: SEASON_ICONS[S.season.id] }),
           h('div', { class: 'bigclock js-clock' }, h('b', { class: 'js-t' }), h('small', { class: 'js-ap' })),
           h('div', { style: 'font-size:28px;color:var(--mu);margin-top:8px' }, longDate(today)),
-          h('div', { class: 'notes' }, staleNote(), attentionNotes())), // every note, one per line: none may hide behind another
+          h('div', { class: 'notes' }, notes)), // every note, one per line: none may hide behind another
         h('div', { class: 'card' + (nu.empty ? ' none' : ' grow'), style: 'padding:24px 28px;border-radius:22px' }, // nothing planned: the card shrinks to its one line
           h('div', { class: 'lab', style: 'font-size:16px' }, nu.label),
           h('div', { style: 'margin-top:8px' },
