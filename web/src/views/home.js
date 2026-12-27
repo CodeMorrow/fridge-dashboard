@@ -1,4 +1,4 @@
-import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, clockParts, cardTimes, evEndKey, gameStarts, dayEntries, cardLines } from '../util.js';
+import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, clockParts, cardTimes, evStartKey, evEndKey, minutesOf, gameStarts, dayEntries, cardLines } from '../util.js';
 import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
@@ -6,6 +6,8 @@ import { wico, clock, pill, roundBtn, box, sortedOpen, oldNote, weatherOld, calD
 import { game, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
 import { eventSheet, dinnerSheet, problemsPill } from './sheets.js';
 import { SEASON_ICONS } from '../season-icons.js';
+
+const inTime = (m) => 'in ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''));
 
 // The next timed event within 2 hours, else one going on now that ends today (a trip ending Sunday would say "until 3:00" on Friday).
 // One about to start beats one already going: "Work 9-5" must not hide the 12:15 Dentist. All-day events and games are skipped (games have their own logo and tag).
@@ -17,16 +19,38 @@ export function nextUp(events, d) {
     || timed.filter((x) => Date.parse(x.start) <= t && Date.parse(x.end) > t && Date.parse(x.end) - Date.parse(x.start) <= 4 * 36e5 && evEndKey(x) === today).sort(by((x) => -Date.parse(x.start)))[0];
   if (!e) return null;
   const m = Math.ceil((Date.parse(e.start) - t) / 6e4);
-  const when = m <= 0 ? 'now · until ' + clockParts(new Date(e.end)).t : 'in ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''));
-  return { title: e.title, when };
+  const when = m <= 0 ? 'now · until ' + clockParts(new Date(e.end)).t : inTime(m);
+  return { title: e.title, when, at: Date.parse(e.start) };
+}
+
+// Today's next game that has not started: { id, at, when }, or null.
+function nextGame(events, d) {
+  const today = keyOf(d), kick = gameStarts(events);
+  const g = (games(events)[today] || []).map((id) => ({ id, at: Date.parse(kick[today + '|' + id]) })).filter((x) => x.at > d.getTime()).sort((a, b) => a.at - b.at)[0];
+  return g ? { ...g, when: inTime(Math.ceil((g.at - d.getTime()) / 6e4)) } : null;
+}
+
+// From 7 PM: tomorrow's first timed event, else its first all-day one. Games have their own tag.
+function tomorrowFirst(events, d) {
+  if (minutesOf(d) < 19 * 60) return null;
+  const k = addKey(keyOf(d), 1);
+  const list = bucketByDay(events.filter((e) => !isGame(e)), k, k)[k] || [];
+  const starting = list.filter((e) => evStartKey(e) === k);
+  return starting.filter((e) => !e.allDay)[0] || starting[0] || null;
 }
 
 export function chips() {
   const st = S.st, today = keyOf(now());
   const out = [];
-  const nu = nextUp(st.calendar.events, now());
+  const nu = nextUp(st.calendar.events, now()), ng = nextGame(st.calendar.events, now());
+  const gameChip = ng && h('span', { class: 'chip soft' }, gameTag(ng.id) + ' ' + ng.when);
+  const gameSoon = ng && ng.at - now().getTime() <= 2 * 36e5 && !(nu && nu.at <= ng.at); // a game this close is the next event: ahead of the heads-ups
+  if (gameSoon) out.push(gameChip);
   if (nu) out.push(h('span', { class: 'chip next' }, h('span', { class: 'nt' }, nu.title), h('span', null, nu.when))); // first: it is the most urgent thing on the screen
   st.headsUp.forEach((x) => out.push(h('span', { class: 'chip soft' }, x.label)));
+  if (ng && !gameSoon) out.push(gameChip);
+  const tm = tomorrowFirst(st.calendar.events, now());
+  if (tm) out.push(h('span', { class: 'chip next' }, h('span', { class: 'nt' }, tm.title), h('span', null, 'tomorrow' + (tm.allDay ? '' : ' ' + fmtTime(new Date(tm.start))))));
   st.countdowns.forEach((c) => {
     const n = Math.round((Date.parse(c.date) - Date.parse(today)) / 864e5);
     if (n >= 0) out.push(h('span', { class: 'chip soft' }, c.label + (n === 0 ? ' today' : n === 1 ? ' tomorrow' : ' in ' + n + ' days')));
@@ -54,7 +78,8 @@ function dayCard(k, i, w, g, evs, kick) {
       shown.map((x, j) => x.game
         ? h('button', { class: 'btn evb gtags', type: 'button', 'aria-label': longDate(k) + ', ' + gameNames([x.game]) + (x.start ? ' at ' + fmtTime(new Date(x.start)) : ''), onclick: () => go('day', { k }) },
           x.start && h('div', { class: 't' }, times[j]),
-          h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, gameTag(x.game)))
+          h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, gameTag(x.game)),
+          i === 0 && Date.parse(x.start) > now().getTime() && h('div', { class: 't' }, inTime(Math.ceil((Date.parse(x.start) - now().getTime()) / 6e4))))
         : h('button', { ...personAttrs(x.ev, 'btn evb'), type: 'button', onclick: () => eventSheet(x.ev) }, h('div', { class: 't' }, times[j]), h('div', { class: 'n' }, x.ev.title))),
       shown.length === 0 && calDown() && h('div', { class: 'evnone' }, 'Calendar not loading'), // not a free day: nothing could be read
       h('button', { class: 'btn moreln', type: 'button', 'data-n': hidden, style: hidden ? null : 'display:none', onclick: () => go('day', { k }) }, '+' + hidden + ' more'), // fitCards may show it

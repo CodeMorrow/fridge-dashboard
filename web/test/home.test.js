@@ -2,7 +2,9 @@ import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S, now } from '../src/store.js';
-import { chips, nextUp } from '../src/views/home.js';
+import { chips, nextUp as up } from '../src/views/home.js';
+
+const nextUp = (e, d) => { const n = up(e, d); return n && { title: n.title, when: n.when }; };
 
 const text = (e) => (e.kids || []).map((k) => k.text ?? '').join('');
 
@@ -145,4 +147,29 @@ test('weather alone out of date: the note names it, and only the temperatures fa
   S.st = { stale: { calendar: true, lists: true }, asOf: { weather: ago(0), calendar: ago(1), lists: ago(1) } }; assert.ok(/^Calendar and lists out of date/.test(staleText()));
   S.st = { stale: { weather: true, calendar: true, lists: true }, asOf: { weather: ago(1), calendar: ago(1), lists: ago(1) } }; assert.ok(/^Out of date · /.test(staleText()));
   S.offline = true; assert.ok(/^Offline · /.test(staleText())); S.offline = false;
+});
+
+test('chips: a game counts down, unless an event comes first; from 7 PM tomorrow\'s first event shows', () => {
+  S.game = null;
+  S.profile = { teams: [{ id: 'a' }], gameDay: { a: { tag: 'Packer game' } } };
+  const ev = (title, start, extra) => ({ title, start, end: start, ...extra });
+  const game = ev('Packers', '2026-10-21T15:30:00-05:00', { team: 'a' });
+  const early = ev('Dentist', '2026-10-21T14:00:00-05:00', { end: '2026-10-21T14:30:00-05:00' });
+  const swim = ev('Swim', '2026-10-22T09:00:00-05:00');
+  const texts = (hm, events, headsUp = []) => {
+    S.skew = Date.parse('2026-10-21T' + hm + ':00-05:00') - Date.now();
+    S.st = { headsUp, countdowns: [], calendar: { events } };
+    try { return chips().map((e) => e.textContent); } finally { S.skew = 0; }
+  };
+  assert.deepEqual(texts('13:15', [game]), ['Packer game in 2 h 15 min']);
+  assert.deepEqual(texts('13:15', [game, early]), ['Dentistin 45 min']);
+  const later = ev('Dentist', '2026-10-21T16:00:00-05:00'), trash = [{ label: 'Trash tonight' }];
+  assert.deepEqual(texts('14:30', [game, later], trash), ['Packer game in 1 h']); // neither the game nor the event is hidden by trash
+  assert.deepEqual(texts('13:15', [game, early], trash), ['Dentistin 45 min']);
+  assert.deepEqual(texts('10:00', [game], trash), ['Trash tonight']); // hours off: the heads-up first
+  assert.deepEqual(texts('15:30', [game]), []); // started: no countdown
+  assert.deepEqual(texts('20:00', [ev('Holiday', '2026-10-22', { allDay: true, end: '2026-10-23' }), swim]), ['Swimtomorrow 9:00 AM']); // timed before all-day
+  assert.deepEqual(texts('20:00', [ev('Holiday', '2026-10-22', { allDay: true, end: '2026-10-23' })]), ['Holidaytomorrow']);
+  assert.deepEqual(texts('18:59', [swim]), []);
+  assert.deepEqual(texts('19:00', [swim]), ['Swimtomorrow 9:00 AM']);
 });
