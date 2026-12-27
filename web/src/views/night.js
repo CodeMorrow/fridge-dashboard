@@ -15,15 +15,16 @@ export function comingUp(d, notes = 0) {
   const today = keyOf(d), ev = S.st.calendar.events;
   const left = (bucketByDay(ev, today, today)[today] || []).filter((e) => e.allDay || new Date(e.end) > d);
   if (left.length) {
-    const cut = left.length > ROWS;
-    const rows = (cut ? left.slice(0, ROWS - 1) : left).map(evRow);
-    return { label: 'Next up · Later today', rows: cut ? rows : rows.concat(tomorrowRows(addKey(today, 1), ROOM - 2 * rows.length - notes)), more: cut ? left.length - ROWS + 1 : 0 };
+    const max = Math.min(ROWS, Math.floor((ROOM - notes) / 2)), cut = left.length > max; // header notes shrink the card
+    const rows = (cut ? left.slice(0, max - 1) : left).map(evRow);
+    return { label: 'Next up · Later today', rows: cut ? rows : rows.concat(tomorrowRows(addKey(today, 1), ROOM - 2 * rows.length - notes)), more: cut ? left.length - max + 1 : 0 };
   }
   const from = addKey(today, 1), byDay = bucketByDay(ev, from, addKey(today, 3));
   const days = [0, 1, 2].map((i) => { const k = addKey(from, i); return { date: (i ? '' : 'Tomorrow, ') + DAYS[dow(k)] + ' ' + monthDay(k), list: byDay[k] || [] }; });
   if (days.every((x) => !x.list.length)) return { label: 'Coming up', rows: [], more: 0, empty: longDate(addKey(today, 3)) }; // one line, not three empty date lines in a big box
-  const all = days.reduce((n, x) => n + 1 + 2 * x.list.length, 0) <= ROOM; // everything fits: no "+N more" needed
-  let room = all ? ROOM : ROOM - 2, more = 0;
+  const size = ROOM - notes; // header notes shrink the card
+  const all = days.reduce((n, x) => n + 1 + 2 * x.list.length, 0) <= size; // everything fits: no "+N more" needed
+  let room = all ? size : size - 2, more = 0;
   const rows = [];
   days.forEach((x) => {
     if (more || room < (x.list.length ? 3 : 1)) { more += x.list.length; return; } // a day was cut short, or no room for its date line and a row
