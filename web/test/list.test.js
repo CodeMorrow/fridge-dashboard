@@ -2,7 +2,8 @@ import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S } from '../src/store.js';
-import { layoutOf, nest, groupsOf } from '../src/views/list.js';
+import { layoutOf, nest, groupsOf, list } from '../src/views/list.js';
+import { N } from '../src/nav.js';
 
 test('layoutOf: the profile override wins, otherwise the Todoist view style decides', () => {
   S.st = { lists: { a: { viewStyle: 'board' }, b: { viewStyle: 'calendar' }, c: { viewStyle: 'list' } } };
@@ -35,4 +36,15 @@ test('groupsOf: "Other" exists when only a checked item lacks a store, and not w
   assert.deepEqual(titles([{ id: 'o' }], []), ['Store', 'Other']);
   assert.deepEqual(titles([{ id: 'o', sectionId: 's1' }], [{ id: 'd', sectionId: 's1' }]), ['Store']);
   assert.deepEqual(groupsOf([], [{ id: 'o' }], []).map((g) => g.title), [null]);
+});
+
+test('list: an empty list with no stores says "All done" once, not "Nothing needed" too', () => {
+  S.st = { today: '2026-10-21', stale: {}, lists: { todos: { items: [], sections: [] } } };
+  S.profile = {};
+  N.params = { list: 'todos' };
+  const text = list().textContent;
+  assert.match(text, /All done/);
+  assert.doesNotMatch(text, /Nothing needed/);
+  S.st.lists.todos.sections = [{ id: 's1', name: 'Store' }];
+  assert.match(list().textContent, /Nothing needed/); // lists with stores keep it
 });
