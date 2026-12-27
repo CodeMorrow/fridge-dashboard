@@ -2,7 +2,8 @@ import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S } from '../src/store.js';
-import { layoutOf, nest, groupsOf } from '../src/views/list.js';
+import { layoutOf, nest, groupsOf, list, list as list_ } from '../src/views/list.js';
+import { N } from '../src/nav.js';
 
 test('layoutOf: the profile override wins, otherwise the Todoist view style decides', () => {
   S.st = { lists: { a: { viewStyle: 'board' }, b: { viewStyle: 'calendar' }, c: { viewStyle: 'list' } } };
@@ -35,4 +36,35 @@ test('groupsOf: "Other" exists when only a checked item lacks a store, and not w
   assert.deepEqual(titles([{ id: 'o' }], []), ['Store', 'Other']);
   assert.deepEqual(titles([{ id: 'o', sectionId: 's1' }], [{ id: 'd', sectionId: 's1' }]), ['Store']);
   assert.deepEqual(groupsOf([], [{ id: 'o' }], []).map((g) => g.title), [null]);
+});
+
+test('list: an empty list with no stores says "All done" once, not "Nothing needed" too', () => {
+  S.st = { today: '2026-10-21', stale: {}, lists: { todos: { items: [], sections: [] } } };
+  S.profile = {};
+  N.params = { list: 'todos' };
+  const text = list().textContent;
+  assert.match(text, /All done/);
+  assert.doesNotMatch(text, /Nothing needed/);
+  S.st.lists.todos.sections = [{ id: 's1', name: 'Store' }];
+  S.st.lists.todos.items = [{ id: 'i', content: 'x', sectionId: 'other' }];
+  S.st.lists.todos.sections.push({ id: 'other', name: 'Other store' });
+  assert.match(list().textContent, /Nothing needed/); // an empty store beside a full one keeps it
+  S.st.lists.todos.items = [];
+  S.st.stale = { lists: true };
+  assert.doesNotMatch(list().textContent, /put your feet up/); // an out-of-date list is not cheered
+});
+
+test('list: a list known to be empty gets the drawing and line; offline or filtered it does not', () => {
+  S.profile = {};
+  const show = (name, list, params) => {
+    S.st = { today: '2026-10-21', stale: {}, lists: { [name]: { items: [], sections: [], ...list } } };
+    N.params = { list: name, ...params };
+    return list_().textContent;
+  };
+  assert.match(show('todos'), /All doneNothing left\. Go put your feet up\./);
+  assert.equal(show('todos').match(/All done/g).length, 1);
+  assert.match(show('groceries', { viewStyle: 'board', sections: [{ id: 's1', name: 'Store' }] }), /Fully stockedAdd things as you run out\./);
+  assert.doesNotMatch(show('todos', { items: [{ id: 'i', content: 'x' }] }, { filter: 'today' }), /put your feet up/); // filtered to nothing, not empty
+  S.offline = true;
+  try { assert.doesNotMatch(show('todos'), /put your feet up/); } finally { S.offline = false; }
 });
