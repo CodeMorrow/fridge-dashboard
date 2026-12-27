@@ -37,3 +37,14 @@ test('night next up: tomorrow follows today\'s events while it fits', () => {
   assert.deepEqual(names([...today(1), ...tm], 3), ['T0', 'Tomorrow, Sunday · +2 more', 'Swim']);
   assert.deepEqual(names([...today(3), ...tm], 1), ['T0', 'T1', 'T2']);
 });
+
+test('night coming up: header notes shrink the list', () => {
+  const ev = (day, h) => ({ title: 'E' + day + h, start: `2026-10-${day}T${h}:00:00-05:00`, end: `2026-10-${day}T${h}:30:00-05:00` });
+  S.st = { calendar: { events: [ev(25, '09'), ev(25, 12), ev(26, '09'), ev(26, 12), ev(27, '09')] } };
+  const at = (notes) => comingUp(new Date('2026-10-24T18:00:00-05:00'), notes);
+  const shown = (notes) => { const u = at(notes); return [u.rows.length, u.more]; };
+  assert.deepEqual(shown(0), [5, 2]);
+  assert.deepEqual(shown(1), [3, 3]); // a second date line goes in only with room for its event
+  assert.deepEqual(shown(2), [3, 3]);
+  assert.deepEqual(shown(3), [3, 3]);
+});
