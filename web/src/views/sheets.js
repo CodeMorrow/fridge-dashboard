@@ -26,6 +26,25 @@ export const timeKey = (d) => (d.allDay ? 'day' + d.len : d.s + '-' + d.e);
 // rebuilds an open sheet's card; the tapped chip is gone, so focus stays in the sheet
 const redrawIn = (scrim, build) => { scrim.replaceChild(build(), scrim.firstChild); scrim.focus(); };
 
+// The header's menu (board 30): the other views and light/dark. A panel under the button, not a centred sheet. Later views are added here.
+export function menuSheet(dark) {
+  const opt = (label, on, fn) => h('button', { class: 'btn mopt' + (on ? ' sel' : ''), 'aria-pressed': String(on), type: 'button', onclick: fn }, label);
+  // toggle before closing: the close hands focus to the button the redraw just made
+  const screen = (label, v) => opt(label, v === dark, () => { if (v !== dark) N.toggleTheme(); closeSheet(); });
+  // right edge under the button's, wherever the clock's width puts it; set before opening, so the panel grows from the tap
+  const stage = document.getElementById('stage'), st = stage.getBoundingClientRect(), k = st.width / stage.offsetWidth || 1;
+  const right = (st.right - document.querySelector('.hdr [aria-label="Menu"]').getBoundingClientRect().right) / k;
+  const scrim = openSheet(h('div', { class: 'sheet menu', style: 'right:' + Math.round(right) + 'px' },
+    h('div', { class: 'mlab' }, 'Calendar'),
+    opt('7 days', true, () => closeSheet()),
+    opt('Month', false, () => go('month')),
+    opt('10-day forecast', false, () => go('forecast')),
+    h('div', { class: 'mlab' }, 'Screen'),
+    h('div', { class: 'hs', style: '--g:10px' }, screen('Light', false), screen('Dark', true))));
+  scrim.classList.add('anch');
+  scrim.setAttribute('aria-label', 'Menu'); // no heading to take the name from
+}
+
 // What to do about each problem (the red pill on home and forecast). The notes come from staleText() and the server's attention(); matched by how they start.
 // Written for the family, not the owner: no mini, server or file names (the owner's fix steps are in deploy/OPERATIONS.md and deploy/CHECKLIST.md).
 const FIXES = [[/^Offline|out of date ·/i, "The screen shows the last good data and catches up on its own. If it's still like this tomorrow, get it looked at."],

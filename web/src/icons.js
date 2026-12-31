@@ -1,6 +1,7 @@
 // Stroke icons for the interface, 24x24 viewBox (sun, moon, cloud and drop are weather glyphs, see ic). The weather pictures are filled glyphs from weather-icons.js, drawn by wxic below; they are chosen from WMO codes.
 const P = {
   cal: 'M5 6h14v13H5zM5 10h14M9 3v4M15 3v4',
+  menu: 'M4 6h16M4 12h16M4 18h16',
   left: 'M15 5l-7 7 7 7',
   right: 'M9 5l7 7-7 7',
   plus: 'M12 5v14M5 12h14',
@@ -13,7 +14,7 @@ const P = {
   shift: 'M12 4l8 9h-5v6H9v-6H4z',
 };
 const part = (d) => '<path d="' + d + '"></path>';
-// a name that is also a weather picture (sun, moon, cloud, drop: the theme toggle, the 10-day button, the rain chance) draws that glyph, a little larger because it has more padding
+// a name that is also a weather picture (sun, moon, cloud, drop: the rain chance) draws that glyph, a little larger because it has more padding
 export const ic = (n, s, w) => GLYPH[n] ? wxic(n, (s || 24) + 8) :
   '<svg class="ic" width="' + (s || 24) + '" height="' + (s || 24) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 2) +
   '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + part(P[n]) + '</svg>';

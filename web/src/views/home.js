@@ -2,10 +2,10 @@ import { h, keyOf, addKey, DAYS, dow, dayLabel, deg, longDate, bucketByDay, evTi
 import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
-import { ico, wico, clock, pill, roundBtn, box, sortedOpen, oldNote, weatherOld, calDown } from './shared.js';
+import { ico, wico, clock, roundBtn, box, sortedOpen, oldNote, weatherOld, calDown } from './shared.js';
 import { game, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
 import { birthdays, anniversary, party } from '../birthday.js';
-import { eventSheet, dinnerSheet, problemsPill } from './sheets.js';
+import { eventSheet, dinnerSheet, problemsPill, menuSheet } from './sheets.js';
 import { SEASON_ICONS, SPARKLES } from '../season-icons.js';
 
 const inTime = (m) => 'in ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''));
@@ -103,7 +103,7 @@ function dayCard(k, i, w, g, evs, kick) {
   return h('div', { class: 'card day' + (i === 0 ? ' today' : '') + (tint ? ' game' : '') + (gold ? ' gold' : ''), style: tint ? gameStyle(g) : null },
     gold && h('span', { class: 'ico spark', 'aria-hidden': 'true', html: SPARKLES }),
     g.length > 1 && gameLogo(g[1], 'stk lo'), g.length > 0 && gameLogo(g[0], 'stk' + (g.length > 1 ? ' two' : '')),
-    h('button', { class: 'btn hd' + (i === 0 ? ' today' : '') + (tint ? ' game' : '') + (tint && g.length > 1 ? ' split' : ''), type: 'button', onclick: () => go('day', { k }) }, // the whole card opens the day; the forecast is the 10-day button
+    h('button', { class: 'btn hd' + (i === 0 ? ' today' : '') + (tint ? ' game' : '') + (tint && g.length > 1 ? ' split' : ''), type: 'button', onclick: () => go('day', { k }) }, // the whole card opens the day; the forecast is in the menu
       h('div', { class: 'dn' }, i === 0 && 'Today ', i === 0 && h('span', { 'aria-hidden': 'true' }, '· '), dayLabel(k)), // the dot is hidden from screen readers. Named in words too: on a game week the team colors outshine the blue (a sticker may overlap it: owner's call)
       w ? h('div', { class: 'icp' }, wico(dayIcon(w), 28), h('div', { class: 'tp' }, deg(w.hi) + ' ', h('span', null, deg(w.lo))), wico(nightIcon(w), 28)) // one line: day icon, high, low, night icon
         : h('div', { class: 'icp' }, h('div', { class: 'tp' }, '–'))),
@@ -159,9 +159,7 @@ export function home(dark) {
       h('h1', null, 'Next 7 days'),
       S.season && h('span', { class: 'ico season', html: SEASON_ICONS[S.season.id] }), // the holiday's picture, beside the title
       h('div', { class: 'grow hs', style: 'overflow:hidden;margin-left:16px' }, problemsPill(), chips()), // the alert first: when the slot is too narrow, its text is cut before the chip
-      pill('cal', 'Month', () => go('month')),
-      pill('cloud', '10-day', () => go('forecast')),
-      roundBtn(dark ? 'sun' : 'moon', dark ? 'Switch to light theme' : 'Switch to dark theme', () => N.toggleTheme()),
+      roundBtn('menu', 'Menu', () => menuSheet(dark)),
       clock()),
     warn && h('div', { class: 'wxb', role: 'alert' }, ico('warn', 28, 2.4), h('span', null, warn.title + ' ' + warn.when), warn.advice && h('span', { class: 'adv' }, warn.advice)),
     h('div', { class: 'week' }, days.map((k, i) => dayCard(k, i, w[k], gm[k] || [], byDay[k] || [], kick))),
