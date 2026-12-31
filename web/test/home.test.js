@@ -246,5 +246,9 @@ test('header: the problem pill is a dot only when a weather chip shows beside it
     assert.deepEqual(slot([{ ...watch, event: 'Winter Weather Advisory' }], ['Backup failed', 'Sign-in expired']), { compact: true, label: '2 problems', text: '' });
     assert.deepEqual(slot([], ['Backup failed']), { compact: false, label: undefined, text: 'Backup failed›' });
     assert.equal(slot([watch], []), false); // nothing wrong: no pill
+    // an advisory that is not the chip shown (the next event is) leaves the pill whole
+    const events = [{ title: 'Dentist', start: '2026-10-21T08:30:00-05:00', end: '2026-10-21T09:00:00-05:00' }];
+    S.st = { alerts: [{ ...watch, event: 'Winter Weather Advisory' }], attention: ['Backup failed'], stale: {}, headsUp: [], countdowns: [], calendar: { events } };
+    assert.equal(headerSlot()[0].textContent, 'Backup failed›');
   } finally { S.skew = 0; }
 });
