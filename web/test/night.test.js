@@ -55,9 +55,16 @@ test('night coming up: header notes shrink the list', () => {
   assert.deepEqual(at(today.slice(1), 3), [3, 0]);
 });
 
-test('night: the trash banner shows only with the trash heads-up', () => {
-  const st = (headsUp) => ({ today: '2026-10-22', headsUp, calendar: { events: [] }, dinner: { week: {}, tonight: null }, stale: {}, lists: { groceries: { items: [] }, todos: { items: [] } }, weather: { current: {}, daily: [] } });
-  const banner = (headsUp) => { S.st = st(headsUp); return text(night()).includes('Put the trash out tonight'); };
-  assert.equal(banner([{ label: 'Trash tonight' }]), true);
-  assert.equal(banner([]), false);
+test('night: the trash banner says what the server sends, and the events card gives up rows for it', () => {
+  const ev = (i) => ({ title: 'T' + i, start: `2026-10-22T${19 + i}:00:00-05:00`, end: `2026-10-22T${19 + i}:30:00-05:00` });
+  const draw = (headsUp) => {
+    S.st = { today: '2026-10-22', now: '2026-10-22T18:00:00-05:00', headsUp, calendar: { events: [0, 1, 2, 3, 4].map(ev) }, dinner: { week: {}, tonight: null }, stale: {}, lists: { groceries: { items: [] }, todos: { items: [] } }, weather: { current: {}, daily: [] } };
+    return text(night());
+  };
+  const banner = 'Trash + recycling out tonight';
+  assert.ok(draw([{ label: 'Trash + recycling tonight', banner }]).includes(banner));
+  assert.ok(!draw([]).includes('out tonight'));
+  const rows = (notes) => comingUp(new Date('2026-10-22T18:00:00-05:00'), notes).rows.length;
+  draw([]);
+  assert.ok(rows(3) < rows(0));
 });
