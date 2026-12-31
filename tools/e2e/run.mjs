@@ -495,6 +495,18 @@ try {
   ok('anniversary on a game day: gold replaces the team tint, the game tag stays', await ev(`(() => { const d = document.querySelector('.day'); return d.classList.contains('gold') && !d.classList.contains('game') && !!d.querySelector('.gtag'); })()`));
   await unpatch();
 
+  // ---------- weather alerts: a warning is a banner over the week, a watch a header chip
+  const alert = (event) => (body) => { if (body.calendar) body.alerts = [{ event, onset: '2026-10-21T07:00:00-05:00', ends: '2026-10-21T08:45:00-05:00' }]; };
+  await patchState(alert('Tornado Warning'));
+  await open('/?view=home&now=2026-10-21T08:05:00-05:00');
+  const wb = JSON.parse(await ev(`JSON.stringify((() => { const b = document.querySelector('.wxb'), r = b.getBoundingClientRect(), box = (s) => document.querySelector(s).getBoundingClientRect(); return { t: b.textContent, fits: b.scrollWidth <= b.clientWidth, between: r.top >= box('.hdr').bottom && r.bottom < box('.week').top, lists: box('.lists').bottom <= 720, over: [...document.querySelectorAll('.day .evs')].filter((e) => e.scrollHeight > e.clientHeight + 1).length }; })())`));
+  ok('weather warning: the banner sits between header and week, and nothing overflows', wb.t === 'Tornado warning until 8:45 AMGo to the basement now' && wb.fits && wb.between && wb.lists && wb.over === 0, JSON.stringify(wb));
+  await unpatch();
+  await patchState(alert('Winter Weather Advisory'));
+  await open('/?view=home&now=2026-10-21T08:05:00-05:00');
+  ok('weather advisory: a red chip with its time whole, no banner', await ev(`(() => { const c = document.querySelector('.hdr .chip'), t = c.lastChild; return c.classList.contains('wx') && !document.querySelector('.wxb') && t.textContent === 'until 8:45 AM' && t.getBoundingClientRect().right <= c.parentNode.getBoundingClientRect().right; })()`));
+  await unpatch();
+
   // ---------- night layout and idle rules
   await open('/?now=2026-10-21T21:42:00-05:00');
   ok('evening boots into the dark, dimmed night layout', (await ev(`document.getElementById('stage').className`)) === 't-dark dim' &&(await ev(`!!document.querySelector('.bigclock')`)));

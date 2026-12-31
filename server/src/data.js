@@ -2,6 +2,7 @@
 import { cached } from './cache.js';
 import { fetchWeather, EMPTY_WEATHER } from './adapters/weather.js';
 import { calendarSource } from './adapters/calendar-ics.js';
+import { fetchAlerts } from './adapters/nws.js';
 import { logProblem, logOk } from './log.js';
 
 // One event on several people's calendars (same title, start and end; each person's copy has its own UID) shows once:
@@ -31,12 +32,25 @@ export function foldShared(events, people = new Set()) {
 export function createData(cfg, mock) {
   const status = { weather: cfg.weatherLive ? 'down' : 'mock', calendar: cfg.ical.length ? 'down' : 'mock' };
   const liveWeather = cfg.weatherLive ? cached(30 * 60_000, () => fetchWeather(cfg)) : null;
+  const liveAlerts = cfg.weatherLive ? cached(60_000, () => fetchAlerts(cfg)) : null; // far shorter than the forecast's: a tornado warning is minutes old news
   const sources = cfg.ical.map(calendarSource);
 
   return {
     status,
     live: cfg.weatherLive || sources.length > 0,
     refresh: () => sources.forEach((s) => s.refresh()),
+    // NWS weather alerts (US only). A failed read keeps the last answer; each alert carries its own end, so the page drops it on time.
+    async alerts() {
+      if (!liveAlerts) return { value: [], at: Date.now() };
+      try {
+        const r = await liveAlerts();
+        if (!r.stale) logOk('weather alerts');
+        return r;
+      } catch (err) {
+        logProblem('weather alerts', err);
+        return { value: [], at: null };
+      }
+    },
     async weather() {
       if (!liveWeather) return { value: mock.weather, stale: false, at: Date.now() };
       try {

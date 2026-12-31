@@ -803,3 +803,14 @@ test('.env: a quoted ICAL_URLS may put one calendar on each line', () => {
   assert.deepEqual([env.PORT, env.PLACE, env.EMPTY, env.HOST], ['8080', 'Omaha', '', 'h']);
   assert.deepEqual(parseIcalUrls(env.ICAL_URLS).map((c) => c.name), ['Family', 'Partner']);
 });
+
+test('NWS alerts: only live warnings, watches and advisories, a tornado warning first, ends over expires', async () => {
+  const { parseAlerts } = await import('../src/adapters/nws.js');
+  const f = (event, extra) => ({ properties: { event, status: 'Actual', messageType: 'Alert', severity: 'Severe', onset: '2026-10-21T19:00:00-05:00', ends: null, expires: '2026-10-21T21:00:00-05:00', ...extra } });
+  const out = parseAlerts({ features: [f('Flood Watch', { ends: '2026-10-22T00:00:00-05:00' }), f('Special Weather Statement'), f('Tornado Warning', { severity: 'Extreme' }),
+    f('Wind Advisory', { status: 'Test' }), f('Frost Advisory', { messageType: 'Cancel' }), f('Blizzard Warning', { severity: 'Extreme' })] });
+  assert.deepEqual(out.map((a) => a.event), ['Tornado Warning', 'Blizzard Warning', 'Flood Watch']);
+  assert.equal(out[0].ends, '2026-10-21T21:00:00-05:00');
+  assert.equal(out[2].ends, '2026-10-22T00:00:00-05:00');
+  assert.throws(() => parseAlerts({}), /alerts/);
+});

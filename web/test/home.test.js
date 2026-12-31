@@ -2,7 +2,7 @@ import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S, now } from '../src/store.js';
-import { chips, nextUp as up } from '../src/views/home.js';
+import { weatherAlerts, chips, nextUp as up } from '../src/views/home.js';
 import { birthdays, anniversary } from '../src/birthday.js';
 
 const nextUp = (e, d) => { const n = up(e, d); return n && { title: n.title, when: n.when }; };
@@ -205,4 +205,17 @@ test('chips: a game counts down, unless an event comes first; from 7 PM tomorrow
   assert.deepEqual(texts('20:00', [ev('Holiday', '2026-10-22', { allDay: true, end: '2026-10-23' })]), ['Holidaytomorrow']);
   assert.deepEqual(texts('18:59', [swim]), []);
   assert.deepEqual(texts('19:00', [swim]), ['Swimtomorrow 9:00 AM']);
+});
+
+test('weather alerts: a warning is the banner, a watch or advisory the chip, and an ended one is gone', () => {
+  const d = new Date('2026-10-21T20:05:00-05:00');
+  const a = (event, ends, onset) => ({ event, ends, onset: onset || '2026-10-21T19:00:00-05:00' });
+  const tornado = a('Tornado Warning', '2026-10-21T20:45:00-05:00');
+  const both = weatherAlerts([tornado, a('Tornado Watch', '2026-10-21T23:00:00-05:00')], d);
+  assert.deepEqual([both.banner.title, both.banner.when, both.banner.advice, both.chip], ['Tornado warning', 'until 8:45 PM', 'Go to the basement now', null]);
+  assert.deepEqual(weatherAlerts([tornado], new Date('2026-10-21T20:46:00-05:00')), { banner: null, chip: null });
+  const later = weatherAlerts([a('Blizzard Warning', '2026-10-23T12:00:00-05:00', '2026-10-22T06:00:00-05:00')], d).banner;
+  assert.deepEqual([later.when, later.advice], ['from Thu 6:00 AM', '']);
+  assert.equal(weatherAlerts([a('Winter Weather Advisory', '2026-10-22T06:00:00-05:00')], d).chip.when, 'until Thu 6:00 AM');
+  assert.deepEqual(weatherAlerts(undefined, d), { banner: null, chip: null });
 });
