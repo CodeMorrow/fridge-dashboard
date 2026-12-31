@@ -34,6 +34,8 @@ export function comingUp(d, notes = 0) {
     room -= 1;
     x.list.forEach((e) => { if (room >= 2) { rows.push(evRow(e)); room -= 2; } else more++; });
   });
+  const first = days.find((x) => x.list.length), total = days.reduce((n, x) => n + x.list.length, 0);
+  if (more === total) return { label: first.date + (total > 1 ? ' · +' + (total - 1) + ' more' : ''), rows: [evRow(first.list[0])], more: 0 }; // not even one row fit: show it, the heading carries the rest
   return { label: 'Coming up', rows, more };
 }
 // Under today's events: tomorrow's, as many as fit; its heading (one row high) counts the rest.
@@ -53,10 +55,9 @@ export function night() {
   const notes = [...staleNote(), ...attentionNotes()]; // each takes about half a row from the card below
   const trash = st.headsUp.find((x) => x.banner); // the server words it: trash, recycling, yard waste
   const wxa = weatherAlerts(st.alerts, d), warn = wxa.banner;
-  // Under a warning banner there is no room for a second one or for a chip's own line: trash becomes a note, the chip sits beside the date.
-  // In half rows: the warning banner takes four, the trash banner three (its note one), a chip under the date two.
-  const nu = comingUp(d, notes.length + (warn ? 4 + (trash ? 1 : 0) : (trash ? 3 : 0) + (wxa.chip ? 2 : 0)));
-  const chip = wxa.chip && weatherChip(wxa.chip);
+  // Under a warning banner there is no room for a second one or for a chip: the trash reminder and the watch become one-line notes.
+  // In half rows: the warning banner takes four, the trash banner three, a chip two, each of those notes one.
+  const nu = comingUp(d, notes.length + (warn ? 4 + (trash ? 1 : 0) + (wxa.chip ? 1 : 0) : (trash ? 3 : 0) + (wxa.chip ? 2 : 0)));
   const wx0 = weatherOf(st);
   const cur = wx0.current; // missing weather: dashes, not a crash
   const clear = cur.code <= 1;
@@ -74,9 +75,10 @@ export function night() {
         h('div', { class: 'none', style: 'position:relative' },
           S.season && h('span', { class: 'ico season night', html: SEASON_ICONS[S.season.id] }),
           h('div', { class: 'bigclock js-clock' }, h('b', { class: 'js-t' }), h('small', { class: 'js-ap' })),
-          h('div', { class: 'hs', style: 'font-size:28px;color:var(--mu);margin-top:8px;--g:16px' }, h('span', null, longDate(today)), warn && chip),
-          !warn && chip && h('div', { class: 'wxn' }, chip),
-          h('div', { class: 'notes' }, notes, warn && trash && h('div', { class: 'trashn' }, trash.banner))), // every note, one per line: none may hide behind another
+          h('div', { style: 'font-size:28px;color:var(--mu);margin-top:8px' }, longDate(today)),
+          !warn && wxa.chip && h('div', { class: 'wxn' }, weatherChip(wxa.chip)),
+          h('div', { class: 'notes' }, notes, warn && wxa.chip && h('div', { class: 'stale' }, wxa.chip.title + ' ' + wxa.chip.when), // every note, one per line: none may hide behind another
+            warn && trash && h('div', { class: 'trashn' }, trash.banner))),
         warn && h('div', { class: 'wxb night none', role: 'alert' }, h('div', null, ico('warn', 30, 2.4), warn.title + ' ' + warn.when), warn.advice && h('div', { class: 'adv' }, warn.advice)),
         !warn && trash && h('div', { class: 'trashb none' }, ico('trash', 40, 2), trash.banner),
         h('div', { class: 'card' + (nu.empty ? ' none' : ' grow'), style: 'padding:24px 28px;border-radius:22px' }, // nothing planned: the card shrinks to its one line

@@ -512,10 +512,16 @@ try {
     await patchState((body) => { if (!body.calendar) return; body.alerts = [{ event: 'Severe Thunderstorm Warning', onset, ends: '2026-10-22T12:45:00-05:00' }, { event: 'Tornado Watch', onset: '2026-10-21T07:00:00-05:00', ends: '2026-10-21T23:00:00-05:00' }];
       body.headsUp = [{ label: 'Trash tonight', banner: 'Put the trash out tonight' }]; body.attention = ['Google sign-in expired', 'Backup failed']; });
     await open('/?now=2026-10-21T07:30:00-05:00&view=night');
-    const nb = JSON.parse(await ev(`JSON.stringify((() => { const b = document.querySelector('.wxb.night'), box = (e) => e.getBoundingClientRect(), c = document.querySelector('.night .card'), col = c.parentNode; return { t: b.textContent, wide: [...b.children].every((e) => box(e).right <= box(b).right - 20), over: Math.round(box(c).bottom - box(document.querySelector('.bottom')).top), card: c.scrollHeight - c.clientHeight, rows: c.querySelectorAll('.nrow').length, trash: !!document.querySelector('.trashn') }; })())`));
-    ok('night, warning ' + what + ' with everything else up: the banner is whole, the card clears the bottom row and still shows an event', nb.t.startsWith('Severe thunderstorm warning') && nb.wide && nb.over <= 0 && nb.card <= 1 && nb.rows >= 1 && nb.trash, JSON.stringify(nb));
+    const nb = JSON.parse(await ev(`JSON.stringify((() => { const b = document.querySelector('.wxb.night'), box = (e) => e.getBoundingClientRect(), c = document.querySelector('.night .card'), col = c.parentNode; return { t: b.textContent, wide: [...b.children].every((e) => box(e).right <= box(b).right - 20), over: Math.round(box(c).bottom - box(document.querySelector('.bottom')).top), card: c.scrollHeight - c.clientHeight, rows: c.querySelectorAll('.nrow').length, trash: !!document.querySelector('.trashn'), watch: [...document.querySelectorAll('.notes .stale')].some((e) => e.textContent.startsWith('Tornado watch')) }; })())`));
+    ok('night, warning ' + what + ' with everything else up: the banner is whole, the card clears the bottom row and still shows an event', nb.t.startsWith('Severe thunderstorm warning') && nb.wide && nb.over <= 0 && nb.card <= 1 && nb.rows >= 1 && nb.trash && nb.watch === (what === 'starting tomorrow'), JSON.stringify(nb));
     await unpatch();
   }
+  // today's events over: "Coming up" under a warning still shows the next one
+  await patchState((body) => { if (!body.calendar) return; alert('Tornado Warning')(body); body.alerts[0].ends = '2026-10-22T02:00:00-05:00'; body.headsUp = [{ label: 'Trash tonight', banner: 'Put the trash out tonight' }]; body.attention = ['Google sign-in expired', 'Backup failed']; });
+  await open('/?now=2026-10-21T23:30:00-05:00&view=night');
+  const cu = JSON.parse(await ev(`JSON.stringify((() => { const c = document.querySelector('.night .card'), box = (e) => e.getBoundingClientRect(); return { lab: c.querySelector('.lab').textContent, rows: c.querySelectorAll('.nrow .t').length, over: Math.round(box(c).bottom - box(document.querySelector('.bottom')).top), card: c.scrollHeight - c.clientHeight }; })())`));
+  ok('night, crowded with today over: the next event still shows, its day and the count in the heading', cu.rows === 1 && cu.lab.startsWith('Tomorrow, ') && cu.over <= 0 && cu.card <= 1, JSON.stringify(cu));
+  await unpatch();
   await patchState(alert('Tornado Watch'));
   await open('/?now=2026-10-21T07:30:00-05:00&view=night');
   ok('night watch: a red chip, no banner', await ev(`!!document.querySelector('.night .wxn .chip.wx') && !document.querySelector('.wxb')`));

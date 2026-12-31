@@ -42,6 +42,7 @@ h1.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the Day v
 .chip.next { display: flex; max-width: 420px; min-width: 0; } /* a long title is cut, the time never is */
 .chip.next .nt { overflow: hidden; text-overflow: ellipsis; min-width: 0; margin-right: 4px; }
 .chip.wx { background: #B3261E; color: #FFFFFF; } /* weather watch or advisory: the same red in both themes */
+.chip.next.wx { max-width: 560px; } /* the longest name must keep its "watch" */
 .chip.wx .ico { margin-right: 6px; flex: none; }
 .chip.gold { background: #F3D999; color: #3D2B00; } /* our anniversary: the same gold in both themes */
 .hs > .chip.gold { min-width: 96px; overflow: hidden; text-overflow: ellipsis; }
