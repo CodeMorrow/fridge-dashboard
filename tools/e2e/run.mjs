@@ -407,13 +407,33 @@ try {
   ok('home: a long dinner name stays on one line, cut short, and the events that no longer fit go into "+N more" (Thu 22)', thu.one && thu.fits && thu.evs === 2 && thu.more === '+2 more', JSON.stringify(thu));
   await open('/?view=home');
   const before = await ev(`document.getElementById('stage').className`);
-  ok('home: the moon button is named for what it does', (await ev(`document.querySelector('.hdr .round').getAttribute('aria-label')`)) === 'Switch to dark theme');
-  await ev(`document.querySelector('.hdr .round').click()`); await wait(`document.getElementById('stage').className !== ${JSON.stringify(before)}`, 'theme flip');
-  ok('theme toggle flips light/dark at once', (await ev(`document.getElementById('stage').className`)) !== before);
-  ok('home: the moon button keeps you on home (no night layout)', (await ev(`!document.querySelector('.bigclock') && !!document.querySelector('.day')`)));
-  ok('home: in dark the button reads Switch to light theme', (await ev(`document.querySelector('.hdr .round')?.getAttribute('aria-label')`)) === 'Switch to light theme');
-  await ev(`document.querySelector('.hdr .round').click()`); await wait(`document.getElementById('stage').className === ${JSON.stringify(before)}`, 'theme flip back');
-  ok('home: the sun button flips back to light and stays on home', !(await ev(`!!document.querySelector('.bigclock')`)) && (await ev(`!!document.querySelector('.day')`)));
+  // focus first, as a real tap does; then wait out the 250 ms grow, or sizes are measured mid-scale
+  const tapMenu = async () => { await ev(`(() => { const b = document.querySelector('.hdr [aria-label="Menu"]'); b.focus(); b.click(); })()`); await wait(`!!document.querySelector('.sheet.menu')`, 'menu'); await sleep(350); };
+  const pressed = () => ev(`[...document.querySelectorAll('.mopt[aria-pressed="true"]')].map((b) => b.textContent).join()`);
+  const cls = () => ev(`document.getElementById('stage').className`);
+  ok('menu: the home header has the ☰ button and none of the Month, 10-day or light/dark buttons', (await ev(`(() => { const b = [...document.querySelectorAll('.hdr button:not(.warnp)')]; return b.length === 1 && b[0].getAttribute('aria-label') === 'Menu' && !!b[0].querySelector('svg'); })()`)));
+  await tapMenu();
+  ok('menu: a dialog named Menu, under the header and inside the screen', (await ev(`(() => { const s = document.querySelector('.sheet.menu').getBoundingClientRect(), h = document.querySelector('.hdr').getBoundingClientRect(); const b = document.querySelector('.hdr [aria-label="Menu"]').getBoundingClientRect(); return document.querySelector('.scrim').getAttribute('aria-label') === 'Menu' && Math.abs(s.right - b.right) <= 2 && s.top >= h.bottom && s.right <= innerWidth && s.bottom <= innerHeight; })()`)));
+  ok('menu: 7 days, Month, 10-day forecast, Light, Dark, each at least 56 px high', (await ev(`[...document.querySelectorAll('.mopt')].map((b) => b.textContent + (b.getBoundingClientRect().height >= 55.5 ? '' : ' small')).join()`)) === '7 days,Month,10-day forecast,Light,Dark');
+  ok('menu: 7 days and the current theme are marked', (await pressed()) === '7 days,Light', await pressed());
+  await clickText('7 days', '.mopt');
+  ok('menu: 7 days closes it, and focus is back on ☰', (await ev(`!document.querySelector('.scrim') && document.activeElement.getAttribute('aria-label') === 'Menu'`)));
+  await tapMenu(); await ev(`document.querySelector('.scrim').click()`);
+  ok('menu: a tap outside closes it', (await ev(`!document.querySelector('.scrim') && !!document.querySelector('.week')`)));
+  await tapMenu(); await clickText('Light', '.mopt');
+  ok('menu: picking the theme already shown changes nothing and closes', (await cls()) === before && (await ev(`!document.querySelector('.scrim')`)));
+  await tapMenu(); await clickText('Dark', '.mopt');
+  ok('menu: Dark flips at once, closes, stays on home (no night layout), focus back on ☰', (await cls()) === 't-dark' && (await ev(`!document.querySelector('.scrim') && !document.querySelector('.bigclock') && !!document.querySelector('.day') && document.activeElement.getAttribute('aria-label') === 'Menu'`)));
+  await tapMenu();
+  ok('menu: in dark, Dark is the marked one', (await pressed()) === '7 days,Dark', await pressed());
+  await clickText('Light', '.mopt');
+  ok('menu: Light flips back', (await cls()) === before);
+  for (const [label, sel] of [['Month', '.cell'], ['10-day forecast', '.credit']]) {
+    await open('/?view=home'); await tapMenu(); await clickText(label, '.mopt'); await wait(`!!document.querySelector('${sel}')`, label);
+    ok(`menu: ${label} is reachable, and the menu is gone`, (await ev(`!document.querySelector('.scrim')`)));
+  }
+  await open('/?view=home&idle=2'); await tapMenu(); await sleep(4500);
+  ok('menu: closes itself after the idle time', (await ev(`!document.querySelector('.scrim') && !!document.querySelector('.week')`)));
 
   // ---------- game days (sample data: Huskers Sat Oct 24 at 7 PM, Packers Sun Oct 25, both on Sat Oct 31; "now" is Wed Oct 21)
   const HUSKER = 'rgb(228, 28, 56)', PACKER = 'rgb(32, 55, 49)';

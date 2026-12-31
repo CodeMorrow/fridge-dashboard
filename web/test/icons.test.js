@@ -16,7 +16,7 @@ test('wx: partly cloudy and overcast are different icons; night swaps sun for a 
   assert.match(wxic('nightrain'), /#w-night-alt-rain"/);
   assert.throws(() => wxic('nope'), /unknown weather icon/);
   assert.match(ic('cal'), /<path d=/); // interface icons are plain strokes
-  assert.match(ic('moon', 24), /#w-night-clear"/); // the theme toggle and the 10-day button use the weather glyphs
+  assert.match(ic('moon', 24), /#w-night-clear"/); // a weather name draws the weather glyph
   assert.match(ic('cloud', 24), /width="32"/);
   assert.match(ic('drop', 16), /#w-raindrop"/); // the rain-chance mark
 });

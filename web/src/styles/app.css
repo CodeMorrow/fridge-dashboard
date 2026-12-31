@@ -234,6 +234,15 @@ svg { flex: none; }
 .sbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .sheet > * + * { margin-top: 16px; }
 .sheet h2 { margin: 0; font-size: 32px; font-weight: 500; }
+/* the header menu (board 30): a panel under the ☰ button on a lighter backdrop */
+.scrim.anch { display: block; background: rgba(8, 14, 20, .35); }
+.sheet.menu { position: absolute; top: 92px; width: 324px; padding: 20px; border-radius: 24px; }
+.sheet.menu > * + * { margin-top: 10px; }
+.mlab { font-size: 18px; font-weight: 700; color: var(--mu); }
+.sheet.menu > * + .mlab { margin-top: 16px; }
+.mopt { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 60px; box-sizing: border-box; border-radius: 14px; border: 2px solid var(--ln); font-size: 20px; font-weight: 700; }
+.mopt.sel { border-color: var(--ac); background: var(--soft); }
+.sheet.menu > .mopt { flex: none; }
 .act { display: flex; align-items: center; justify-content: center; min-height: 68px; padding: 0 32px; border-radius: 34px; font-size: 22px; font-weight: 700; white-space: nowrap; }
 .act > * + * { margin-left: 8px; }
 .act.pri { background: var(--ac); color: var(--on); }
