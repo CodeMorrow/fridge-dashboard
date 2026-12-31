@@ -264,7 +264,15 @@ async function sendLogo(res, id) {
 // The night before a pickup. The dates come from the calendar named Trash (the city's feed), so holiday shifts follow it.
 // calendars: a same-titled event on another calendar is folded into one, under either name.
 const isTrash = (e) => (e.calendars || [e.calendarName]).some((n) => n?.toLowerCase() === 'trash');
-export const headsUpFor = (today, events) => (events.some((e) => isTrash(e) && e.start === addKey(today, 1)) ? [{ label: 'Trash tonight' }] : []);
+// The feed also lists "Cleanup" and "Tires collection" days: only a title starting "Garbage" (or "Trash") is a curb night.
+export function headsUpFor(today, events) {
+  const next = events.filter((e) => isTrash(e) && e.start === addKey(today, 1) && /^(garbage|trash)/i.test(e.title)).map((e) => e.title).join(' ');
+  if (!next) return [];
+  const rec = /recycl/i.test(next), yard = /yard ?waste/i.test(next);
+  const what = rec && yard ? 'Trash, recycling + yard waste' : rec ? 'Trash + recycling' : yard ? 'Trash + yard waste' : 'Trash';
+  // label: the header chip; banner: the night screen's line
+  return [{ label: what + ' tonight', banner: what === 'Trash' ? 'Put the trash out tonight' : what + (rec && yard ? ' tonight' : ' out tonight') }];
+}
 // After a restart a source has nothing cached, so /api/state waits for its upstream (up to 10 s), and the frame gives up at 15 s.
 // Until a source's first answer, past STATE_MS the reply goes out with it empty, stale and down, and the fetch fills the cache for the next poll.
 // down: an empty calendar must read "not loading", not "nothing planned", however long the upstream hangs.

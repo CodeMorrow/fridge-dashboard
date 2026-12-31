@@ -192,15 +192,24 @@ test('an event time on a day that does not exist is refused, not moved to the ne
   assert.equal((await call('POST', '/api/events', { ...add, start: '2026-02-28T10:00:00-06:00', end: '2026-02-28T11:00:00-06:00' })).status, 201);
 });
 
-test('trash chip shows the day before a Trash calendar pickup, holiday shifts included', () => {
-  const events = [{ calendarName: 'Trash', start: '2026-12-31' }, { calendarName: 'Family', start: '2026-12-30' }]; // a Thursday pickup
-  assert.deepEqual(headsUpFor('2026-12-30', events), [{ label: 'Trash tonight' }]);
-  assert.deepEqual(headsUpFor('2026-12-29', events), []); // the usual Tuesday, and only another calendar has something tomorrow
-  assert.deepEqual(headsUpFor('2026-12-31', events), []);
-  assert.deepEqual(headsUpFor('2026-12-30', []), []);
+test('trash heads-up shows the day before a Trash calendar pickup, holiday shifts included', () => {
+  const on = (title, extra) => ({ calendarName: 'Trash', start: '2026-12-31', title, ...extra }); // a Thursday pickup
+  const trash = [{ label: 'Trash tonight', banner: 'Put the trash out tonight' }];
+  assert.deepEqual(headsUpFor('2026-12-30', [on('Garbage')]), trash);
+  assert.deepEqual(headsUpFor('2026-12-29', [on('Garbage'), on('Garbage', { calendarName: 'Family', start: '2026-12-30' })]), []); // the usual Tuesday
+  assert.deepEqual(headsUpFor('2026-12-31', [on('Garbage')]), []);
   for (const e of [{ calendarName: 'trash' }, { calendarName: 'Family', calendars: ['Family', 'Trash'] }]) { // any case; folded with a person's copy
-    assert.deepEqual(headsUpFor('2026-12-30', [{ ...e, start: '2026-12-31' }]), [{ label: 'Trash tonight' }]);
+    assert.deepEqual(headsUpFor('2026-12-30', [on('Garbage', e)]), trash);
   }
+});
+
+test('trash heads-up names what goes out, and ignores the feed\'s other days', () => {
+  const said = (title) => headsUpFor('2026-12-30', [{ calendarName: 'Trash', start: '2026-12-31', title }]).map((x) => [x.label, x.banner]);
+  assert.deepEqual(said('Garbage and recycling'), [['Trash + recycling tonight', 'Trash + recycling out tonight']]);
+  assert.deepEqual(said('Garbage and yardwaste'), [['Trash + yard waste tonight', 'Trash + yard waste out tonight']]);
+  assert.deepEqual(said('Garbage, recycling, and yardwaste'), [['Trash, recycling + yard waste tonight', 'Trash, recycling + yard waste tonight']]);
+  assert.deepEqual(said('Cleanup'), []);
+  assert.deepEqual(said('Tires collection'), []);
 });
 
 test('a shared event (one copy per person, shown once): edits and deletes reach every copy; a move to one person keeps only theirs', async () => {
