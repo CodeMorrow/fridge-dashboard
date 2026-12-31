@@ -803,3 +803,35 @@ test('.env: a quoted ICAL_URLS may put one calendar on each line', () => {
   assert.deepEqual([env.PORT, env.PLACE, env.EMPTY, env.HOST], ['8080', 'Omaha', '', 'h']);
   assert.deepEqual(parseIcalUrls(env.ICAL_URLS).map((c) => c.name), ['Family', 'Partner']);
 });
+
+test('NWS alerts: only live warnings, watches and advisories, a tornado warning first, ends over expires', async () => {
+  const { parseAlerts } = await import('../src/adapters/nws.js');
+  const f = (event, extra) => ({ properties: { event, status: 'Actual', messageType: 'Alert', severity: 'Severe', onset: '2026-10-21T19:00:00-05:00', ends: null, expires: '2026-10-21T21:00:00-05:00', ...extra } });
+  const out = parseAlerts({ features: [f('Flood Watch', { ends: '2026-10-22T00:00:00-05:00' }), f('Special Weather Statement'), f('Blizzard Warning', { severity: 'Extreme', onset: '2026-10-21T18:00:00-05:00' }),
+    f('Wind Advisory', { status: 'Test' }), f('Frost Advisory', { messageType: 'Cancel' }), f('Tornado Warning', { severity: 'Extreme' })] });
+  assert.deepEqual(out.map((a) => a.event), ['Tornado Warning', 'Blizzard Warning', 'Flood Watch']);
+  assert.equal(out[0].ends, '2026-10-21T21:00:00-05:00');
+  assert.equal(out[2].ends, '2026-10-22T00:00:00-05:00');
+  assert.throws(() => parseAlerts({}), /alerts/);
+});
+
+test('NWS alerts through data.js: the answer is passed on, and a failure after a good read is still logged', async (t) => {
+  const { createData } = await import('../src/data.js');
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 1_000_000 });
+  const real = globalThis.fetch, quiet = console.error, seen = [];
+  let fail = false, calls = 0;
+  globalThis.fetch = async () => { calls++; if (fail) throw new Error('down'); return new Response(JSON.stringify({ features: [{ properties: { event: 'Tornado Warning', status: 'Actual' } }] })); };
+  console.error = (...a) => seen.push(a.join(' '));
+  try {
+    const data = createData({ weatherLive: true, lat: 41, lon: -96, ical: [] });
+    assert.equal((await data.alerts()).value[0].event, 'Tornado Warning');
+    fail = true;
+    t.mock.timers.tick(31_000);
+    assert.equal((await data.alerts()).value[0].event, 'Tornado Warning'); // the last answer is kept
+    await new Promise((r) => setImmediate(r));
+    assert.match(seen.join('\n'), /weather alerts/);
+    const before = calls;
+    t.mock.timers.tick(60_000); // the timer reads with no page asking
+    assert.ok(calls > before);
+  } finally { globalThis.fetch = real; console.error = quiet; }
+});

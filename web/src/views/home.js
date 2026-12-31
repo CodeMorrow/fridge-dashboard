@@ -1,8 +1,8 @@
-import { h, keyOf, addKey, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, clockParts, cardTimes, evStartKey, evEndKey, minutesOf, gameStarts, dayEntries, cardLines } from '../util.js';
+import { h, keyOf, addKey, DAYS, dow, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, clockParts, cardTimes, evStartKey, evEndKey, minutesOf, gameStarts, dayEntries, cardLines } from '../util.js';
 import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
-import { wico, clock, pill, roundBtn, box, sortedOpen, oldNote, weatherOld, calDown } from './shared.js';
+import { ico, wico, clock, pill, roundBtn, box, sortedOpen, oldNote, weatherOld, calDown } from './shared.js';
 import { game, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
 import { birthdays, anniversary, party } from '../birthday.js';
 import { eventSheet, dinnerSheet, problemsPill } from './sheets.js';
@@ -40,14 +40,40 @@ function tomorrowFirst(events, d) {
   return starting.filter((e) => !e.allDay)[0] || starting[0] || null;
 }
 
+// What to do about a warning that is in force; other warnings show their name and time only.
+const ADVICE = { 'Tornado Warning': 'Go to the basement now', 'Severe Thunderstorm Warning': 'Stay indoors', 'Blizzard Warning': 'Stay off the roads', 'Flash Flood Warning': 'Don’t drive through water' };
+
+// The server's alerts that are not over, worded: a warning is the banner, else a watch or advisory is the header chip.
+export function weatherAlerts(alerts, d) {
+  const live = (alerts || []).filter((a) => !(Date.parse(a.ends) <= d.getTime()));
+  const word = (a) => {
+    const later = Date.parse(a.onset) > d.getTime(), at = new Date(later ? a.onset : a.ends || NaN);
+    const day = at.getTime() && keyOf(at) !== keyOf(d) ? DAYS[dow(keyOf(at))] + ' ' : '';
+    const name = a.event.charAt(0) + a.event.slice(1).toLowerCase(); // "Severe thunderstorm warning"
+    return { event: a.event, title: name, when: at.getTime() ? (later ? 'from ' : 'until ') + day + fmtTime(at) : '', advice: (!later && ADVICE[a.event]) || '' };
+  };
+  const inForce = (a) => !(Date.parse(a.onset) > d.getTime());
+  const warnings = live.filter((a) => /Warning$/.test(a.event));
+  const warn = warnings.filter(inForce)[0] || warnings[0]; // one in force beats a worse one that starts later
+  const rest = live.filter((a) => !/Warning$/.test(a.event));
+  // no chip while a warning is in force; one that only starts later must not hide today's tornado watch
+  const other = !(warn && inForce(warn)) && (rest.filter((a) => /Watch$/.test(a.event))[0] || rest[0]);
+  return { banner: warn ? word(warn) : null, chip: other ? word(other) : null };
+}
+export const weatherChip = (c) => h('span', { class: 'chip next wx' }, ico('warn', 18, 2.4), h('span', { class: 'nt' }, c.title), h('span', null, c.when));
+
 export function chips() {
   const st = S.st, today = keyOf(now());
   const out = [];
   const nu = nextUp(st.calendar.events, now()), ng = nextGame(st.calendar.events, now());
   const gameChip = ng && h('span', { class: 'chip soft' }, gameTag(ng.id) + ' ' + ng.when);
   const gameSoon = ng && ng.at - now().getTime() <= 2 * 36e5 && !(nu && nu.at <= ng.at); // a game this close is the next event: ahead of the heads-ups
+  const wxc = weatherAlerts(st.alerts, now()).chip;
+  const watch = wxc && /Watch$/.test(wxc.event); // a watch is ahead of everything; an advisory (often a day or two long) must not hide what is next
+  if (watch) out.push(weatherChip(wxc));
   if (gameSoon) out.push(gameChip);
   if (nu) out.push(h('span', { class: 'chip next' }, h('span', { class: 'nt' }, nu.title), h('span', null, nu.when))); // first: it is the most urgent thing on the screen
+  if (wxc && !watch) out.push(weatherChip(wxc));
   st.headsUp.forEach((x) => out.push(h('span', { class: 'chip soft' }, x.label)));
   if (ng && !gameSoon) out.push(gameChip);
   const an = anniversary(st.calendar.events, today);
@@ -128,6 +154,7 @@ export function home(dark) {
   const gm = games(st.calendar.events), kick = gameStarts(st.calendar.events);
   const byDay = bucketByDay(st.calendar.events.filter((e) => !isGame(e)), days[0], days[6]); // Intl date lookups once per event, not per day
   const old = oldNote();
+  const warn = weatherAlerts(st.alerts, now()).banner;
   return h('div', { class: 'screen' + (old ? ' old' : weatherOld() ? ' wold' : '') },
     h('div', { class: 'hdr' },
       h('h1', null, 'Next 7 days'),
@@ -137,6 +164,7 @@ export function home(dark) {
       pill('cloud', '10-day', () => go('forecast')),
       roundBtn(dark ? 'sun' : 'moon', dark ? 'Switch to light theme' : 'Switch to dark theme', () => N.toggleTheme()),
       clock()),
+    warn && h('div', { class: 'wxb', role: 'alert' }, ico('warn', 28, 2.4), h('span', null, warn.title + ' ' + warn.when), warn.advice && h('span', { class: 'adv' }, warn.advice)),
     h('div', { class: 'week' }, days.map((k, i) => dayCard(k, i, w[k], gm[k] || [], byDay[k] || [], kick))),
     h('div', { class: 'lists' }, listCard('groceries', 'Groceries'), listCard('todos', 'To do')),
     birthdays(st.calendar.events, today).length > 0 && party(),

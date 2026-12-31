@@ -2,6 +2,7 @@ import { h, keyOf, addKey, deg, parts, bucketByDay, evTime, longDate, monthDay, 
 import { wx, wxNight, dayIcon, nightIcon, labelOf } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
+import { weatherAlerts, weatherChip } from './home.js';
 import { ico, wico, openItems, staleNote, attentionNotes, oldNote, calDown } from './shared.js';
 import { SEASON_ICONS } from '../season-icons.js';
 import { isGame, gameTag } from '../theme.js';
@@ -15,7 +16,8 @@ export function comingUp(d, notes = 0) {
   const today = keyOf(d), ev = S.st.calendar.events;
   const left = (bucketByDay(ev, today, today)[today] || []).filter((e) => e.allDay || new Date(e.end) > d);
   if (left.length) {
-    const max = Math.min(ROWS, Math.floor((ROOM - notes) / 2)), cut = left.length > max; // header notes shrink the card
+    const max = Math.max(1, Math.min(ROWS, Math.floor((ROOM - notes) / 2))), cut = left.length > max; // header notes shrink the card
+    if (cut && max === 1) return { label: 'Next up · +' + (left.length - 1) + ' more', rows: [evRow(left[0])], more: 0 }; // no room for both: the event wins, the count moves up
     const rows = (cut ? left.slice(0, max - 1) : left).map(evRow);
     return { label: 'Next up · Later today', rows: cut ? rows : rows.concat(tomorrowRows(addKey(today, 1), ROOM - 2 * rows.length - notes)), more: cut ? left.length - max + 1 : 0 };
   }
@@ -32,6 +34,8 @@ export function comingUp(d, notes = 0) {
     room -= 1;
     x.list.forEach((e) => { if (room >= 2) { rows.push(evRow(e)); room -= 2; } else more++; });
   });
+  const first = days.find((x) => x.list.length), total = days.reduce((n, x) => n + x.list.length, 0);
+  if (more === total) return { label: first.date + (total > 1 ? ' · +' + (total - 1) + ' more' : ''), rows: [evRow(first.list[0])], more: 0 }; // not even one row fit: show it, the heading carries the rest
   return { label: 'Coming up', rows, more };
 }
 // Under today's events: tomorrow's, as many as fit; its heading (one row high) counts the rest.
@@ -50,7 +54,10 @@ export function night() {
   const st = S.st, d = now(), p = parts(d), today = keyOf(d);
   const notes = [...staleNote(), ...attentionNotes()]; // each takes about half a row from the card below
   const trash = st.headsUp.find((x) => x.banner); // the server words it: trash, recycling, yard waste
-  const nu = comingUp(d, notes.length + (trash ? 3 : 0)); // the trash banner (90 px) takes about three half rows from the card too
+  const wxa = weatherAlerts(st.alerts, d), warn = wxa.banner;
+  // Under a warning banner there is no room for a second one or for a chip: the trash reminder and the watch become one-line notes.
+  // In half rows: the warning banner takes four, the trash banner three, a chip two, each of those notes one.
+  const nu = comingUp(d, notes.length + (warn ? 4 + (trash ? 1 : 0) + (wxa.chip ? 1 : 0) : (trash ? 3 : 0) + (wxa.chip ? 2 : 0)));
   const wx0 = weatherOf(st);
   const cur = wx0.current; // missing weather: dashes, not a crash
   const clear = cur.code <= 1;
@@ -69,8 +76,11 @@ export function night() {
           S.season && h('span', { class: 'ico season night', html: SEASON_ICONS[S.season.id] }),
           h('div', { class: 'bigclock js-clock' }, h('b', { class: 'js-t' }), h('small', { class: 'js-ap' })),
           h('div', { style: 'font-size:28px;color:var(--mu);margin-top:8px' }, longDate(today)),
-          h('div', { class: 'notes' }, notes)), // every note, one per line: none may hide behind another
-        trash && h('div', { class: 'trashb none' }, ico('trash', 40, 2), trash.banner),
+          !warn && wxa.chip && h('div', { class: 'wxn' }, weatherChip(wxa.chip)),
+          h('div', { class: 'notes' }, notes, warn && wxa.chip && h('div', { class: 'stale' }, wxa.chip.title + ' ' + wxa.chip.when), // every note, one per line: none may hide behind another
+            warn && trash && h('div', { class: 'trashn' }, trash.banner))),
+        warn && h('div', { class: 'wxb night none', role: 'alert' }, h('div', null, ico('warn', 30, 2.4), warn.title + ' ' + warn.when), warn.advice && h('div', { class: 'adv' }, warn.advice)),
+        !warn && trash && h('div', { class: 'trashb none' }, ico('trash', 40, 2), trash.banner),
         h('div', { class: 'card' + (nu.empty ? ' none' : ' grow'), style: 'padding:24px 28px;border-radius:22px' }, // nothing planned: the card shrinks to its one line
           h('div', { class: 'lab', style: 'font-size:16px' }, nu.label),
           h('div', { style: 'margin-top:8px' },

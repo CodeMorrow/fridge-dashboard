@@ -312,12 +312,12 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
     }
     if (req.method === 'GET' && pathname === '/api/state') {
       const { now, today } = clock();
-      const [w, c, l, dmap, far] = await Promise.all([capped('weather', data.weather(), EMPTY_WEATHER), capped('calendar', data.events(today, addKey(today, 6)), []), capped('lists', lists.snapshot(), emptyLists()), dinners.all().catch((e) => { logProblem('dinners', e); return {}; }),
+      const [w, al, c, l, dmap, far] = await Promise.all([capped('weather', data.weather(), EMPTY_WEATHER), capped('alerts', data.alerts(), []), capped('calendar', data.events(today, addKey(today, 6)), []), capped('lists', lists.snapshot(), emptyLists()), dinners.all().catch((e) => { logProblem('dinners', e); return {}; }),
         // events 30 days out for #countdown entries; if it fails the chips are just the holidays
         // quiet (no health change); and the screen never waits more than 2 s for it, the next poll picks the entries up from the cache
         Promise.race([data.events(today, addKey(today, 30), true).then((r) => r.value, (e) => { logProblem('countdowns', e); return []; }), new Promise((r) => setTimeout(r, 2000, []).unref())])]); // an unreadable dinners file must not take the whole screen down
       return sendJson(res, 200, {
-        now, weather: w.value, calendar: { events: c.value }, lists: l.value,
+        now, weather: w.value, alerts: al.value, calendar: { events: c.value }, lists: l.value,
         dinner: { tonight: dmap[today] ?? null, week: sentWeek(dmap, today), recent: recentDinners(dmap) }, countdowns: countdownsFor(today, far), headsUp: headsUpFor(today, c.value), attention: attention(),
         stale: { weather: w.stale, calendar: c.stale, lists: l.stale },
         partial: { calendar: !!(c.partial || c.missing) }, // a series was dropped (too slow to expand) or a calendar gave nothing, so some events are missing

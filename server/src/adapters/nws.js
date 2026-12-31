@@ -74,6 +74,19 @@ export async function fetchNws({ lat, lon, nwsContact }) {
 }
 export const resetNws = () => { grid = null; }; // tests only
 
+// Warnings, watches and advisories in force at this point (statements and the rest are left out), the most pressing first.
+const rank = (a) => (a.event === 'Tornado Warning' ? 0 : ({ Extreme: 1, Severe: 2, Moderate: 3 })[a.severity] || 4);
+export function parseAlerts(json) {
+  if (!json || !Array.isArray(json.features)) throw new Error('unexpected NWS alerts response');
+  return json.features.map((f) => (f && f.properties) || {})
+    .filter((p) => p.status === 'Actual' && p.messageType !== 'Cancel' && /(Warning|Watch|Advisory)$/.test(p.event))
+    .sort((a, b) => rank(a) - rank(b) || Date.parse(a.onset) - Date.parse(b.onset))
+    .map((p) => ({ event: p.event, onset: p.onset || null, ends: p.ends || p.expires || null })); // `ends` is the weather's end; `expires` is only the message's
+}
+export async function fetchAlerts({ lat, lon, nwsContact }) {
+  return parseAlerts(await getJson('https://api.weather.gov/alerts/active?point=' + lat.toFixed(2) + ',' + lon.toFixed(2), 'NWS alerts', nwsContact));
+}
+
 // Lay NWS's words over an Open-Meteo weather object. Only fields NWS actually has are replaced, so a date NWS lacks (days 8-10, or the
 // morning half of today) keeps Open-Meteo's values and the page falls back to the weather code for its icon.
 export function overlay(w, nws) {
