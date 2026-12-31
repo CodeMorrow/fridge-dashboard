@@ -262,7 +262,9 @@ async function sendLogo(res, id) {
 
 // Read per request by /api/state only, so a malformed MOCK_NOW cannot break other API calls (health included).
 // The night before a pickup. The dates come from the calendar named Trash (the city's feed), so holiday shifts follow it.
-export const headsUpFor = (today, events) => (events.some((e) => e.calendarName === 'Trash' && e.start === addKey(today, 1)) ? [{ label: 'Trash tonight' }] : []);
+// calendars: a same-titled event on another calendar is folded into one, under either name.
+const isTrash = (e) => (e.calendars || [e.calendarName]).some((n) => n?.toLowerCase() === 'trash');
+export const headsUpFor = (today, events) => (events.some((e) => isTrash(e) && e.start === addKey(today, 1)) ? [{ label: 'Trash tonight' }] : []);
 // After a restart a source has nothing cached, so /api/state waits for its upstream (up to 10 s), and the frame gives up at 15 s.
 // Until a source's first answer, past STATE_MS the reply goes out with it empty, stale and down, and the fetch fills the cache for the next poll.
 // down: an empty calendar must read "not loading", not "nothing planned", however long the upstream hangs.
