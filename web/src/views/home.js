@@ -111,8 +111,7 @@ function dayCard(k, i, w, g, evs, kick) {
       shown.map((x, j) => x.game
         ? h('button', { class: 'btn evb gtags', type: 'button', 'aria-label': longDate(k) + ', ' + gameNames([x.game]) + (x.start ? ' at ' + fmtTime(new Date(x.start)) : ''), onclick: () => go('day', { k }) },
           x.start && h('div', { class: 't' }, times[j]),
-          h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, gameTag(x.game)),
-          i === 0 && Date.parse(x.start) > now().getTime() && h('div', { class: 't' }, inTime(Math.ceil((Date.parse(x.start) - now().getTime()) / 6e4))))
+          h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, gameTag(x.game)))
         : h('button', { ...personAttrs(x.ev, 'btn evb'), type: 'button', onclick: () => eventSheet(x.ev) }, h('div', { class: 't' }, times[j]), h('div', { class: 'n' }, x.ev.title))),
       shown.length === 0 && calDown() && h('div', { class: 'evnone' }, 'Calendar not loading'), // not a free day: nothing could be read
       h('button', { class: 'btn moreln', type: 'button', 'data-n': hidden, style: hidden ? null : 'display:none', onclick: () => go('day', { k }) }, '+' + hidden + ' more'), // fitCards may show it
