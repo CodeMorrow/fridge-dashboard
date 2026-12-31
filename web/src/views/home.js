@@ -50,7 +50,8 @@ export function chips() {
   if (nu) out.push(h('span', { class: 'chip next' }, h('span', { class: 'nt' }, nu.title), h('span', null, nu.when))); // first: it is the most urgent thing on the screen
   st.headsUp.forEach((x) => out.push(h('span', { class: 'chip soft' }, x.label)));
   if (ng && !gameSoon) out.push(gameChip);
-  if (anniversary(st.calendar.events, today)) out.push(h('span', { class: 'chip gold' }, 'Happy anniversary!'));
+  const an = anniversary(st.calendar.events, today);
+  if (an) out.push(h('span', { class: 'chip gold' }, an));
   const bd = birthdays(st.calendar.events, today);
   if (bd.length) out.push(h('span', { class: 'chip soft' }, 'Happy birthday, ' + bd.join(' and ') + '!'));
   const tm = tomorrowFirst(st.calendar.events, now());
@@ -70,7 +71,7 @@ function dayCard(k, i, w, g, evs, kick) {
   const times = cardTimes(shown.map((x) => (x.game ? x.start && fmtTime(new Date(x.start)) : evTime(x.ev))));
   const d = S.st.dinner;
   const dinner = (d.week && d.week[k]) || (i === 0 ? d.tonight : null);
-  const gold = i === 0 && anniversary(evs, k);
+  const gold = i === 0 && !!anniversary(evs, k);
   const tint = !gold && teamTint(g, i === 0); // our anniversary outshines a game day; the logo and tag stay
   // team logos are stickers on the header's top-left corner; with two games the first (priority) team sits in front
   return h('div', { class: 'card day' + (tint ? ' game' : '') + (gold ? ' gold' : ''), style: tint ? gameStyle(g) : null },

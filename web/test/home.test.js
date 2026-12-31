@@ -167,7 +167,11 @@ test('anniversary: only "Our anniversary", on its day, with a gold chip', () => 
   S.game = null;
   S.profile = {};
   const day = (title) => ({ title, allDay: true, start: '2026-10-21', end: '2026-10-22' });
-  const on = (title, k = '2026-10-21') => anniversary([day(title)], k);
+  const on = (title, k = '2026-10-21') => !!anniversary([day(title)], k);
+  const words = (notes) => anniversary([{ ...day('Our anniversary'), notes }], '2026-10-21');
+  assert.deepEqual([2025, 2024, 2023, 2022, 2015, 2014, 2013, 2005].map((y) => words('#countdown Since ' + y)),
+    ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st'].map((n) => 'Happy ' + n + ' anniversary!'));
+  assert.deepEqual([undefined, '#countdown', 'since 2026', 'Since 2030', 'Since 20234'].map(words), Array(5).fill('Happy anniversary!'));
   assert.deepEqual(['Our anniversary', 'our Anniversary ❤️', 'Our 10th anniversary!'].map((t) => on(t)), [true, true, true]);
   assert.deepEqual(["Sam and Alex's anniversary", 'Our anniversary dinner', 'Buy a gift: our anniversary'].map((t) => on(t)), [false, false, false]);
   assert.equal(on('Our anniversary', '2026-10-22'), false);
