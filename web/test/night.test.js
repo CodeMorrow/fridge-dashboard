@@ -71,3 +71,13 @@ test('night: the trash banner says what the server sends, and the events card gi
   assert.ok(events(without) > 0);
   assert.ok(events(withTrash) < events(without));
 });
+
+test('night: a warning is a banner, a watch a chip', () => {
+  const at = { onset: '2000-01-01T00:00:00Z', ends: '2999-01-01T00:00:00Z' };
+  const seen = (event) => {
+    S.st = { today: '2026-10-21', headsUp: [], alerts: [{ event, ...at }], calendar: { events: [] }, dinner: { week: {}, tonight: null }, stale: {}, lists: { groceries: { items: [] }, todos: { items: [] } }, weather: { current: {}, daily: [] } };
+    return text(night());
+  };
+  assert.match(seen('Tornado Warning'), /Tornado warning.*Go to the basement now/);
+  assert.match(seen('Tornado Watch'), /Tornado watchuntil/);
+});

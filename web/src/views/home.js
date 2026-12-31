@@ -56,7 +56,7 @@ export function weatherAlerts(alerts, d) {
   const other = !warn && live[0];
   return { banner: warn ? word(warn) : null, chip: other ? word(other) : null };
 }
-const weatherChip = (c) => h('span', { class: 'chip next wx' }, h('span', { class: 'nt' }, c.title), h('span', null, c.when));
+export const weatherChip = (c) => h('span', { class: 'chip next wx' }, h('span', { class: 'nt' }, c.title), h('span', null, c.when));
 
 export function chips() {
   const st = S.st, today = keyOf(now());

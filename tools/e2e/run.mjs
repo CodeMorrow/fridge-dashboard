@@ -507,6 +507,17 @@ try {
   ok('weather advisory: a red chip with its time whole, no banner', await ev(`(() => { const c = document.querySelector('.hdr .chip'), t = c.lastChild; return c.classList.contains('wx') && !document.querySelector('.wxb') && t.textContent === 'until 8:45 AM' && t.getBoundingClientRect().right <= c.parentNode.getBoundingClientRect().right; })()`));
   await unpatch();
 
+  // the night screen, at its fullest: a warning and the trash banner together
+  await patchState((body) => { alert('Tornado Warning')(body); body.headsUp = [{ label: 'Trash tonight', banner: 'Put the trash out tonight' }]; });
+  await open('/?now=2026-10-21T07:30:00-05:00&view=night');
+  const nb = JSON.parse(await ev(`JSON.stringify((() => { const b = document.querySelector('.wxb.night'), box = (s) => document.querySelector(s).getBoundingClientRect(), c = document.querySelector('.night .card.grow') || document.querySelector('.night .card'); return { t: b && b.textContent, fits: b && b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight, bottom: box('.bottom').bottom, card: c.scrollHeight - c.clientHeight }; })())`));
+  ok('night warning: banner over the trash banner, nothing pushed off or clipped', nb.t === 'Tornado warning until 8:45 AMGo to the basement now' && nb.fits && nb.bottom <= 720 && nb.card <= 1, JSON.stringify(nb));
+  await unpatch();
+  await patchState(alert('Tornado Watch'));
+  await open('/?now=2026-10-21T07:30:00-05:00&view=night');
+  ok('night watch: a red chip, no banner', await ev(`!!document.querySelector('.night .wxn .chip.wx') && !document.querySelector('.wxb')`));
+  await unpatch();
+
   // ---------- night layout and idle rules
   await open('/?now=2026-10-21T21:42:00-05:00');
   ok('evening boots into the dark, dimmed night layout', (await ev(`document.getElementById('stage').className`)) === 't-dark dim' &&(await ev(`!!document.querySelector('.bigclock')`)));

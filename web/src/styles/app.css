@@ -167,6 +167,10 @@ svg { flex: none; }
 .wxb { display: flex; align-items: center; flex: none; height: 56px; padding: 0 24px; border-radius: 16px; background: #B3261E; color: #FFFFFF; font-size: 22px; font-weight: 700; white-space: nowrap; overflow: hidden; } /* a weather warning, above the week */
 .wxb .ico { margin-right: 10px; }
 .wxb .adv { font-weight: 500; margin-left: 16px; }
+.wxb.night { flex-direction: column; align-items: flex-start; justify-content: center; height: 90px; border-radius: 22px; font-size: 32px; } /* full strength on the dim screen too */
+.wxb.night > div { display: flex; align-items: center; }
+.wxb.night .adv { font-size: 24px; margin-left: 0; }
+.wxn { display: flex; margin-top: 8px; }
 .trashb { display: flex; align-items: center; padding: 16px 24px; border-radius: 22px; background: #A8892A; color: #0A0F13; font-size: 32px; font-weight: 700; } /* night: the evening before pickup */
 .trashb .ico { margin-right: 16px; }
 .ico.season.night { position: absolute; right: 8px; top: 12px; } /* night: the holiday picture large in the corner right of the clock (12:59 PM still clears it) */
