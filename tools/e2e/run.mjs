@@ -409,7 +409,7 @@ try {
   const before = await ev(`document.getElementById('stage').className`);
   // focus first, as a real tap does; then wait out the 250 ms grow, or sizes are measured mid-scale
   const tapMenu = async () => { await ev(`(() => { const b = document.querySelector('.hdr [aria-label="Menu"]'); b.focus(); b.click(); })()`); await wait(`!!document.querySelector('.sheet.menu')`, 'menu'); await sleep(350); };
-  const pressed = () => ev(`[...document.querySelectorAll('.mopt[aria-current="page"], .mopt[aria-pressed="true"]')].map((b) => b.textContent).join()`);
+  const pressed = () => ev(`[...document.querySelectorAll('.mopt.sel')].map((b) => b.textContent).join()`);
   const cls = () => ev(`document.getElementById('stage').className`);
   ok('menu: the home header has the ☰ button and none of the Month, 10-day or light/dark buttons', (await ev(`(() => { const b = [...document.querySelectorAll('.hdr button:not(.warnp)')]; return b.length === 1 && b[0].getAttribute('aria-label') === 'Menu' && !!b[0].querySelector('svg'); })()`)));
   await tapMenu();
