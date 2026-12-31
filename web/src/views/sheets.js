@@ -45,6 +45,16 @@ export function menuSheet(dark) {
   scrim.setAttribute('aria-label', 'Menu'); // no heading to take the name from
 }
 
+// Board 31: Everyone, then each person. The first "people" entry is the shared Family calendar and gets no button.
+export function whoSheet() {
+  const pick = (who) => { N.who = who; N.render(); closeSheet(); document.querySelector('.hdr .who').focus(); };
+  openSheet(h('div', { class: 'sheet whos' }, h('h2', null, 'Show whose schedule?'),
+    h('div', { class: 'wrap' },
+      h('button', { class: 'btn mopt all sel', type: 'button', 'aria-pressed': 'true', onclick: () => pick(null) }, 'Everyone'), // the picker only opens unfiltered
+      people().map((p, i) => i > 0 && h('button', { class: 'btn mopt', type: 'button', 'aria-pressed': 'false', onclick: () => pick(p.calendar) },
+        h('span', { class: 'pdot', style: 'background:var(--p' + i + ')' }), p.calendar)))));
+}
+
 // What to do about each problem (the red pill on home and forecast). The notes come from staleText() and the server's attention(); matched by how they start.
 // Written for the family, not the owner: no mini, server or file names (the owner's fix steps are in deploy/OPERATIONS.md and deploy/CHECKLIST.md).
 const FIXES = [[/^Offline|out of date ·/i, "The screen shows the last good data and catches up on its own. If it's still like this tomorrow, get it looked at."],

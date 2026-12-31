@@ -2,7 +2,7 @@ import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S } from '../src/store.js';
-import { wantDark, games, isGame, personAttrs } from '../src/theme.js';
+import { wantDark, games, isGame, personAttrs, visibleTo } from '../src/theme.js';
 
 const at = (iso) => new Date(iso);
 const withSun = () => { S.profile = { theme: { source: 'sun', fallback: { darkStart: '21:00', darkEnd: '06:00' } } }; S.st = { weather: { daily: [{ date: '2026-10-21', sunrise: '2026-10-21T07:30', sunset: '2026-10-21T18:15' }] } }; };
@@ -61,4 +61,15 @@ test('person colors: a shared event gets one stripe per person, in "people" orde
     { class: 'ev pm', style: '--st:linear-gradient(to right,var(--p0) 0px,var(--p0) 4px,transparent 4px,transparent 7px,var(--p1) 7px,var(--p1) 11px,transparent 11px,transparent 14px);--sw:11px' });
   assert.match(personAttrs({ calendarName: 'Mary', calendars: ['Mary', 'John', 'Family'] }, 'ev').style, /--sw:18px$/);
   assert.deepEqual(personAttrs({ calendarName: 'John', calendars: ['John', 'Huskers'] }, 'ev'), { class: 'ev pp', style: '--pc:var(--p1)' }); // only one is a person
+});
+
+test('visibleTo: an event is hidden only when every calendar it is on belongs to another person', () => {
+  const p = (calendar) => ({ calendar, light: '#000000', dark: '#ffffff' });
+  S.profile = { people: [p('Family'), p('John'), p('Mary')] };
+  const ev = (title, calendarName, more) => ({ title, calendarName, ...more });
+  const events = [ev('own', 'john'), ev('other', 'Mary'), ev('family', 'Family'), ev('team', 'Husker_football', { team: 'husker' }),
+    ev('unlisted', 'School'), ev('both', 'Mary', { calendars: ['Mary', 'John'] }), ev('mary and family', 'Mary', { calendars: ['Mary', 'Family'] })];
+  assert.deepEqual(visibleTo(events, 'John').map((e) => e.title), ['own', 'family', 'team', 'unlisted', 'both', 'mary and family']);
+  assert.equal(visibleTo(events, null), events);
+  assert.equal(visibleTo(events, 'Gone'), events); // removed from "people" while picked
 });
