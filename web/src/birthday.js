@@ -14,6 +14,18 @@ export function birthdays(events, day) {
   return out;
 }
 
+// Our own anniversary only ("Our anniversary", "Our 10th anniversary"): friends' ones and "Buy an anniversary gift" are not it.
+const OURS = /^\s*our\s+(?:\d+(?:st|nd|rd|th)\s+)?anniversary[^A-Za-z]*$/i;
+// null when it is not today, else the chip's words: "Since 2023" in the event's notes counts the years.
+export function anniversary(events, day) {
+  const ours = events.filter((e) => OURS.test(e.title || '') && evStartKey(e) <= day && evEndKey(e) >= day);
+  if (!ours.length) return null;
+  const since = ours.map((e) => /\bsince\s+(\d{4})\b/i.exec(e.notes || '')).filter(Boolean)[0];
+  const n = since ? day.slice(0, 4) - since[1] : 0;
+  const th = n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
+  return 'Happy ' + (n > 0 ? n + th + ' ' : '') + 'anniversary!';
+}
+
 const COLORS = ['#E41C38', '#F0B429', '#2E9E6A', '#1D5FD6', '#A04CC4'];
 const balloon = (x, y, c, w) => h('span', { style: 'position:absolute;left:' + x + 'px;top:' + y + 'px', html: '<svg opacity=".6" width="' + w + '" height="' + w * 2 + '" viewBox="0 0 60 120"><ellipse cx="30" cy="32" rx="28" ry="32" fill="' + c + '"/><path d="M30 64l-5 8h10z" fill="' + c + '"/><path d="M30 72C22 88 40 96 28 118" fill="none" stroke="#7A848A" stroke-width="2"/></svg>' });
 

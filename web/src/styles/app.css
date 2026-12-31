@@ -41,6 +41,8 @@ h1.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the Day v
 .hs > .chip.soft { min-width: 96px; overflow: hidden; text-overflow: ellipsis; } /* home header: a countdown ends in "…" rather than mid-word */
 .chip.next { display: flex; max-width: 420px; min-width: 0; } /* a long title is cut, the time never is */
 .chip.next .nt { overflow: hidden; text-overflow: ellipsis; min-width: 0; margin-right: 4px; }
+.chip.gold { background: #F3D999; color: #3D2B00; } /* our anniversary: the same gold in both themes */
+.hs > .chip.gold { min-width: 96px; overflow: hidden; text-overflow: ellipsis; }
 .mu { color: var(--mu); }
 svg { flex: none; }
 
@@ -50,6 +52,12 @@ svg { flex: none; }
 .day { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; position: relative; } /* not clipped: the team sticker overhangs the corner */
 .hd { background: var(--alt); color: var(--tx); padding: 12px 8px; text-align: center; width: 100%; display: block; border-radius: 18px 18px 0 0; }
 .hd.today { background: var(--ac); color: var(--on); }
+.day.gold { background: #FFF9EA; border: 3px solid #C9971F; }
+.t-dark .day.gold { background: #2A2414; }
+.day.gold .hd { padding-top: 10px; background: #F3D999; color: #3D2B00; } /* 3px border: 2px less padding than the 1px cards */
+.day.gold .dinner.add, .day.gold .moreln { color: var(--tx); } /* a team accent on the gold card can be under 4.5:1 */
+.spark { position: absolute; right: -12px; top: -22px; z-index: 2; pointer-events: none; } /* right corner: team logos sit on the left */
+.spark svg { width: 40px; height: 40px; }
 .day.game .hd { padding-top: 11px; } /* the game card's 2px border (1px elsewhere) would push its header 1px lower */
 .hd .dn { font-size: 18px; font-weight: 700; }
 .ico { display: flex; }

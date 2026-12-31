@@ -81,6 +81,8 @@ The header shows a chip like "Christmas in 24 days" starting 30 days out. Major 
 
 An event titled "Name's birthday" puts balloons and confetti on the home screen that day, and a "Happy birthday" chip (after the next event and heads-ups).
 
+An event titled "Our anniversary" (or "Our 10th anniversary") turns today's card gold with a sparkle, and shows a gold "Happy anniversary!" chip (after the next event and heads-ups, like the birthday one). With "Since 2023" in the event's notes the chip counts the years ("Happy 4th anniversary!" in 2027).
+
 On holidays the screen takes on the holiday's colors and picture: Christmas Dec 1-25, New Year Dec 26-Jan 1, Thanksgiving week (Monday to Saturday around the 4th Thursday), and Valentine's Day, Easter, Mother's Day, Memorial Day, Father's Day, the Fourth of July, Labor Day and Halloween on the day itself. The rules are in `web/src/season.js`, and a test keeps them in step with `server/src/holidays.js`. A holiday beats game-day colors, though today's game keeps its logo and tag.
 
 ## Who can change the lists and calendars (read this before the frame goes on the network)
@@ -110,4 +112,4 @@ Install, health checks, backups, restore and secret rotation for the Mac mini (U
 
 ## Credits
 
-Weather pictures: [Weather Icons](https://github.com/erikflowers/weather-icons) by Erik Flowers (SIL OFL 1.1). Holiday pictures: [Noto Emoji](https://github.com/googlefonts/noto-emoji) by Google (Apache 2.0). Font: DM Sans. All licenses are in `web/public/THIRD-PARTY.txt`, served at `/THIRD-PARTY.txt`. `web/src/weather-icons.js` and `web/src/season-icons.js` are generated; the steps are in `tools/weather-icons/` and `tools/season-icons/`, and `GLYPH` in `web/src/icons.js` maps icon names to glyphs.
+Weather pictures: [Weather Icons](https://github.com/erikflowers/weather-icons) by Erik Flowers (SIL OFL 1.1). Holiday and anniversary pictures: [Noto Emoji](https://github.com/googlefonts/noto-emoji) by Google (Apache 2.0). Font: DM Sans. All licenses are in `web/public/THIRD-PARTY.txt`, served at `/THIRD-PARTY.txt`. `web/src/weather-icons.js` and `web/src/season-icons.js` are generated; the steps are in `tools/weather-icons/` and `tools/season-icons/`, and `GLYPH` in `web/src/icons.js` maps icon names to glyphs.

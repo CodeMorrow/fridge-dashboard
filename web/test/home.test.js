@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S, now } from '../src/store.js';
 import { chips, nextUp as up } from '../src/views/home.js';
-import { birthdays } from '../src/birthday.js';
+import { birthdays, anniversary } from '../src/birthday.js';
 
 const nextUp = (e, d) => { const n = up(e, d); return n && { title: n.title, when: n.when }; };
 
@@ -161,6 +161,25 @@ test('birthdays: "Name\'s birthday" on the day, once; a party is not one', () =>
   const on = (title) => birthdays([day(title, '2026-10-20', '2026-10-23')], '2026-10-21'); // a multi-day event counts on each day
   assert.deepEqual(["James' birthday", 'Sam’s 40th Birthday!', "Mary and Jo's birthday 🎂"].map(on), [['James'], ['Sam'], ['Mary and Jo']]);
   assert.deepEqual(["Order cake for Sam's birthday", "Dinner for Mom's birthday", "No school - MLK's birthday"].map(on), [[], [], []]);
+});
+
+test('anniversary: only "Our anniversary", on its day, with a gold chip', () => {
+  S.game = null;
+  S.profile = {};
+  const day = (title) => ({ title, allDay: true, start: '2026-10-21', end: '2026-10-22' });
+  const on = (title, k = '2026-10-21') => !!anniversary([day(title)], k);
+  const words = (notes) => anniversary([{ ...day('Our anniversary'), notes }], '2026-10-21');
+  assert.deepEqual([2025, 2024, 2023, 2022, 2015, 2014, 2013, 2005].map((y) => words('#countdown Since ' + y)),
+    ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st'].map((n) => 'Happy ' + n + ' anniversary!'));
+  assert.deepEqual([undefined, '#countdown', 'since 2026', 'Since 2030', 'Since 20234'].map(words), Array(5).fill('Happy anniversary!'));
+  assert.deepEqual(['Our anniversary', 'our Anniversary ❤️', 'Our 10th anniversary!'].map((t) => on(t)), [true, true, true]);
+  assert.deepEqual(["Sam and Alex's anniversary", 'Our anniversary dinner', 'Buy a gift: our anniversary'].map((t) => on(t)), [false, false, false]);
+  assert.deepEqual(['2026-10-20', '2026-10-22'].map((k) => on('Our anniversary', k)), [false, false]);
+  S.skew = Date.parse('2026-10-21T08:00:00-05:00') - Date.now();
+  S.st = { headsUp: [], countdowns: [], calendar: { events: [day("Mary's birthday"), day('Our anniversary')] } };
+  let c;
+  try { c = chips(); } finally { S.skew = 0; }
+  assert.deepEqual(c.map(text), ['Happy anniversary!']); // the gold itself is checked in e2e (the stub drops classes)
 });
 
 test('chips: a game counts down, unless an event comes first; from 7 PM tomorrow\'s first event shows', () => {

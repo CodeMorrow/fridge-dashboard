@@ -31,3 +31,4 @@ print('export const SEASON_ICONS = {')
 for k in sorted(PICK):
     print('  %s: %s,' % (k, json.dumps(svg(*PICK[k]))))
 print('};')
+print('export const SPARKLES = %s;' % json.dumps(svg(NOTO, 'sparkles')))  # the anniversary sticker
