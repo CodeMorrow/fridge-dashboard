@@ -192,10 +192,12 @@ test('an event time on a day that does not exist is refused, not moved to the ne
   assert.equal((await call('POST', '/api/events', { ...add, start: '2026-02-28T10:00:00-06:00', end: '2026-02-28T11:00:00-06:00' })).status, 201);
 });
 
-test('trash chip shows on Tuesday only', () => {
-  assert.deepEqual(headsUpFor('2026-11-24'), [{ label: 'Trash tonight' }]); // a Tuesday
-  assert.deepEqual(headsUpFor('2026-11-25'), []);
-  assert.deepEqual(headsUpFor('2026-11-23'), []);
+test('trash chip shows the day before a Trash calendar pickup, holiday shifts included', () => {
+  const events = [{ calendarName: 'Trash', start: '2026-12-31' }, { calendarName: 'Family', start: '2026-12-29' }]; // a Thursday pickup
+  assert.deepEqual(headsUpFor('2026-12-30', events), [{ label: 'Trash tonight' }]);
+  assert.deepEqual(headsUpFor('2026-12-29', events), []); // the usual Tuesday, and only another calendar has something tomorrow
+  assert.deepEqual(headsUpFor('2026-12-31', events), []);
+  assert.deepEqual(headsUpFor('2026-12-30', []), []);
 });
 
 test('a shared event (one copy per person, shown once): edits and deletes reach every copy; a move to one person keeps only theirs', async () => {
