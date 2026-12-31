@@ -744,8 +744,9 @@ try {
     ok('person: the picker offers Everyone, John and Mary (not Family), each at least 56 px high', (await ev(`[...document.querySelectorAll('.whos .mopt')].map((b) => b.textContent + (b.getBoundingClientRect().height >= 55.5 ? '' : ' small')).join()`)) === 'Everyone,John,Mary');
     await clickText('John', '.whos .mopt');
     const one = await stripes(), on = await who();
-    ok('person: John picked hides only Mary, and the button reads "John ✕" in John\'s color, focused', one[0] === all[0] && one[1] === 0 && on.text === 'John✕' && on.w === 148 && (await ev(`!document.querySelector('.scrim') && document.activeElement.classList.contains('who') && getComputedStyle(document.activeElement).backgroundColor === 'rgb(0, 131, 143)'`)), JSON.stringify([one, on]));
+    ok('person: John picked hides only Mary, and the button reads "John ✕" in John\'s color, focused', one[0] === all[0] && one[1] === 0 && on.text === 'John✕' && on.w === 148 && (await ev(`getComputedStyle(document.querySelector('.hdr .who')).color === 'rgb(255, 255, 255)'`)) && (await ev(`!document.querySelector('.scrim') && document.activeElement.classList.contains('who') && getComputedStyle(document.activeElement).backgroundColor === 'rgb(0, 131, 143)'`)), JSON.stringify([one, on]));
     await ev(`document.querySelector('.day .hd').click()`); await wait(`!!document.querySelector('.tl, .timeline, .dayv') || !document.querySelector('.week')`, 'day view');
+    ok('person: the Day view still shows the other person\'s events', (await ev(`[...document.querySelectorAll('button, .adc')].some((e) => /Lunch with Mom|Dentist/.test(e.textContent))`)));
     await ev(`[...document.querySelectorAll('button')].find((b) => /Back/.test(b.textContent)).click()`); await wait(`!!document.querySelector('.week')`, 'back home');
     ok('person: the pick survives a trip to the Day view', (await who()).text === 'John✕');
     await ev(`document.querySelector('.hdr .who').click()`);
@@ -756,6 +757,17 @@ try {
       if (theme === 'dark') { ok('person: in dark an idle pick is dropped on the way to the night screen', (await ev(`!!document.querySelector('.bigclock')`))); await ev(`document.querySelector('.night').click()`); await wait(`!!document.querySelector('.week')`, 'woken'); }
       ok(`person: an idle pick clears itself (${theme})`, (await who()).text === 'Everyone▾');
     }
+    await patchState((body) => { if (body.calendar) body.calendar.events.push({ id: 'e2e-anniv', title: 'Our anniversary', calendarName: 'Mary', allDay: true, start: '2026-10-21', end: '2026-10-22' }); });
+    await open('/?view=home'); await pickJohn();
+    ok('person: an anniversary on the other calendar still turns today gold', (await ev(`!!document.querySelector('.day.today.gold')`)));
+    await unpatch();
+    await open('/?view=home&idle=2'); await pickJohn();
+    await ev(`document.querySelector('.lhead').click()`); await wait(`!!document.querySelector('.addbtn')`, 'list');
+    await ev(`document.querySelector('.addbtn').click()`); await wait(`!!document.querySelector('.kbd')`, 'keyboard');
+    await sleep(3500); // past 1x the idle time, inside the keyboard's 3x
+    await clickText('Cancel'); await wait(`!document.querySelector('.kbd')`, 'keyboard closed');
+    await clickText('Back'); await ev(`(document.querySelector('.week') || [...document.querySelectorAll('button')].find((b) => /Back|Home/.test(b.textContent)).click())`); await wait(`!!document.querySelector('.week')`, 'home again');
+    ok('person: typing keeps the pick for the keyboard\'s longer idle time', (await who()).text === 'John✕');
     await patchState((body) => { const d = body.profile || body; if (d.people) d.people = d.people.slice(0, 2); }, '*api/display*');
     await open('/?view=home');
     ok('person: no button with only one person besides Family', (await who()) === null);

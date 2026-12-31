@@ -269,5 +269,12 @@ test('person filter: chips skip the other person, but their anniversary still sh
     N.who = 'John';
     S.st.calendar.events = [{ title: 'Our anniversary', calendarName: 'Mary', allDay: true, start: '2026-10-21', end: '2026-10-22' }];
     assert.equal(chips()[0].textContent, 'Happy anniversary!');
+    S.st.calendar.events = [{ title: "Sam's birthday", calendarName: 'Mary', allDay: true, start: '2026-10-21', end: '2026-10-22' }];
+    assert.equal(chips()[0].textContent, 'Happy birthday, Sam!');
+    S.skew = Date.parse('2026-10-21T20:00:00-05:00') - Date.now(); // from 7 PM: tomorrow's first
+    S.st.calendar.events = [{ title: 'Yoga', calendarName: 'Mary', start: '2026-10-22T08:00:00-05:00', end: '2026-10-22T09:00:00-05:00' }];
+    assert.deepEqual(chips(), []);
+    N.who = 'Mary';
+    assert.match(chips()[0].textContent, /^Yogatomorrow/);
   } finally { S.skew = 0; N.who = null; }
 });
