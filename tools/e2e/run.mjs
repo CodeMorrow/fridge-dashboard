@@ -484,9 +484,15 @@ try {
 
   // ---------- our anniversary: today turns gold
   await patchState((body) => { if (body.calendar) body.calendar.events.push({ id: 'anv', title: 'Our anniversary', start: '2026-10-21', end: '2026-10-22', allDay: true, location: '', calendarName: 'John' }); });
+  await open('/?view=home&now=2026-10-20T08:00:00-05:00');
+  ok('anniversary: a day ahead, no card is gold yet', (await ev(`document.querySelectorAll('.day.gold').length`)) === 0);
   await open('/?view=home&now=2026-10-21T08:00:00-05:00');
   const au = JSON.parse(await ev(`JSON.stringify((() => { const d = document.querySelector('.day'), css = (e) => getComputedStyle(e); return { gold: document.querySelectorAll('.day.gold').length, hd: css(d.querySelector('.hd')).backgroundColor, spark: !!d.querySelector('.spark svg'), chip: document.querySelector('.hdr .chip').textContent }; })())`));
   ok('anniversary: today\'s card and the chip are gold, with a sparkle', au.gold === 1 && au.hd === 'rgb(243, 217, 153)' && au.spark && au.chip === 'Happy anniversary!', JSON.stringify(au));
+  await unpatch();
+  await patchState((body) => { if (body.calendar) body.calendar.events.push({ id: 'anv', title: 'Our anniversary', start: '2026-10-24', end: '2026-10-25', allDay: true, location: '', calendarName: 'John' }); });
+  await open('/?view=home&now=2026-10-24T09:00:00-05:00');
+  ok('anniversary on a game day: gold replaces the team tint, the game tag stays', await ev(`(() => { const d = document.querySelector('.day'); return d.classList.contains('gold') && !d.classList.contains('game') && !!d.querySelector('.gtag'); })()`));
   await unpatch();
 
   // ---------- night layout and idle rules

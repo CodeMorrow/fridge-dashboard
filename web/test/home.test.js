@@ -174,7 +174,7 @@ test('anniversary: only "Our anniversary", on its day, with a gold chip', () => 
   assert.deepEqual([undefined, '#countdown', 'since 2026', 'Since 2030', 'Since 20234'].map(words), Array(5).fill('Happy anniversary!'));
   assert.deepEqual(['Our anniversary', 'our Anniversary ❤️', 'Our 10th anniversary!'].map((t) => on(t)), [true, true, true]);
   assert.deepEqual(["Sam and Alex's anniversary", 'Our anniversary dinner', 'Buy a gift: our anniversary'].map((t) => on(t)), [false, false, false]);
-  assert.equal(on('Our anniversary', '2026-10-22'), false);
+  assert.deepEqual(['2026-10-20', '2026-10-22'].map((k) => on('Our anniversary', k)), [false, false]);
   S.skew = Date.parse('2026-10-21T08:00:00-05:00') - Date.now();
   S.st = { headsUp: [], countdowns: [], calendar: { events: [day("Mary's birthday"), day('Our anniversary')] } };
   let c;

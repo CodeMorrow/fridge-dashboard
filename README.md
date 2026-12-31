@@ -81,7 +81,7 @@ The header shows a chip like "Christmas in 24 days" starting 30 days out. Major 
 
 An event titled "Name's birthday" puts balloons and confetti on the home screen that day, and a "Happy birthday" chip (after the next event and heads-ups).
 
-An event titled "Our anniversary" (or "Our 10th anniversary") turns today's card and a "Happy anniversary!" chip gold, with a sparkle on the card. With "Since 2023" in the event's notes the chip counts the years ("Happy 4th anniversary!" in 2027).
+An event titled "Our anniversary" (or "Our 10th anniversary") turns today's card gold with a sparkle, and shows a gold "Happy anniversary!" chip (after the next event and heads-ups, like the birthday one). With "Since 2023" in the event's notes the chip counts the years ("Happy 4th anniversary!" in 2027).
 
 On holidays the screen takes on the holiday's colors and picture: Christmas Dec 1-25, New Year Dec 26-Jan 1, Thanksgiving week (Monday to Saturday around the 4th Thursday), and Valentine's Day, Easter, Mother's Day, Memorial Day, Father's Day, the Fourth of July, Labor Day and Halloween on the day itself. The rules are in `web/src/season.js`, and a test keeps them in step with `server/src/holidays.js`. A holiday beats game-day colors, though today's game keeps its logo and tag.
 
