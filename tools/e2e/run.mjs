@@ -449,6 +449,7 @@ try {
   ok('game day: two games on one day split the week column and header, Husker side first; both games show, in time order, and with 4 lines of room both events too', c.bg.indexOf(HUSKER) >= 0 && c.bg.indexOf(HUSKER) < c.bg.indexOf(PACKER) && c.hd.indexOf(HUSKER) < c.hd.indexOf(PACKER) && c.hd.indexOf(HUSKER) >= 0 && c.tags.join() === 'Packer game,Husker game' && c.text.includes('Farmers market') && c.text.includes('Birthday party') && c.aria === 'Saturday, October 24, Packer game at 11:00 AM' && c.fits, JSON.stringify(c).slice(0, 300));
   await open('/?view=home&now=2026-10-24T09:00:00-05:00');
   ok('game day: with two games today the lower priority number (Huskers) takes the screen', (await accent()) === '#E41C38');
+  ok('game day: today\'s card keeps the 3px width, painted by the team gradient', (await ev(`(() => { const c = getComputedStyle(document.querySelector('.day.today')); return c.borderTopWidth + ' ' + c.borderTopColor; })()`)) === '3px rgba(0, 0, 0, 0)', await ev(`(() => { const c = getComputedStyle(document.querySelector('.day.today')); return c.borderTopWidth + ' ' + c.borderTopColor; })()`));
   await open('/?view=home&theme=dark');
   const darkSplit = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom) + (h.classList.contains('split') ? 's' : ''))`);
   ok('game day: in the dark theme a two-game header (team stripe on top) still ends at the same line as the others', darkSplit.some((x) => x.endsWith('s')) && new Set(darkSplit.slice(1).map((x) => x.replace('s', ''))).size === 1 /* today stands higher */, JSON.stringify(darkSplit));
@@ -489,6 +490,7 @@ try {
   await open('/?view=home&now=2026-10-21T08:00:00-05:00');
   const au = JSON.parse(await ev(`JSON.stringify((() => { const d = document.querySelector('.day'), css = (e) => getComputedStyle(e); return { gold: document.querySelectorAll('.day.gold').length, hd: css(d.querySelector('.hd')).backgroundColor, spark: !!d.querySelector('.spark svg'), chip: document.querySelector('.hdr .chip').textContent }; })())`));
   ok('anniversary: today\'s card and the chip are gold, with a sparkle', au.gold === 1 && au.hd === 'rgb(243, 217, 153)' && au.spark && au.chip === 'Happy anniversary!', JSON.stringify(au));
+  ok('anniversary: today\'s raised card keeps the 3px gold outline', (await ev(`(() => { const c = getComputedStyle(document.querySelector('.day.today')); return c.borderTopWidth + ' ' + c.borderTopColor; })()`)) === '3px rgb(201, 151, 31)', await ev(`(() => { const c = getComputedStyle(document.querySelector('.day.today')); return c.borderTopWidth + ' ' + c.borderTopColor; })()`));
   await unpatch();
   await patchState((body) => { if (body.calendar) body.calendar.events.push({ id: 'anv', title: 'Our anniversary', start: '2026-10-24', end: '2026-10-25', allDay: true, location: '', calendarName: 'John' }); });
   await open('/?view=home&now=2026-10-24T09:00:00-05:00');
