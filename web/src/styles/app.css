@@ -42,6 +42,7 @@ h1.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the Day v
 .chip.next { display: flex; max-width: 420px; min-width: 0; } /* a long title is cut, the time never is */
 .chip.next .nt { overflow: hidden; text-overflow: ellipsis; min-width: 0; margin-right: 4px; }
 .chip.wx { background: #B3261E; color: #FFFFFF; } /* weather watch or advisory: the same red in both themes */
+.chip.wx .ico { margin-right: 6px; flex: none; }
 .chip.gold { background: #F3D999; color: #3D2B00; } /* our anniversary: the same gold in both themes */
 .hs > .chip.gold { min-width: 96px; overflow: hidden; text-overflow: ellipsis; }
 .mu { color: var(--mu); }
@@ -167,10 +168,11 @@ svg { flex: none; }
 .wxb { display: flex; align-items: center; flex: none; height: 56px; padding: 0 24px; border-radius: 16px; background: #B3261E; color: #FFFFFF; font-size: 22px; font-weight: 700; white-space: nowrap; overflow: hidden; } /* a weather warning, above the week */
 .wxb .ico { margin-right: 10px; }
 .wxb .adv { font-weight: 500; margin-left: 16px; }
-.wxb.night { flex-direction: column; align-items: flex-start; justify-content: center; height: 90px; border-radius: 22px; font-size: 32px; } /* full strength on the dim screen too */
+.wxb.night { flex-direction: column; align-items: flex-start; justify-content: center; height: 90px; border-radius: 22px; font-size: 26px; } /* 26px: the longest warning name with a day and time fits the column */ /* full strength on the dim screen too */
 .wxb.night > div { display: flex; align-items: center; }
-.wxb.night .adv { font-size: 24px; margin-left: 0; }
+.wxb.night .adv { font-size: 22px; margin-left: 0; }
 .wxn { display: flex; margin-top: 8px; }
+.trashn { font-size: 18px; font-weight: 700; color: #A8892A; white-space: nowrap; }
 .trashb { display: flex; align-items: center; padding: 16px 24px; border-radius: 22px; background: #A8892A; color: #0A0F13; font-size: 32px; font-weight: 700; } /* night: the evening before pickup */
 .trashb .ico { margin-right: 16px; }
 .ico.season.night { position: absolute; right: 8px; top: 12px; } /* night: the holiday picture large in the corner right of the clock (12:59 PM still clears it) */

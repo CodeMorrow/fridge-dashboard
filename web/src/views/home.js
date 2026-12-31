@@ -60,7 +60,7 @@ export function weatherAlerts(alerts, d) {
   const other = !(warn && inForce(warn)) && (rest.filter((a) => /Watch$/.test(a.event))[0] || rest[0]);
   return { banner: warn ? word(warn) : null, chip: other ? word(other) : null };
 }
-export const weatherChip = (c) => h('span', { class: 'chip next wx' }, h('span', { class: 'nt' }, c.title), h('span', null, c.when));
+export const weatherChip = (c) => h('span', { class: 'chip next wx' }, ico('warn', 18, 2.4), h('span', { class: 'nt' }, c.title), h('span', null, c.when));
 
 export function chips() {
   const st = S.st, today = keyOf(now());

@@ -81,3 +81,20 @@ test('night: a warning is a banner, a watch a chip', () => {
   assert.match(seen('Tornado Warning'), /Tornado warning.*Go to the basement now/);
   assert.match(seen('Tornado Watch'), /Tornado watchuntil/);
 });
+
+test('night: a warning and a watch chip take rows from the card, and one event always stays', () => {
+  const today = keyOf(now());
+  const all = [0, 1, 2, 3, 4].map((i) => ({ title: 'T' + i, start: today, end: addKey(today, 1), allDay: true }));
+  const draw = (events, more = {}) => {
+    S.st = { today, headsUp: [], alerts: events.map((event) => ({ event, onset: '2000-01-01T00:00:00Z', ends: '2999-01-01T00:00:00Z' })), calendar: { events: all }, dinner: { week: {}, tonight: null }, stale: {}, lists: { groceries: { items: [] }, todos: { items: [] } }, weather: { current: {}, daily: [] }, ...more };
+    return text(night());
+  };
+  const count = (out) => (out.match(/T\d/g) || []).length;
+  assert.ok(count(draw(['Tornado Warning'])) < count(draw([])));
+  const trash = { headsUp: [{ label: 'Trash tonight', banner: 'Put the trash out tonight' }] };
+  assert.ok(count(draw(['Tornado Watch'], trash)) < count(draw([], trash)));
+  const full = draw(['Tornado Warning'], { attention: ['a', 'b'], headsUp: [{ label: 'Trash tonight', banner: 'Put the trash out tonight' }] });
+  assert.equal(count(full), 1);
+  assert.match(full, /Next up · \+4 more/);
+  assert.match(full, /Put the trash out tonight/);
+});
