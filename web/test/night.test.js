@@ -2,7 +2,7 @@ import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S } from '../src/store.js';
-import { comingUp } from '../src/views/night.js';
+import { night, comingUp } from '../src/views/night.js';
 
 const text = (e) => (e.kids || []).map((k) => (k.text ?? text(k))).join('');
 
@@ -53,4 +53,11 @@ test('night coming up: header notes shrink the list', () => {
   assert.deepEqual(at(today, 2), [4, 0]);
   assert.deepEqual(at(today, 3), [2, 2]);
   assert.deepEqual(at(today.slice(1), 3), [3, 0]);
+});
+
+test('night: the trash banner shows only with the trash heads-up', () => {
+  const st = (headsUp) => ({ today: '2026-10-22', headsUp, calendar: { events: [] }, dinner: { week: {}, tonight: null }, stale: {}, lists: { groceries: { items: [] }, todos: { items: [] } }, weather: { current: {}, daily: [] } });
+  const banner = (headsUp) => { S.st = st(headsUp); return text(night()).includes('Put the trash out tonight'); };
+  assert.equal(banner([{ label: 'Trash tonight' }]), true);
+  assert.equal(banner([]), false);
 });

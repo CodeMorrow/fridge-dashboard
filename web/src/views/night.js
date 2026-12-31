@@ -2,7 +2,7 @@ import { h, keyOf, addKey, deg, parts, bucketByDay, evTime, longDate, monthDay, 
 import { wx, wxNight, dayIcon, nightIcon, labelOf } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
-import { wico, openItems, staleNote, attentionNotes, oldNote, calDown } from './shared.js';
+import { ico, wico, openItems, staleNote, attentionNotes, oldNote, calDown } from './shared.js';
 import { SEASON_ICONS } from '../season-icons.js';
 import { isGame, gameTag } from '../theme.js';
 
@@ -49,7 +49,8 @@ const stat = (label, value, grow) => h('div', { class: 'card', style: 'flex:' + 
 export function night() {
   const st = S.st, d = now(), p = parts(d), today = keyOf(d);
   const notes = [...staleNote(), ...attentionNotes()]; // each takes about half a row from the card below
-  const nu = comingUp(d, notes.length);
+  const trash = st.headsUp.some((x) => x.label === 'Trash tonight');
+  const nu = comingUp(d, notes.length + (trash ? 3 : 0)); // the trash banner (90 px) takes about three half rows from the card too
   const wx0 = weatherOf(st);
   const cur = wx0.current; // missing weather: dashes, not a crash
   const clear = cur.code <= 1;
@@ -69,6 +70,7 @@ export function night() {
           h('div', { class: 'bigclock js-clock' }, h('b', { class: 'js-t' }), h('small', { class: 'js-ap' })),
           h('div', { style: 'font-size:28px;color:var(--mu);margin-top:8px' }, longDate(today)),
           h('div', { class: 'notes' }, notes)), // every note, one per line: none may hide behind another
+        trash && h('div', { class: 'trashb none' }, ico('trash', 40, 2), 'Put the trash out tonight'),
         h('div', { class: 'card' + (nu.empty ? ' none' : ' grow'), style: 'padding:24px 28px;border-radius:22px' }, // nothing planned: the card shrinks to its one line
           h('div', { class: 'lab', style: 'font-size:16px' }, nu.label),
           h('div', { style: 'margin-top:8px' },
