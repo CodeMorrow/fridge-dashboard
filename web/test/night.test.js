@@ -62,9 +62,9 @@ test('night: the trash banner says what the server sends, and the events card gi
     return text(night());
   };
   const banner = 'Trash + recycling out tonight';
-  assert.ok(draw([{ label: 'Trash + recycling tonight', banner }]).includes(banner));
-  assert.ok(!draw([]).includes('out tonight'));
-  const rows = (notes) => comingUp(new Date('2026-10-22T18:00:00-05:00'), notes).rows.length;
-  draw([]);
-  assert.ok(rows(3) < rows(0));
+  const events = (out) => (out.match(/T\d/g) || []).length;
+  const withTrash = draw([{ label: 'Trash + recycling tonight', banner }]), without = draw([]);
+  assert.ok(withTrash.includes(banner));
+  assert.ok(!without.includes('out tonight'));
+  assert.ok(events(withTrash) < events(without));
 });
