@@ -261,8 +261,18 @@ async function sendLogo(res, id) {
 }
 
 // Read per request by /api/state only, so a malformed MOCK_NOW cannot break other API calls (health included).
-// Trash goes to the curb Tuesday night. Holiday shifts are not handled (shortcut: fixed weekday, add a date list if pickup moves).
-export const headsUpFor = (today) => (new Date(today + 'T00:00:00Z').getUTCDay() === 2 ? [{ label: 'Trash tonight' }] : []);
+// The night before a pickup. The dates come from the calendar named Trash (the city's feed), so holiday shifts follow it.
+// calendars: a same-titled event on another calendar is folded into one, under either name.
+const isTrash = (e) => (e.calendars || [e.calendarName]).some((n) => n?.toLowerCase() === 'trash');
+// The feed also lists "Cleanup" and "Tires collection" days: only a title starting "Garbage" (or "Trash") is a curb night.
+export function headsUpFor(today, events) {
+  const next = events.filter((e) => isTrash(e) && e.start === addKey(today, 1) && /^(garbage|trash)/i.test(e.title)).map((e) => e.title).join(' ');
+  if (!next) return [];
+  const rec = /recycl/i.test(next), yard = /yard ?waste/i.test(next);
+  const what = rec && yard ? 'Trash, recycling + yard waste' : rec ? 'Trash + recycling' : yard ? 'Trash + yard waste' : 'Trash';
+  // label: the header chip; banner: the night screen's line
+  return [{ label: what + ' tonight', banner: what === 'Trash' ? 'Put the trash out tonight' : what + (rec && yard ? ' tonight' : ' out tonight') }];
+}
 // After a restart a source has nothing cached, so /api/state waits for its upstream (up to 10 s), and the frame gives up at 15 s.
 // Until a source's first answer, past STATE_MS the reply goes out with it empty, stale and down, and the fetch fills the cache for the next poll.
 // down: an empty calendar must read "not loading", not "nothing planned", however long the upstream hangs.
@@ -308,7 +318,7 @@ export const server = createServer({ connectionsCheckingInterval: 2000 }, async 
         Promise.race([data.events(today, addKey(today, 30), true).then((r) => r.value, (e) => { logProblem('countdowns', e); return []; }), new Promise((r) => setTimeout(r, 2000, []).unref())])]); // an unreadable dinners file must not take the whole screen down
       return sendJson(res, 200, {
         now, weather: w.value, calendar: { events: c.value }, lists: l.value,
-        dinner: { tonight: dmap[today] ?? null, week: sentWeek(dmap, today), recent: recentDinners(dmap) }, countdowns: countdownsFor(today, far), headsUp: headsUpFor(today), attention: attention(),
+        dinner: { tonight: dmap[today] ?? null, week: sentWeek(dmap, today), recent: recentDinners(dmap) }, countdowns: countdownsFor(today, far), headsUp: headsUpFor(today, c.value), attention: attention(),
         stale: { weather: w.stale, calendar: c.stale, lists: l.stale },
         partial: { calendar: !!(c.partial || c.missing) }, // a series was dropped (too slow to expand) or a calendar gave nothing, so some events are missing
         down: { calendar: !!c.down }, // no calendar could be read (down since the server started, or its last copy is over a day old): no events at all
