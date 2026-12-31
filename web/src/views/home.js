@@ -4,9 +4,9 @@ import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
 import { wico, clock, pill, roundBtn, box, sortedOpen, oldNote, weatherOld, calDown } from './shared.js';
 import { game, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
-import { birthdays, party } from '../birthday.js';
+import { birthdays, anniversary, party } from '../birthday.js';
 import { eventSheet, dinnerSheet, problemsPill } from './sheets.js';
-import { SEASON_ICONS } from '../season-icons.js';
+import { SEASON_ICONS, SPARKLES } from '../season-icons.js';
 
 const inTime = (m) => 'in ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''));
 
@@ -50,6 +50,7 @@ export function chips() {
   if (nu) out.push(h('span', { class: 'chip next' }, h('span', { class: 'nt' }, nu.title), h('span', null, nu.when))); // first: it is the most urgent thing on the screen
   st.headsUp.forEach((x) => out.push(h('span', { class: 'chip soft' }, x.label)));
   if (ng && !gameSoon) out.push(gameChip);
+  if (anniversary(st.calendar.events, today)) out.push(h('span', { class: 'chip gold' }, 'Happy anniversary!'));
   const bd = birthdays(st.calendar.events, today);
   if (bd.length) out.push(h('span', { class: 'chip soft' }, 'Happy birthday, ' + bd.join(' and ') + '!'));
   const tm = tomorrowFirst(st.calendar.events, now());
@@ -69,9 +70,11 @@ function dayCard(k, i, w, g, evs, kick) {
   const times = cardTimes(shown.map((x) => (x.game ? x.start && fmtTime(new Date(x.start)) : evTime(x.ev))));
   const d = S.st.dinner;
   const dinner = (d.week && d.week[k]) || (i === 0 ? d.tonight : null);
-  const tint = teamTint(g, i === 0);
+  const gold = i === 0 && anniversary(evs, k);
+  const tint = !gold && teamTint(g, i === 0); // our anniversary outshines a game day; the logo and tag stay
   // team logos are stickers on the header's top-left corner; with two games the first (priority) team sits in front
-  return h('div', { class: 'card day' + (tint ? ' game' : ''), style: tint ? gameStyle(g) : null },
+  return h('div', { class: 'card day' + (tint ? ' game' : '') + (gold ? ' gold' : ''), style: tint ? gameStyle(g) : null },
+    gold && h('span', { class: 'ico spark', 'aria-hidden': 'true', html: SPARKLES }),
     g.length > 1 && gameLogo(g[1], 'stk lo'), g.length > 0 && gameLogo(g[0], 'stk' + (g.length > 1 ? ' two' : '')),
     h('button', { class: 'btn hd' + (i === 0 ? ' today' : '') + (tint ? ' game' : '') + (tint && g.length > 1 ? ' split' : ''), type: 'button', onclick: () => go('day', { k }) }, // the whole card opens the day; the forecast is the 10-day button
       h('div', { class: 'dn' }, i === 0 && 'Today ', i === 0 && h('span', { 'aria-hidden': 'true' }, '· '), dayLabel(k)), // the dot is hidden from screen readers. Named in words too: on a game week the team colors outshine the blue (a sticker may overlap it: owner's call)

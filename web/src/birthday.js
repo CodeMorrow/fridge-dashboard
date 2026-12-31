@@ -14,6 +14,10 @@ export function birthdays(events, day) {
   return out;
 }
 
+// Our own anniversary only ("Our anniversary", "Our 10th anniversary"): friends' ones and "Buy an anniversary gift" are not it.
+const OURS = /^\s*our\s+(?:\d+(?:st|nd|rd|th)\s+)?anniversary[^A-Za-z]*$/i;
+export const anniversary = (events, day) => events.some((e) => OURS.test(e.title || '') && evStartKey(e) <= day && evEndKey(e) >= day);
+
 const COLORS = ['#E41C38', '#F0B429', '#2E9E6A', '#1D5FD6', '#A04CC4'];
 const balloon = (x, y, c, w) => h('span', { style: 'position:absolute;left:' + x + 'px;top:' + y + 'px', html: '<svg opacity=".6" width="' + w + '" height="' + w * 2 + '" viewBox="0 0 60 120"><ellipse cx="30" cy="32" rx="28" ry="32" fill="' + c + '"/><path d="M30 64l-5 8h10z" fill="' + c + '"/><path d="M30 72C22 88 40 96 28 118" fill="none" stroke="#7A848A" stroke-width="2"/></svg>' });
 
