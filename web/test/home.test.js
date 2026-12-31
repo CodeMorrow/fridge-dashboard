@@ -2,7 +2,7 @@ import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S, now } from '../src/store.js';
-import { weatherAlerts, chips, nextUp as up } from '../src/views/home.js';
+import { weatherAlerts, chips, headerSlot, nextUp as up } from '../src/views/home.js';
 import { birthdays, anniversary } from '../src/birthday.js';
 
 const nextUp = (e, d) => { const n = up(e, d); return n && { title: n.title, when: n.when }; };
@@ -229,4 +229,26 @@ test('weather alerts: a watch beats an advisory, and a warning in force beats a 
   assert.deepEqual([two.banner.title, two.chip], ['Blizzard warning', null]);
   const later = weatherAlerts([a('Extreme Cold Warning', soon), a('Tornado Watch')], d);
   assert.deepEqual([later.banner.title, later.chip.title], ['Extreme cold warning', 'Tornado watch']);
+});
+
+test('header: the problem pill is a dot only when a weather chip shows beside it; its words stay as the accessible name', () => {
+  S.game = null;
+  S.profile = {};
+  S.skew = Date.parse('2026-10-21T08:00:00-05:00') - Date.now();
+  const watch = { event: 'Severe Thunderstorm Watch', onset: '2026-10-21T07:00:00-05:00', ends: '2026-10-21T23:00:00-05:00' };
+  const slot = (alerts, attention) => {
+    S.st = { alerts, attention, stale: {}, headsUp: [], countdowns: [], calendar: { events: [] } };
+    const [p] = headerSlot();
+    return p && { compact: / compact$/.test(p.className), label: p.attrs['aria-label'], text: p.textContent };
+  };
+  try {
+    assert.deepEqual(slot([watch], ['Backup failed']), { compact: true, label: 'Backup failed', text: '' });
+    assert.deepEqual(slot([{ ...watch, event: 'Winter Weather Advisory' }], ['Backup failed', 'Sign-in expired']), { compact: true, label: '2 problems', text: '' });
+    assert.deepEqual(slot([], ['Backup failed']), { compact: false, label: undefined, text: 'Backup failed›' });
+    assert.equal(slot([watch], []), false); // nothing wrong: no pill
+    // an advisory that is not the chip shown (the next event is) leaves the pill whole
+    const events = [{ title: 'Dentist', start: '2026-10-21T08:30:00-05:00', end: '2026-10-21T09:00:00-05:00' }];
+    S.st = { alerts: [{ ...watch, event: 'Winter Weather Advisory' }], attention: ['Backup failed'], stale: {}, headsUp: [], countdowns: [], calendar: { events } };
+    assert.equal(headerSlot()[0].textContent, 'Backup failed›');
+  } finally { S.skew = 0; }
 });
