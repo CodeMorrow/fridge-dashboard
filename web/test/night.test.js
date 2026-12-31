@@ -1,7 +1,8 @@
 import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { S } from '../src/store.js';
+import { S, now } from '../src/store.js';
+import { keyOf, addKey } from '../src/util.js';
 import { night, comingUp } from '../src/views/night.js';
 
 const text = (e) => (e.kids || []).map((k) => (k.text ?? text(k))).join('');
@@ -56,15 +57,17 @@ test('night coming up: header notes shrink the list', () => {
 });
 
 test('night: the trash banner says what the server sends, and the events card gives up rows for it', () => {
-  const ev = (i) => ({ title: 'T' + i, start: `2026-10-22T${19 + i}:00:00-05:00`, end: `2026-10-22T${19 + i}:30:00-05:00` });
+  const today = keyOf(now()); // night() reads the real clock; all-day events stay "later today" at any hour
+  const all = [0, 1, 2, 3, 4].map((i) => ({ title: 'T' + i, start: today, end: addKey(today, 1), allDay: true }));
   const draw = (headsUp) => {
-    S.st = { today: '2026-10-22', now: '2026-10-22T18:00:00-05:00', headsUp, calendar: { events: [0, 1, 2, 3, 4].map(ev) }, dinner: { week: {}, tonight: null }, stale: {}, lists: { groceries: { items: [] }, todos: { items: [] } }, weather: { current: {}, daily: [] } };
+    S.st = { today, headsUp, calendar: { events: all }, dinner: { week: {}, tonight: null }, stale: {}, lists: { groceries: { items: [] }, todos: { items: [] } }, weather: { current: {}, daily: [] } };
     return text(night());
   };
-  const banner = 'Trash + recycling out tonight';
   const events = (out) => (out.match(/T\d/g) || []).length;
+  const banner = 'Trash + recycling out tonight';
   const withTrash = draw([{ label: 'Trash + recycling tonight', banner }]), without = draw([]);
   assert.ok(withTrash.includes(banner));
   assert.ok(!without.includes('out tonight'));
+  assert.ok(events(without) > 0);
   assert.ok(events(withTrash) < events(without));
 });
