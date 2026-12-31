@@ -68,8 +68,8 @@ svg { flex: none; }
 .hd .dn { font-size: 18px; font-weight: 700; }
 .ico { display: flex; }
 .wi { fill: currentColor; stroke: none; --sunc: #f0b429; --rainc: #4aa3df; --boltc: #f0b429; }
-/* headers on an accent or team color, and the theme toggle, keep the text color: yellow or blue could vanish there */
-.hd.today .wi, .round .wi { --sunc: currentColor; --rainc: currentColor; --boltc: currentColor; }
+/* headers on an accent or team color keep the text color: yellow or blue could vanish there */
+.hd.today .wi { --sunc: currentColor; --rainc: currentColor; --boltc: currentColor; }
 .hd .ico { justify-content: center; margin: 8px 0 4px; }
 .icp { display: flex; justify-content: center; } .icp > * + * { margin-left: 4px; } /* no flex gap: Chrome 61 ignores it */
 .hd .icp { margin-top: 4px; align-items: center; height: 28px; } .hd .icp .ico { margin: 0; } .hd .icp > * + * { margin-left: 2px; } /* 28px icons and 2px gaps keep -12° -20° on one line */
