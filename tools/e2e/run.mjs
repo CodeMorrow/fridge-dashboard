@@ -93,7 +93,7 @@ try {
   ok('home: a busy day shows 3 events and "+1 more", and they fit (Thu 22)', (await ev(`document.fonts.ready.then(() => { const c = [...document.querySelectorAll('.day')][1], evs = c.querySelector('.evs'), m = c.querySelector('.moreln'); return c.querySelectorAll('.evb').length === 3 && m.style.display !== 'none' && m.textContent === '+1 more' && evs.scrollHeight <= evs.clientHeight + 1; })`)));
   ok('home: the dot after "Today" is hidden from screen readers', (await ev(`document.querySelector('.day .dn [aria-hidden="true"]').textContent`)) === '· ');
   const hdBottoms = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom))`);
-  ok('home: every day header ends at the same line (game days have a thicker border)', new Set(hdBottoms).size === 1, JSON.stringify(hdBottoms));
+  ok('home: today stands 16px above the other days, whose headers end at one line (game days have a thicker border)', new Set(hdBottoms.slice(1)).size === 1 && hdBottoms[1] - hdBottoms[0] === 16, JSON.stringify(hdBottoms));
   const stripe = () => ev(`[...document.querySelectorAll('.evb')].map((e) => (e.classList.contains('gtags') ? 'game' : (e.querySelector('.n') || {}).textContent) + ' ' + (getComputedStyle(e).borderLeftWidth === '4px' ? getComputedStyle(e).borderLeftColor : 'none')).filter((x) => /^(Dentist|Soccer practice|Lunch with Mom|game) /.test(x)).slice(0, 5).join()`);
   ok('home: each event has its person\'s 4px stripe (John teal, Family purple, Mary orange)', (await stripe()) === 'Dentist none,Soccer practice rgb(122, 76, 201),Lunch with Mom rgb(217, 86, 11),game none,game none', await stripe());
   const shared = () => ev(`[...document.querySelectorAll('.day')[0].querySelectorAll('.evb')].filter((e) => e.textContent.includes('Dentist')).map((e) => e.className + ' ' + getComputedStyle(e).backgroundImage.match(/rgb\\([^)]*\\)/g).join(' ')).join()`);
@@ -449,9 +449,10 @@ try {
   ok('game day: two games on one day split the week column and header, Husker side first; both games show, in time order, and with 4 lines of room both events too', c.bg.indexOf(HUSKER) >= 0 && c.bg.indexOf(HUSKER) < c.bg.indexOf(PACKER) && c.hd.indexOf(HUSKER) < c.hd.indexOf(PACKER) && c.hd.indexOf(HUSKER) >= 0 && c.tags.join() === 'Packer game,Husker game' && c.text.includes('Farmers market') && c.text.includes('Birthday party') && c.aria === 'Saturday, October 24, Packer game at 11:00 AM' && c.fits, JSON.stringify(c).slice(0, 300));
   await open('/?view=home&now=2026-10-24T09:00:00-05:00');
   ok('game day: with two games today the lower priority number (Huskers) takes the screen', (await accent()) === '#E41C38');
+  ok('game day: today\'s card keeps the 3px width, painted by the team gradient', (await ev(`(() => { const c = getComputedStyle(document.querySelector('.day.today')); return c.borderTopWidth + ' ' + c.borderTopColor; })()`)) === '3px rgba(0, 0, 0, 0)', await ev(`(() => { const c = getComputedStyle(document.querySelector('.day.today')); return c.borderTopWidth + ' ' + c.borderTopColor; })()`));
   await open('/?view=home&theme=dark');
   const darkSplit = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom) + (h.classList.contains('split') ? 's' : ''))`);
-  ok('game day: in the dark theme a two-game header (team stripe on top) still ends at the same line as the others', darkSplit.some((x) => x.endsWith('s')) && new Set(darkSplit.map((x) => x.replace('s', ''))).size === 1, JSON.stringify(darkSplit));
+  ok('game day: in the dark theme a two-game header (team stripe on top) still ends at the same line as the others', darkSplit.some((x) => x.endsWith('s')) && new Set(darkSplit.slice(1).map((x) => x.replace('s', ''))).size === 1 /* today stands higher */, JSON.stringify(darkSplit));
   await unpatch();
   await open('/?view=home&now=2026-10-24T09:00:00-05:00');
   ok('game day: on a game day that is today the card still says "Today · Sat 24", on one line', (await ev(`(() => { const d = document.querySelector('.day .dn'); return d.textContent === 'Today · Sat 24' && d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().height < 30; })()`)));
@@ -470,7 +471,7 @@ try {
     const o = s.style.transformOrigin.split(' ').map(parseFloat);
     return { dx: Math.round(o[0] + s.offsetLeft - (x - st.left) / k), dy: Math.round(o[1] + s.offsetTop - (y - st.top) / k), anim: getComputedStyle(s).animationName, swap: document.querySelector('.scrim').className };
   })()`);
-  ok('sheets: a tapped event opens a sheet that grows from the tap point, the backdrop fading in', grow.dx === 0 && grow.dy === 0 && grow.anim === 'grow' && grow.swap === 'scrim', JSON.stringify(grow));
+  ok('sheets: a tapped event opens a sheet that grows from the tap point, the backdrop fading in', Math.abs(grow.dx) <= 1 && Math.abs(grow.dy) <= 1 /* offsetLeft is whole pixels */ && grow.anim === 'grow' && grow.swap === 'scrim', JSON.stringify(grow));
   await clickText('Edit', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit event'`, 'edit sheet');
   ok('sheets: details to edit keeps the backdrop still', (await ev(`document.querySelector('.scrim').className`)) === 'scrim swap');
   await ev(`document.querySelector('[aria-label="Start later"]').click()`);
@@ -489,6 +490,7 @@ try {
   await open('/?view=home&now=2026-10-21T08:00:00-05:00');
   const au = JSON.parse(await ev(`JSON.stringify((() => { const d = document.querySelector('.day'), css = (e) => getComputedStyle(e); return { gold: document.querySelectorAll('.day.gold').length, hd: css(d.querySelector('.hd')).backgroundColor, spark: !!d.querySelector('.spark svg'), chip: document.querySelector('.hdr .chip').textContent }; })())`));
   ok('anniversary: today\'s card and the chip are gold, with a sparkle', au.gold === 1 && au.hd === 'rgb(243, 217, 153)' && au.spark && au.chip === 'Happy anniversary!', JSON.stringify(au));
+  ok('anniversary: today\'s raised card keeps the 3px gold outline', (await ev(`(() => { const c = getComputedStyle(document.querySelector('.day.today')); return c.borderTopWidth + ' ' + c.borderTopColor; })()`)) === '3px rgb(201, 151, 31)', await ev(`(() => { const c = getComputedStyle(document.querySelector('.day.today')); return c.borderTopWidth + ' ' + c.borderTopColor; })()`));
   await unpatch();
   await patchState((body) => { if (body.calendar) body.calendar.events.push({ id: 'anv', title: 'Our anniversary', start: '2026-10-24', end: '2026-10-25', allDay: true, location: '', calendarName: 'John' }); });
   await open('/?view=home&now=2026-10-24T09:00:00-05:00');
@@ -842,7 +844,7 @@ try {
   await patchState((body) => { body.weather.daily = body.weather.daily.slice(2); }); // today and tomorrow lose their weather, the rest keep it
   await open('/?view=home');
   const mixed = await ev(`[...document.querySelectorAll('.day .hd')].map((h) => Math.round(h.getBoundingClientRect().bottom) + (h.querySelector('.icp .ico') ? '' : '-'))`);
-  ok('home: a day without weather ends its header at the same line as a day with it', mixed.filter((x) => x.endsWith('-')).length === 2 && new Set(mixed.map((x) => x.replace('-', ''))).size === 1, JSON.stringify(mixed));
+  ok('home: a day without weather ends its header at the same line as a day with it', mixed.filter((x) => x.endsWith('-')).length === 2 && new Set(mixed.slice(1).map((x) => x.replace('-', ''))).size === 1 && parseInt(mixed[1], 10) - parseInt(mixed[0], 10) === 16, JSON.stringify(mixed));
   await unpatch();
 
   // ---------- calendar edits (sample week; the server's sample store changes at once): add, edit, delete with Undo
