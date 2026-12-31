@@ -32,7 +32,12 @@ export function foldShared(events, people = new Set()) {
 export function createData(cfg, mock) {
   const status = { weather: cfg.weatherLive ? 'down' : 'mock', calendar: cfg.ical.length ? 'down' : 'mock' };
   const liveWeather = cfg.weatherLive ? cached(30 * 60_000, () => fetchWeather(cfg)) : null;
-  const liveAlerts = cfg.weatherLive ? cached(60_000, () => fetchAlerts(cfg)) : null; // far shorter than the forecast's: a tornado warning is minutes old news
+  // Read on a timer, not only when the page asks: cached() answers with the old value while it refreshes, which would add a poll or two
+  // to a tornado warning. Logged here, since after one good read cached() swallows the failures.
+  const liveAlerts = cfg.weatherLive ? cached(30_000, async () => {
+    try { const a = await fetchAlerts(cfg); logOk('weather alerts'); return a; } catch (err) { logProblem('weather alerts', err); throw err; }
+  }) : null;
+  if (liveAlerts) setInterval(() => liveAlerts().catch(() => {}), 60_000).unref();
   const sources = cfg.ical.map(calendarSource);
 
   return {
@@ -42,14 +47,7 @@ export function createData(cfg, mock) {
     // NWS weather alerts (US only). A failed read keeps the last answer; each alert carries its own end, so the page drops it on time.
     async alerts() {
       if (!liveAlerts) return { value: [], at: Date.now() };
-      try {
-        const r = await liveAlerts();
-        if (!r.stale) logOk('weather alerts');
-        return r;
-      } catch (err) {
-        logProblem('weather alerts', err);
-        return { value: [], at: null };
-      }
+      try { return await liveAlerts(); } catch { return { value: [], at: null }; }
     },
     async weather() {
       if (!liveWeather) return { value: mock.weather, stale: false, at: Date.now() };

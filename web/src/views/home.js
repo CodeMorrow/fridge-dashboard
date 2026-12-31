@@ -49,11 +49,15 @@ export function weatherAlerts(alerts, d) {
   const word = (a) => {
     const later = Date.parse(a.onset) > d.getTime(), at = new Date(later ? a.onset : a.ends || NaN);
     const day = at.getTime() && keyOf(at) !== keyOf(d) ? DAYS[dow(keyOf(at))] + ' ' : '';
-    const name = a.event.replace(/ (\w+)$/, (m) => m.toLowerCase()); // "Tornado warning"
+    const name = a.event.charAt(0) + a.event.slice(1).toLowerCase(); // "Severe thunderstorm warning"
     return { event: a.event, title: name, when: at.getTime() ? (later ? 'from ' : 'until ') + day + fmtTime(at) : '', advice: (!later && ADVICE[a.event]) || '' };
   };
-  const warn = live.filter((a) => /Warning$/.test(a.event))[0];
-  const other = !warn && live[0];
+  const inForce = (a) => !(Date.parse(a.onset) > d.getTime());
+  const warnings = live.filter((a) => /Warning$/.test(a.event));
+  const warn = warnings.filter(inForce)[0] || warnings[0]; // one in force beats a worse one that starts later
+  const rest = live.filter((a) => !/Warning$/.test(a.event));
+  // no chip while a warning is in force; one that only starts later must not hide today's tornado watch
+  const other = !(warn && inForce(warn)) && (rest.filter((a) => /Watch$/.test(a.event))[0] || rest[0]);
   return { banner: warn ? word(warn) : null, chip: other ? word(other) : null };
 }
 export const weatherChip = (c) => h('span', { class: 'chip next wx' }, h('span', { class: 'nt' }, c.title), h('span', null, c.when));

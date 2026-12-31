@@ -219,3 +219,14 @@ test('weather alerts: a warning is the banner, a watch or advisory the chip, and
   assert.equal(weatherAlerts([a('Winter Weather Advisory', '2026-10-22T06:00:00-05:00')], d).chip.when, 'until Thu 6:00 AM');
   assert.deepEqual(weatherAlerts(undefined, d), { banner: null, chip: null });
 });
+
+test('weather alerts: a watch beats an advisory, and a warning in force beats a later one', () => {
+  const d = new Date('2026-10-21T20:05:00-05:00');
+  const a = (event, onset) => ({ event, onset: onset || '2026-10-21T19:00:00-05:00', ends: '2026-10-30T00:00:00-05:00' });
+  const soon = '2026-10-23T00:00:00-05:00';
+  assert.equal(weatherAlerts([a('Winter Weather Advisory'), a('Winter Storm Watch', soon)], d).chip.title, 'Winter storm watch');
+  const two = weatherAlerts([a('Extreme Cold Warning', soon), a('Blizzard Warning'), a('Tornado Watch')], d);
+  assert.deepEqual([two.banner.title, two.chip], ['Blizzard warning', null]);
+  const later = weatherAlerts([a('Extreme Cold Warning', soon), a('Tornado Watch')], d);
+  assert.deepEqual([later.banner.title, later.chip.title], ['Extreme cold warning', 'Tornado watch']);
+});
