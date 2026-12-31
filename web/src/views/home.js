@@ -145,6 +145,12 @@ function listCard(list, title) {
       h('button', { class: 'btn', type: 'button', onclick: () => setChecked(list, it.id, true) }, box(false), h('span', { class: 'txt' }, it.content)))));
 }
 
+// The header's middle: the problem pill, then the chip. Beside a weather watch or advisory the pill is only its dot, so the watch's name fits.
+export function headerSlot() {
+  const row = chips();
+  return [problemsPill(row.some((c) => / wx$/.test(c.className)))].concat(row);
+}
+
 export function home(dark) {
   const st = S.st, today = keyOf(now());
   const w = {};
@@ -158,7 +164,7 @@ export function home(dark) {
     h('div', { class: 'hdr' },
       h('h1', null, 'Next 7 days'),
       S.season && h('span', { class: 'ico season', html: SEASON_ICONS[S.season.id] }), // the holiday's picture, beside the title
-      h('div', { class: 'grow hs', style: 'overflow:hidden;margin-left:16px' }, problemsPill(), chips()), // the alert first: when the slot is too narrow, its text is cut before the chip
+      h('div', { class: 'grow hs', style: 'overflow:hidden;margin-left:16px' }, headerSlot()), // the alert first: when the slot is too narrow, its text is cut before the chip
       roundBtn('menu', 'Menu', () => menuSheet(dark)),
       clock()),
     warn && h('div', { class: 'wxb', role: 'alert' }, ico('warn', 28, 2.4), h('span', null, warn.title + ' ' + warn.when), warn.advice && h('span', { class: 'adv' }, warn.advice)),
