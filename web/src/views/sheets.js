@@ -28,17 +28,17 @@ const redrawIn = (scrim, build) => { scrim.replaceChild(build(), scrim.firstChil
 
 // The header's menu (board 30): the other views and light/dark. A panel under the button, not a centred sheet. Later views are added here.
 export function menuSheet(dark) {
-  const opt = (label, on, fn) => h('button', { class: 'btn mopt' + (on ? ' sel' : ''), 'aria-pressed': String(on), type: 'button', onclick: fn }, label);
+  const opt = (label, fn, on, aria) => h('button', { class: 'btn mopt' + (on ? ' sel' : ''), ...aria, type: 'button', onclick: fn }, label);
   // toggle before closing: the close hands focus to the button the redraw just made
-  const screen = (label, v) => opt(label, v === dark, () => { if (v !== dark) N.toggleTheme(); closeSheet(); });
+  const screen = (label, v) => opt(label, () => { if (v !== dark) N.toggleTheme(); closeSheet(); }, v === dark, { 'aria-pressed': String(v === dark) });
   // right edge under the button's, wherever the clock's width puts it; set before opening, so the panel grows from the tap
   const stage = document.getElementById('stage'), st = stage.getBoundingClientRect(), k = st.width / stage.offsetWidth || 1;
   const right = (st.right - document.querySelector('.hdr [aria-label="Menu"]').getBoundingClientRect().right) / k;
   const scrim = openSheet(h('div', { class: 'sheet menu', style: 'right:' + Math.round(right) + 'px' },
     h('div', { class: 'mlab' }, 'Calendar'),
-    opt('7 days', true, () => closeSheet()),
-    opt('Month', false, () => go('month')),
-    opt('10-day forecast', false, () => go('forecast')),
+    opt('7 days', () => closeSheet(), true, { 'aria-current': 'page' }),
+    opt('Month', () => go('month')),
+    opt('10-day forecast', () => go('forecast')),
     h('div', { class: 'mlab' }, 'Screen'),
     h('div', { class: 'hs', style: '--g:10px' }, screen('Light', false), screen('Dark', true))));
   scrim.classList.add('anch');
