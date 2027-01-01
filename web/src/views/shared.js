@@ -23,7 +23,10 @@ export const sortedOpen = (list) => {
     .map((x) => x.it);
 };
 // open to-dos with a date, soonest first: home moves them into its two rows. The night screen names only those due by tomorrow.
-export const dated = () => sortedOpen('todos').filter((i) => i.due).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
+// the index breaks ties: Chrome 61's sort is not stable past 10 items
+export const dated = () => sortedOpen('todos').filter((i) => i.due).map((it, i) => ({ it, i }))
+  .sort((a, b) => (a.it.due < b.it.due ? -1 : a.it.due > b.it.due ? 1 : a.i - b.i))
+  .map((x) => x.it);
 export const dueSoon = () => { const t = addKey(keyOf(now()), 1); return dated().filter((i) => i.due <= t); };
 export const doneItems = (list) => S.st.lists[list].items.filter((i) => i.checked);
 
