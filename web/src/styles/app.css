@@ -62,6 +62,7 @@ svg { flex: none; }
 /* today stands out (board WeekSpotlight): it rises 16px into the room above the week, so the other days keep their height, with a 3px border and a shadow */
 .day.today { margin-top: -16px; border: 3px solid var(--ac); box-shadow: 0 10px 22px rgba(0, 0, 0, .25); }
 .day.today .hd { padding-top: 10px; } /* 3px border: 2px less padding than the 1px cards */
+.day.today .hd, .day.gold .hd { border-radius: 17px 17px 0 0; } /* the card's 20px radius less its 3px border; 18px leaves a sliver in each corner */
 .day.gold { background: #FFF9EA; border: 3px solid #C9971F; }
 .t-dark .day.gold { background: #2A2414; }
 .day.gold .hd { padding-top: 10px; background: #F3D999; color: #3D2B00; } /* 3px border: 2px less padding than the 1px cards */
