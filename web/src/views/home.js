@@ -153,12 +153,13 @@ export function headerSlot() {
 }
 
 // "Everyone ▾" opens the picker; with someone picked it is their color and "Name ✕", and a tap clears. Fixed width, so it never moves.
-function whoButton() {
+// Month has no picker: it asks for the picked button only.
+export function whoButton(pickedOnly) {
   const all = people();
   if (all.length < 3) return false; // Family and at most one person: nothing to choose
   const i = all.findIndex((p, n) => n > 0 && p.calendar === N.who);
-  if (i < 0) return h('button', { class: 'btn pill who', type: 'button', 'aria-label': 'Whose schedule', onclick: whoSheet }, h('span', null, 'Everyone'), h('span', { 'aria-hidden': 'true' }, '▾'));
-  return h('button', { class: 'btn pill who sel', type: 'button', style: '--wc:var(--p' + i + ');--won:var(--pon' + i + ')', 'aria-label': 'Showing ' + N.who + '. Show everyone', onclick: () => { N.who = null; N.render(); document.querySelector('.hdr .who').focus(); } },
+  if (i < 0) return !pickedOnly && h('button', { class: 'btn pill who', type: 'button', 'aria-label': 'Whose schedule', onclick: whoSheet }, h('span', null, 'Everyone'), h('span', { 'aria-hidden': 'true' }, '▾'));
+  return h('button', { class: 'btn pill who sel', type: 'button', style: '--wc:var(--p' + i + ');--won:var(--pon' + i + ')', 'aria-label': 'Showing ' + N.who + '. Show everyone', onclick: () => { N.who = null; N.render(); (document.querySelector('.hdr .who') || document.querySelector('.hdr .pill')).focus(); } }, // Month's button is gone after: Back
     h('span', { class: 'wn' }, N.who), h('span', { 'aria-hidden': 'true' }, '✕'));
 }
 

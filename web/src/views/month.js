@@ -2,7 +2,8 @@ import { h, keyOf, gameStarts, monthCell, addKey, dow, dayNum, bucketByDay, fmtT
 import { now } from '../store.js';
 import { N, go } from '../nav.js';
 import { clock, pill, roundBtn, loadCalendar, calDown } from './shared.js';
-import { games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
+import { games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs, visibleTo } from '../theme.js';
+import { whoButton } from './home.js';
 import { holidayIdFor, HOLIDAY_NAMES } from '../season.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
@@ -24,9 +25,10 @@ export function month() {
   loadCalendar(params, gridStart, gridEnd); // a failure says so (params.failed) instead of showing an empty month
   const events = params.events || NONE;
   // once per change, not once per redraw. Entry by entry: store.js edits this list in place, but always swaps an event for a new object
-  if (!params.seen || params.seen.length !== events.length || events.some((e, i) => e !== params.seen[i])) {
+  if (!params.seen || params.who !== N.who || params.seen.length !== events.length || events.some((e, i) => e !== params.seen[i])) {
     params.seen = events.slice();
-    params.byDay = bucketByDay(events.filter((e) => !isGame(e)), gridStart, gridEnd); // a game shows as its team tag instead
+    params.who = N.who;
+    params.byDay = bucketByDay(visibleTo(events, N.who).filter((e) => !isGame(e)), gridStart, gridEnd); // a game shows as its team tag instead
     params.games = games(events);
     params.kick = gameStarts(events);
   }
@@ -61,7 +63,8 @@ export function month() {
         ? pill(null, 'Today', () => { const t = keyOf(now()); go('day', { k: t, from: ym === t.slice(0, 7) ? params : { ym: t.slice(0, 7) } }); })
         : pill(null, 'This month', () => go('month', { ym: keyOf(now()).slice(0, 7) })),
       h('div', { class: 'grow' }),
-      (params.failed || params.note || calDown()) && h('span', { class: 'stale' }, params.failed ? "Couldn't load events" : calDown() ? 'Calendar not loading' : params.note), // an empty month is not a free month
+      (params.failed || params.note || calDown()) && h('span', { class: 'stale wraps' }, params.failed ? "Couldn't load events" : calDown() ? 'Calendar not loading' : params.note), // an empty month is not a free month
+      whoButton(true),
       clock()),
     h('div', { class: 'wdrow' }, DAYS.map((d) => h('div', { class: 'wd' }, d))),
     h('div', { class: 'mgrid', style: '--rows:' + rows }, cells));
