@@ -93,6 +93,7 @@ svg { flex: none; }
 .dinner.add { display: block; width: 100%; font-size: 18px; font-weight: 700; color: var(--ac); }
 .day.game .dinner.add { color: var(--tx); } /* a team red on its pink tint is under 4.5:1 */
 .dinner div + div { font-size: 18px; font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word; } /* two lines; the day sheet shows it all */
+.dinner.one div + div { -webkit-line-clamp: 1; } /* a card too full even after fitCards (home.js) */
 .lists { display: flex; flex: none; height: 196px; }
 .lists > * + * { margin-left: 16px; }
 .lcard { flex: 1 1 0; min-width: 0; padding: 4px 20px 8px; box-sizing: border-box; overflow: hidden; }
