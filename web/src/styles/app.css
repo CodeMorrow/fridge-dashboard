@@ -102,6 +102,12 @@ svg { flex: none; }
 .mini .btn { width: 50%; box-sizing: border-box; display: flex; align-items: center; min-height: 56px; }
 .mini .btn > * + * { margin-left: 12px; }
 .mini .txt { font-size: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mini.one .btn { width: 100%; }
+.mini .row { display: flex; align-items: center; width: 100%; min-width: 0; }
+.mini .row > * + * { margin-left: 12px; }
+.mini .row .txt { flex: 1 1 0; min-width: 0; text-align: left; }
+.duetag { flex: none; padding: 0 10px; border-radius: 13px; font-size: 16px; font-weight: 700; line-height: 26px; background: var(--soft); color: var(--ac); }
+.duetag.now { background: var(--dg); color: var(--sf); }
 .cb { width: 44px; height: 44px; border-radius: 12px; border: 2.5px solid var(--mu); box-sizing: border-box; display: flex; align-items: center; justify-content: center; flex: none; }
 .cb.big { border-width: 3px; }
 .cb.on { background: var(--ac); border-color: var(--ac); color: var(--on); }
@@ -120,6 +126,9 @@ svg { flex: none; }
 .bottom > * + * { margin-left: 16px; }
 .bottom .card { padding: 12px 24px; border-radius: 22px; }
 .bottom .v { font-size: 28px; font-weight: 700; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.duenow { color: var(--dg); }
+.t-dark .duenow { color: #E8A33D; }
+.duenext { color: var(--tx); }
 .strip { display: flex; flex: none; }
 .strip > * + * { margin-left: 12px; }
 .strip .card { flex: 1 1 0; padding: 12px 8px; text-align: center; border-radius: 22px; }
