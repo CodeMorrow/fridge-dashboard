@@ -3,9 +3,9 @@ import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
 import { ico, wico, clock, roundBtn, box, sortedOpen, oldNote, weatherOld, calDown } from './shared.js';
-import { game, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs } from '../theme.js';
+import { game, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs, people, visibleTo } from '../theme.js';
 import { birthdays, anniversary, party } from '../birthday.js';
-import { eventSheet, dinnerSheet, problemsPill, menuSheet } from './sheets.js';
+import { eventSheet, dinnerSheet, problemsPill, menuSheet, whoSheet } from './sheets.js';
 import { SEASON_ICONS, SPARKLES } from '../season-icons.js';
 
 const inTime = (m) => 'in ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''));
@@ -65,7 +65,8 @@ export const weatherChip = (c) => h('span', { class: 'chip next wx' }, ico('warn
 export function chips() {
   const st = S.st, today = keyOf(now());
   const out = [];
-  const nu = nextUp(st.calendar.events, now()), ng = nextGame(st.calendar.events, now());
+  const mine = visibleTo(st.calendar.events, N.who); // anniversary, birthdays and games stay everyone's
+  const nu = nextUp(mine, now()), ng = nextGame(st.calendar.events, now());
   const gameChip = ng && h('span', { class: 'chip soft' }, gameTag(ng.id) + ' ' + ng.when);
   const gameSoon = ng && ng.at - now().getTime() <= 2 * 36e5 && !(nu && nu.at <= ng.at); // a game this close is the next event: ahead of the heads-ups
   const wxc = weatherAlerts(st.alerts, now()).chip;
@@ -80,7 +81,7 @@ export function chips() {
   if (an) out.push(h('span', { class: 'chip gold' }, an));
   const bd = birthdays(st.calendar.events, today);
   if (bd.length) out.push(h('span', { class: 'chip soft' }, 'Happy birthday, ' + bd.join(' and ') + '!'));
-  const tm = tomorrowFirst(st.calendar.events, now());
+  const tm = tomorrowFirst(mine, now());
   if (tm) out.push(h('span', { class: 'chip next' }, h('span', { class: 'nt' }, tm.title), h('span', null, 'tomorrow' + (tm.allDay ? '' : ' ' + fmtTime(new Date(tm.start))))));
   st.countdowns.forEach((c) => {
     const n = Math.round((Date.parse(c.date) - Date.parse(today)) / 864e5);
@@ -97,7 +98,7 @@ function dayCard(k, i, w, g, evs, kick) {
   const times = cardTimes(shown.map((x) => (x.game ? x.start && fmtTime(new Date(x.start)) : evTime(x.ev))));
   const d = S.st.dinner;
   const dinner = (d.week && d.week[k]) || (i === 0 ? d.tonight : null);
-  const gold = i === 0 && !!anniversary(evs, k);
+  const gold = i === 0 && !!anniversary(S.st.calendar.events, k); // unfiltered: it may be on the other person's calendar
   const tint = !gold && teamTint(g, i === 0); // our anniversary outshines a game day; the logo and tag stay
   // team logos are stickers on the header's top-left corner; with two games the first (priority) team sits in front
   return h('div', { class: 'card day' + (i === 0 ? ' today' : '') + (tint ? ' game' : '') + (gold ? ' gold' : ''), style: tint ? gameStyle(g) : null },
@@ -151,13 +152,23 @@ export function headerSlot() {
   return [problemsPill(row.some((c) => / wx$/.test(c.className)))].concat(row);
 }
 
+// "Everyone ▾" opens the picker; with someone picked it is their color and "Name ✕", and a tap clears. Fixed width, so it never moves.
+function whoButton() {
+  const all = people();
+  if (all.length < 3) return false; // Family and at most one person: nothing to choose
+  const i = all.findIndex((p, n) => n > 0 && p.calendar === N.who);
+  if (i < 0) return h('button', { class: 'btn pill who', type: 'button', 'aria-label': 'Whose schedule', onclick: whoSheet }, h('span', null, 'Everyone'), h('span', { 'aria-hidden': 'true' }, '▾'));
+  return h('button', { class: 'btn pill who sel', type: 'button', style: '--wc:var(--p' + i + ');--won:var(--pon' + i + ')', 'aria-label': 'Showing ' + N.who + '. Show everyone', onclick: () => { N.who = null; N.render(); document.querySelector('.hdr .who').focus(); } },
+    h('span', { class: 'wn' }, N.who), h('span', { 'aria-hidden': 'true' }, '✕'));
+}
+
 export function home(dark) {
   const st = S.st, today = keyOf(now());
   const w = {};
   weatherOf(st).daily.forEach((x) => { w[x.date] = x; });
   const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addKey(today, i));
   const gm = games(st.calendar.events), kick = gameStarts(st.calendar.events);
-  const byDay = bucketByDay(st.calendar.events.filter((e) => !isGame(e)), days[0], days[6]); // Intl date lookups once per event, not per day
+  const byDay = bucketByDay(visibleTo(st.calendar.events, N.who).filter((e) => !isGame(e)), days[0], days[6]); // Intl date lookups once per event, not per day
   const old = oldNote();
   const warn = weatherAlerts(st.alerts, now()).banner;
   return h('div', { class: 'screen' + (old ? ' old' : weatherOld() ? ' wold' : '') },
@@ -165,6 +176,7 @@ export function home(dark) {
       h('h1', null, 'Next 7 days'),
       S.season && h('span', { class: 'ico season', html: SEASON_ICONS[S.season.id] }), // the holiday's picture, beside the title
       h('div', { class: 'grow hs', style: 'overflow:hidden;margin-left:16px' }, headerSlot()), // the alert first: when the slot is too narrow, its text is cut before the chip
+      whoButton(),
       roundBtn('menu', 'Menu', () => menuSheet(dark)),
       clock()),
     warn && h('div', { class: 'wxb', role: 'alert' }, ico('warn', 28, 2.4), h('span', null, warn.title + ' ' + warn.when), warn.advice && h('span', { class: 'adv' }, warn.advice)),

@@ -1,7 +1,7 @@
 import { h } from './util.js';
 
 // Navigation state. views are rendered by main.js via N.render().
-export const N = { view: 'home', params: {}, lastTouch: Date.now(), render: null, softRender: null, sheetEl: null, toggleTheme: null };
+export const N = { view: 'home', params: {}, who: null /* the person picked on home; null = everyone */, lastTouch: Date.now(), render: null, softRender: null, sheetEl: null, toggleTheme: null };
 
 export function go(view, params) {
   if (view === 'keyboard' && N.sheetEl) N.tripOpener = N.opener; // typing for a sheet: the sheet comes back, and so does what opened it

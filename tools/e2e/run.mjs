@@ -411,7 +411,7 @@ try {
   const tapMenu = async () => { await ev(`(() => { const b = document.querySelector('.hdr [aria-label="Menu"]'); b.focus(); b.click(); })()`); await wait(`!!document.querySelector('.sheet.menu')`, 'menu'); await sleep(350); };
   const pressed = () => ev(`[...document.querySelectorAll('.mopt.sel')].map((b) => b.textContent).join()`);
   const cls = () => ev(`document.getElementById('stage').className`);
-  ok('menu: the home header has the ☰ button and none of the Month, 10-day or light/dark buttons', (await ev(`(() => { const b = [...document.querySelectorAll('.hdr button:not(.warnp)')]; return b.length === 1 && b[0].getAttribute('aria-label') === 'Menu' && !!b[0].querySelector('svg'); })()`)));
+  ok('menu: the home header has the ☰ button and none of the Month, 10-day or light/dark buttons', (await ev(`(() => { const b = [...document.querySelectorAll('.hdr button:not(.warnp):not(.who)')]; return b.length === 1 && b[0].getAttribute('aria-label') === 'Menu' && !!b[0].querySelector('svg'); })()`)));
   await tapMenu();
   ok('menu: a dialog named Menu, under the header and inside the screen', (await ev(`(() => { const s = document.querySelector('.sheet.menu').getBoundingClientRect(), h = document.querySelector('.hdr').getBoundingClientRect(); const b = document.querySelector('.hdr [aria-label="Menu"]').getBoundingClientRect(); return document.querySelector('.scrim').getAttribute('aria-label') === 'Menu' && Math.abs(s.right - b.right) <= 2 && s.top >= h.bottom && s.right <= innerWidth && s.bottom <= innerHeight; })()`)));
   ok('menu: 7 days, Month, 10-day forecast, Light, Dark, each at least 56 px high', (await ev(`[...document.querySelectorAll('.mopt')].map((b) => b.textContent + (b.getBoundingClientRect().height >= 55.5 ? '' : ' small')).join()`)) === '7 days,Month,10-day forecast,Light,Dark');
@@ -732,18 +732,60 @@ try {
   await sleep(4500);
   ok('keyboard: an abandoned due-date picker is dropped with the draft', (await ev(`!document.querySelector('.scrim') && !document.querySelector('.kbd') && !!document.querySelector('.week')`)));
 
+  // ---------- person filter: pick on home, "Name ✕" clears, a forgotten pick clears itself
+  {
+    const who = () => ev(`(() => { const b = document.querySelector('.hdr .who'); return b && { text: b.textContent, label: b.getAttribute('aria-label'), w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height) }; })()`);
+    const stripes = () => ev(`[1, 2].map((i) => document.querySelectorAll('.week .evb.pp[style*="--p' + i + ')"]').length)`);
+    const pickJohn = async () => { await ev(`document.querySelector('.hdr .who').click()`); await wait(`!!document.querySelector('.sheet.whos')`, 'picker'); await sleep(350); await clickText('John', '.whos .mopt'); };
+    await open('/?view=home');
+    const all = await stripes(), btn = await who();
+    ok('person: home has a 148x56 "Everyone" button, and both people have events', btn.text === 'Everyone▾' && btn.label === 'Whose schedule' && btn.w === 148 && btn.h === 56 && all[0] > 0 && all[1] > 0, JSON.stringify([btn, all]));
+    await ev(`document.querySelector('.hdr .who').click()`); await wait(`!!document.querySelector('.sheet.whos')`, 'picker'); await sleep(350);
+    ok('person: the picker offers Everyone, John and Mary (not Family), each at least 56 px high', (await ev(`[...document.querySelectorAll('.whos .mopt')].map((b) => b.textContent + (b.getBoundingClientRect().height >= 55.5 ? '' : ' small')).join()`)) === 'Everyone,John,Mary');
+    await clickText('John', '.whos .mopt');
+    const one = await stripes(), on = await who();
+    ok('person: John picked hides only Mary, and the button reads "John ✕" in John\'s color, focused', one[0] === all[0] && one[1] === 0 && on.text === 'John✕' && on.w === 148 && (await ev(`getComputedStyle(document.querySelector('.hdr .who')).color === 'rgb(255, 255, 255)'`)) && (await ev(`!document.querySelector('.scrim') && document.activeElement.classList.contains('who') && getComputedStyle(document.activeElement).backgroundColor === 'rgb(0, 131, 143)'`)), JSON.stringify([one, on]));
+    await ev(`document.querySelector('.day .hd').click()`); await wait(`!!document.querySelector('.tl, .timeline, .dayv') || !document.querySelector('.week')`, 'day view');
+    ok('person: the Day view still shows the other person\'s events', (await ev(`[...document.querySelectorAll('button, .adc')].some((e) => /Lunch with Mom|Dentist/.test(e.textContent))`)));
+    await ev(`[...document.querySelectorAll('button')].find((b) => /Back/.test(b.textContent)).click()`); await wait(`!!document.querySelector('.week')`, 'back home');
+    ok('person: the pick survives a trip to the Day view', (await who()).text === 'John✕');
+    await ev(`document.querySelector('.hdr .who').click()`);
+    ok('person: a tap on "John ✕" shows everyone again', (await who()).text === 'Everyone▾' && (await stripes())[1] === all[1]);
+    for (const theme of ['light', 'dark']) {
+      await open('/?view=home&idle=2&theme=' + theme); await pickJohn();
+      await sleep(4500);
+      if (theme === 'dark') { ok('person: in dark an idle pick is dropped on the way to the night screen', (await ev(`!!document.querySelector('.bigclock')`))); await ev(`document.querySelector('.night').click()`); await wait(`!!document.querySelector('.week')`, 'woken'); }
+      ok(`person: an idle pick clears itself (${theme})`, (await who()).text === 'Everyone▾');
+    }
+    await patchState((body) => { if (body.calendar) body.calendar.events.push({ id: 'e2e-anniv', title: 'Our anniversary', calendarName: 'Mary', allDay: true, start: '2026-10-21', end: '2026-10-22' }); });
+    await open('/?view=home'); await pickJohn();
+    ok('person: an anniversary on the other calendar still turns today gold', (await ev(`!!document.querySelector('.day.today.gold')`)));
+    await unpatch();
+    await open('/?view=home&idle=2'); await pickJohn();
+    await ev(`document.querySelector('.lhead').click()`); await wait(`!!document.querySelector('.addbtn')`, 'list');
+    await ev(`document.querySelector('.addbtn').click()`); await wait(`!!document.querySelector('.kbd')`, 'keyboard');
+    await sleep(3500); // past 1x the idle time, inside the keyboard's 3x
+    await clickText('Cancel'); await wait(`!document.querySelector('.kbd')`, 'keyboard closed');
+    await clickText('Back'); await ev(`(document.querySelector('.week') || [...document.querySelectorAll('button')].find((b) => /Back|Home/.test(b.textContent)).click())`); await wait(`!!document.querySelector('.week')`, 'home again');
+    ok('person: typing keeps the pick for the keyboard\'s longer idle time', (await who()).text === 'John✕');
+    await patchState((body) => { const d = body.profile || body; if (d.people) d.people = d.people.slice(0, 2); }, '*api/display*');
+    await open('/?view=home');
+    ok('person: no button with only one person besides Family', (await who()) === null);
+    await unpatch();
+  }
+
   // ---------- header chip: one only, whole in the real header; in a narrower slot the countdown ends in "…"
   await open('/?view=home&game=husker');
   ok('header chip: one chip, not cut off beside the logo and season picture', (await ev(`(() => { const c = document.querySelectorAll('.hdr .chip'); return c.length === 1 && c[0].scrollWidth <= c[0].clientWidth; })()`)));
   ok('header chip: in a narrow slot the countdown ends in an ellipsis inside the slot', (await ev(`(() => { const s = document.querySelector('.hdr .hs'); s.style.flex = '0 0 200px'; const c = s.querySelector('.chip.soft'); if (!c) return false; return /in \\d+ days$/.test(c.textContent) && c.scrollWidth > c.clientWidth && getComputedStyle(c).textOverflow === 'ellipsis' && c.getBoundingClientRect().right <= s.getBoundingClientRect().right + 0.5; })()`)));
 
   // the fullest home header: holiday picture, game logo, a long problem note and the longest watch. The pill gives way to its dot.
-  await patchState((body) => { if (!body.calendar) return; body.alerts = [{ event: 'Severe Thunderstorm Watch', onset: '2026-10-21T07:00:00-05:00', ends: '2026-10-21T23:00:00-05:00' }]; body.attention = ["Can't add or change events here"]; });
+  await patchState((body) => { if (!body.calendar) return; body.alerts = [{ event: 'Severe Thunderstorm Watch', onset: '2026-10-21T07:00:00-05:00', ends: '2026-10-22T12:30:00-05:00' }]; body.attention = ["Can't add or change events here"]; });
   await open('/?view=home&game=husker&season=christmas&now=2026-10-21T12:05:00-05:00');
   const crowd = await ev(`(() => { const s = document.querySelector('.hdr .hs'); if (!s.querySelector('.glogo')) { const l = document.createElement('span'); l.className = 'glogo hl'; l.style.flex = 'none'; s.insertBefore(l, s.querySelector('.chip')); } // CI has no team logo files
     const p = s.querySelector('.warnp'), r = p.getBoundingClientRect(), c = s.querySelector('.chip.wx'), nt = c.querySelector('.nt'), clock = document.querySelector('.hdr .clock').getBoundingClientRect();
-    return { season: !!document.querySelector('.hdr .season'), dot: Math.round(r.width) + 'x' + Math.round(r.height), label: p.getAttribute('aria-label'), name: nt.textContent, cut: nt.scrollWidth > nt.clientWidth, inSlot: c.getBoundingClientRect().right <= s.getBoundingClientRect().right + 0.5, clock: clock.right <= 1280 }; })()`);
-  ok('crowded header: the pill is a 56px dot, the watch keeps its whole name, the clock stays on screen', crowd.season && crowd.dot === '56x56' && crowd.label === "Can't add or change events here" && crowd.name === 'Severe thunderstorm watch' && !crowd.cut && crowd.inSlot && crowd.clock, JSON.stringify(crowd));
+    const t = c.lastChild; return { who: !!document.querySelector('.hdr .who'), time: t.textContent, lines: t.getBoundingClientRect().top >= nt.getBoundingClientRect().bottom - 1, tall: c.getBoundingClientRect().height <= 60, season: !!document.querySelector('.hdr .season'), dot: Math.round(r.width) + 'x' + Math.round(r.height), label: p.getAttribute('aria-label'), name: nt.textContent, cut: nt.scrollWidth > nt.clientWidth, inSlot: c.getBoundingClientRect().right <= s.getBoundingClientRect().right + 0.5, clock: clock.right <= 1280 }; })()`);
+  ok('crowded header: the pill is a 56px dot, the watch keeps its name and time on two lines, the clock stays on screen', crowd.who && crowd.lines && crowd.tall && crowd.time === 'until Thu 12:30 PM' && crowd.season && crowd.dot === '56x56' && crowd.label === "Can't add or change events here" && crowd.name === 'Severe thunderstorm watch' && !crowd.cut && crowd.inSlot && crowd.clock, JSON.stringify(crowd));
   await ev(`document.querySelector('.hdr .warnp').click()`); await wait(`!!document.querySelector('.sheet .prob')`, 'problems sheet');
   ok('crowded header: the dot opens the same sheet', (await ev(`document.querySelector('.sheet .prob b').textContent`)) === "Can't add or change events here");
   await unpatch();

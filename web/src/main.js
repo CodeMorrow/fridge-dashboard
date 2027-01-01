@@ -139,6 +139,7 @@ function tick() {
   }
   if (Q.get('view') && !Q.get('idle')) return; // demo mode: stay put
   if (N.sheetEl && idleFor() > idleLimit()) closeSheet(); // a forgotten detail sheet must not sit over the dashboard
+  if (N.who && idleFor() > idleLimit()) { N.who = null; if (N.view === 'home') render(); } // nor a forgotten person filter hide events
   if (N.view !== 'home' && N.view !== 'night' && idleFor() > idleLimit()) go(idleView());
   else if (N.view === 'home' && dark && idleFor() > IDLE_MS && !N.sheetEl) go('night');
   themeTick();

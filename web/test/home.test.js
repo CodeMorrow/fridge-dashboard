@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { S, now } from '../src/store.js';
 import { weatherAlerts, chips, headerSlot, nextUp as up } from '../src/views/home.js';
+import { N } from '../src/nav.js';
 import { birthdays, anniversary } from '../src/birthday.js';
 
 const nextUp = (e, d) => { const n = up(e, d); return n && { title: n.title, when: n.when }; };
@@ -251,4 +252,29 @@ test('header: the problem pill is a dot only when a weather chip shows beside it
     S.st = { alerts: [{ ...watch, event: 'Winter Weather Advisory' }], attention: ['Backup failed'], stale: {}, headsUp: [], countdowns: [], calendar: { events } };
     assert.equal(headerSlot()[0].textContent, 'Backup failed›');
   } finally { S.skew = 0; }
+});
+
+test('person filter: chips skip the other person, but their anniversary still shows', () => {
+  const p = (calendar) => ({ calendar, light: '#000000', dark: '#ffffff' });
+  S.game = null;
+  S.profile = { people: [p('Family'), p('John'), p('Mary')] };
+  S.skew = Date.parse('2026-10-21T11:35:00-05:00') - Date.now();
+  const at = (title, hm, calendarName) => ({ title, calendarName, start: '2026-10-21T' + hm + ':00-05:00', end: '2026-10-21T13:15:00-05:00' });
+  S.st = { headsUp: [], countdowns: [], calendar: { events: [at('Dentist', '12:15', 'Mary')] } };
+  try {
+    N.who = 'John';
+    assert.deepEqual(chips(), []);
+    N.who = 'Mary';
+    assert.equal(chips()[0].textContent, 'Dentistin 40 min');
+    N.who = 'John';
+    S.st.calendar.events = [{ title: 'Our anniversary', calendarName: 'Mary', allDay: true, start: '2026-10-21', end: '2026-10-22' }];
+    assert.equal(chips()[0].textContent, 'Happy anniversary!');
+    S.st.calendar.events = [{ title: "Sam's birthday", calendarName: 'Mary', allDay: true, start: '2026-10-21', end: '2026-10-22' }];
+    assert.equal(chips()[0].textContent, 'Happy birthday, Sam!');
+    S.skew = Date.parse('2026-10-21T20:00:00-05:00') - Date.now(); // from 7 PM: tomorrow's first
+    S.st.calendar.events = [{ title: 'Yoga', calendarName: 'Mary', start: '2026-10-22T08:00:00-05:00', end: '2026-10-22T09:00:00-05:00' }];
+    assert.deepEqual(chips(), []);
+    N.who = 'Mary';
+    assert.match(chips()[0].textContent, /^Yogatomorrow/);
+  } finally { S.skew = 0; N.who = null; }
 });

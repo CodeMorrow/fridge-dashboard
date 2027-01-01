@@ -38,6 +38,14 @@ export const gameNames = (ids) => ids.map(gameTag).join(' and ');
 // A person's color stripe: the profile's "people" links a calendar (ICAL_URLS name, any case) to a color pair, set on the stage as --p<i>.
 // A half-written entry is skipped: displays.json is re-read on reload, and one bad edit must not blank the screen.
 export const people = () => (Array.isArray(S.profile.people) ? S.profile.people : []).filter((p) => p && typeof p.calendar === 'string' && p.light && p.dark);
+// What a picked person's home shows. Hidden only when every calendar an event is on belongs to another person: Family (the first
+// "people" entry), team feeds and unlisted calendars are everyone's.
+export function visibleTo(events, who) {
+  const mine = String(who || '').toLowerCase();
+  const persons = people().slice(1).map((p) => p.calendar.toLowerCase());
+  if (persons.indexOf(mine) < 0) return events; // nobody picked, or they have since left "people"
+  return events.filter((e) => (e.calendars || [e.calendarName || '']).some((n) => { const c = String(n).toLowerCase(); return c === mine || persons.indexOf(c) < 0; }));
+}
 // An event on several people's calendars (server foldShared: `calendars`) gets one 4px stripe each, side by side 3px apart,
 // in "people" order (Family first): board SharedEvents, option A.
 // A just-saved event pulses once: only renders during its 600 ms animation get the class, so later redraws don't replay it.
@@ -84,7 +92,11 @@ export function applyTheme(stage, dark, night) {
     const v = sn && sn[n];
     if (v) stage.style.setProperty('--' + n, v); else stage.style.removeProperty('--' + n);
   });
-  people().forEach((p, i) => stage.style.setProperty('--p' + i, night ? mix(p.dark, '#000000', 0.62) : p[dark ? 'dark' : 'light']));
+  people().forEach((p, i) => {
+    const pc = night ? mix(p.dark, '#000000', 0.62) : p[dark ? 'dark' : 'light'];
+    stage.style.setProperty('--p' + i, pc);
+    stage.style.setProperty('--pon' + i, onOf(pc));
+  });
   const gd = S.profile.gameDay || {};
   for (const id in gd) {
     const tc = gd[id][dark ? 'dark' : 'light'];

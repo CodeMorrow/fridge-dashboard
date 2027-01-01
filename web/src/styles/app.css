@@ -44,6 +44,10 @@ h1.cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the Day v
 .chip.wx { background: #B3261E; color: #FFFFFF; } /* weather watch or advisory: the same red in both themes */
 .chip.next.wx { max-width: 560px; } /* the longest name must keep its "watch" */
 .chip.wx .ico { margin-right: 6px; flex: none; }
+/* beside the problem dot (a crowded header) the watch takes two lines, so name and time are both whole */
+.hs > .warnp.compact ~ .chip.wx { display: grid; grid-template-columns: auto auto; align-items: center; line-height: 1.15; padding-top: 6px; padding-bottom: 6px; }
+.warnp.compact ~ .chip.wx .ico { grid-row: 1 / 3; }
+.warnp.compact ~ .chip.wx > span:last-child { grid-column: 2; }
 .chip.gold { background: #F3D999; color: #3D2B00; } /* our anniversary: the same gold in both themes */
 .hs > .chip.gold { min-width: 96px; overflow: hidden; text-overflow: ellipsis; }
 .mu { color: var(--mu); }
@@ -243,6 +247,15 @@ svg { flex: none; }
 .mopt { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 60px; box-sizing: border-box; border-radius: 14px; border: 2px solid var(--ln); font-size: 20px; font-weight: 700; }
 .mopt.sel { border-color: var(--ac); background: var(--soft); }
 .sheet.menu > .mopt { flex: none; }
+/* the person button and picker (boards 26, 31) */
+.pill.who { flex: none; width: 148px; box-sizing: border-box; justify-content: center; padding: 0 12px; }
+.pill.who.sel { background: var(--wc); border-color: var(--wc); color: var(--won); }
+.who .wn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sheet.whos { width: 400px; padding: 22px 24px; align-self: flex-start; margin-top: 90px; }
+.sheet.whos h2 { font-size: 26px; font-weight: 700; }
+.whos .mopt { flex: 1 1 40%; }
+.whos .mopt.all { flex-basis: 100%; }
+.pdot { width: 16px; height: 16px; border-radius: 8px; margin-right: 10px; flex: none; }
 .act { display: flex; align-items: center; justify-content: center; min-height: 68px; padding: 0 32px; border-radius: 34px; font-size: 22px; font-weight: 700; white-space: nowrap; }
 .act > * + * { margin-left: 8px; }
 .act.pri { background: var(--ac); color: var(--on); }
