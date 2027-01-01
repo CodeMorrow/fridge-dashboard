@@ -826,10 +826,22 @@ try {
       await open('/?view=home');
       const got = await rows();
       ok(`to-do due (${name}): home shows it first, tagged, whole, inside the card`, JSON.stringify(got) === JSON.stringify(home), JSON.stringify(got));
+      const looks = await ev(`[(document.querySelector('.mini.one').parentNode.querySelector('.lhead span + span') || {}).textContent, [...document.querySelectorAll('.duetag')].map((t) => t.classList.contains('now') ? 'red' : 'soft').join(), document.querySelectorAll('.lcard .mini:not(.one) .btn').length].join('|')`);
+      const want = [items.length > 2 ? '+' + (items.length - 2) + ' more ›' : 'Open ›', home.filter((r) => r[1]).map((r) => (r[1] === 'Tomorrow' ? 'soft' : 'red')).join(), 4].join('|');
+      ok(`to-do due (${name}): the "more" count, tag colors, Groceries still four`, looks === want, looks);
       await open('/?view=night&theme=dark');
       ok(`to-do due (${name}): the night box`, (await box()) === night, await box());
+      const cls = await ev(`(document.querySelector('.bottom .lab2 b') || {}).className || ''`);
+      ok(`to-do due (${name}): amber only for today or overdue`, cls === (/tomorrow/.test(night) ? 'duenext' : night.startsWith('To do |') ? '' : 'duenow'), cls);
       await unpatch();
     }
+    // sections order the list before dates do: the due rows still come soonest first; a checked one never counts
+    await patchState((body) => { if (body.lists) Object.assign(body.lists.todos, { sections: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], items: [['Later', '2026-10-22', 'a'], ['Sooner', '2026-10-21', 'b'], ['Done already', '2026-10-21', 'a', true]].map(([content, due, sectionId, checked], i) => ({ id: 'e2e-sec' + i, content, due, sectionId, checked: !!checked })) }); });
+    await open('/?view=home');
+    const order = (await rows()).map((r) => r[0]).join();
+    await open('/?view=night&theme=dark');
+    ok('to-do due: soonest first across sections, checked ones left out', order === 'Sooner,Later' && (await box()) === 'To do · due today | Sooner', order + ' / ' + (await box()));
+    await unpatch();
   }
 
   // ---------- header chip: one only, whole in the real header; in a narrower slot the countdown ends in "…"
