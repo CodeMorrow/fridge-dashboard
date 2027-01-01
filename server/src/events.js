@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { logProblem } from './log.js';
 // Calendar edits behind /api/events: in-memory sample events, or Google Calendar. Same interface either way.
 // An event is named by { calendar, uid, rid }: its feed name, its iCal UID and, for one of a repeating series, the start it was first
-// given (calendar-ics.js shape). scope "one" changes only that instance, "all" the whole series; a one-off event ignores scope.
+// given (calendar-ics.js shape). scope "one" changes only that instance, "all" the whole series; a one-off event ignores scope; no scope with a rid means "one".
 import { apiError } from './adapters/todoist.js';
 import { keyOf, addKey, hourMinOf, wallToUtc } from './tz.js';
 
@@ -52,7 +52,8 @@ export function createGoogleEvents(g, ids, names, refresh = () => {}) {
     if (!master) throw apiError(404, 'no such event');
     if (!master.recurrence) return { ev: master };
     if (scope === 'all') return { ev: master, series: true };
-    if (scope !== 'one' || !ref.rid) throw refuse('a repeating event needs scope "one" (with rid) or "all"');
+    // no scope with a rid means that day: the page sends null when a shared event's main copy is a one-off (data.js foldShared)
+    if (!ref.rid) throw refuse('a repeating event needs scope "one" (with rid) or "all"');
     const ev = await g.instance(idOf(ref.calendar), master.id, ref.rid);
     if (!ev) throw apiError(404, 'no such event');
     return { ev, one: true };

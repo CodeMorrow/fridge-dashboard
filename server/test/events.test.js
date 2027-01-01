@@ -113,7 +113,9 @@ test('repeating: "one" changes or deletes that instance by its first start; a mo
   await store.remove({ ...ref, rid: '2026-09-29T22:30:00.000Z' }, 'one');
   assert.ok(f.calls.includes(`GET /calendars/${CAL}/events/wk/instances?originalStart=2026-09-29T22:30:00.000Z`));
   assert.equal(f.calls.at(-1), `DELETE /calendars/${CAL}/events/wk_20260929T223000Z`);
-  await assert.rejects(store.update(ref, timed('2026-09-22T23:30:00Z', '2026-09-23T00:30:00Z'), null), { status: 400 }, 'scope is required');
+  await assert.rejects(store.update({ ...ref, rid: null }, timed('2026-09-22T23:30:00Z', '2026-09-23T00:30:00Z'), null), { status: 400 }, 'a series needs a scope or a rid');
+  await assert.rejects(store.remove({ ...ref, rid: null }, null), { status: 400 });
+  await assert.rejects(store.update(ref, timed('2026-09-22T23:30:00Z', '2026-09-23T00:30:00Z', { calendar: 'John' }), null), { status: 400 }, 'nor can it with no scope');
   await assert.rejects(store.update(ref, timed('2026-09-22T23:30:00Z', '2026-09-23T00:30:00Z', { calendar: 'John' }), 'one'), { status: 400 }, 'one instance cannot change person');
 });
 
@@ -382,4 +384,33 @@ test('calls that need a token at the same moment share one token request', async
   const { f, store } = setup();
   await Promise.all([store.add(timed('2026-10-22T14:00:00.000Z', '2026-10-22T14:30:00.000Z')), store.add(timed('2026-10-23T14:00:00.000Z', '2026-10-23T14:30:00.000Z'))]);
   assert.equal(f.calls.filter((c) => c === 'TOKEN').length, 1);
+});
+
+// A one-off on Family and the same event repeating on John fold into one; the one-off is the main copy, so the page sends scope null.
+function mixed() {
+  const t = setup(), rid = '2026-10-22T15:00:00.000Z';
+  t.f.events.push({ id: 'jw', cal: 'john@example.com', iCalUID: 'jw@google.com', summary: 'Dentist', recurrence: ['RRULE:FREQ=WEEKLY'], start: { dateTime: rid }, end: { dateTime: '2026-10-22T16:00:00.000Z' } });
+  const refs = [{ calendar: 'Family', uid: 'one@google.com', rid: null }, { calendar: 'John', uid: 'jw@google.com', rid }];
+  const get = (id) => t.f.events.find((x) => x.id === id);
+  return { ...t, refs, get, day: () => get('jw_20261022T150000Z') };
+}
+
+test('shared one-off + series: delete removes the one-off and just that day of the series', async () => {
+  const { store, refs, get, day } = mixed();
+  await removeCopies(store, refs, null);
+  assert.deepEqual([get('one').status, day().status, get('jw').status], ['cancelled', 'cancelled', undefined]);
+});
+
+test('shared one-off + series: edit changes the one-off and just that day of the series', async () => {
+  const { store, refs, get, day } = mixed();
+  await updateCopies(store, refs, timed('2026-10-22T17:00:00.000Z', '2026-10-22T18:00:00.000Z', { title: 'Dentist 2' }), null);
+  assert.deepEqual([get('one').summary, day().summary, get('jw').summary], ['Dentist 2', 'Dentist 2', 'Dentist']);
+  assert.equal(get('jw').start.dateTime, '2026-10-22T15:00:00.000Z', 'the series is untouched');
+});
+
+test('shared one-off + series: moved to the series owner, their day is kept and changed (index.js eventsRoute)', async () => {
+  const { store, refs, get, day } = mixed();
+  await store.update(refs[1], timed('2026-10-22T17:00:00.000Z', '2026-10-22T18:00:00.000Z', { calendar: 'John' }), null);
+  await removeCopies(store, [refs[0]], null);
+  assert.deepEqual([day().summary, day().status, get('one').status], ['Haircut', undefined, 'cancelled']);
 });
