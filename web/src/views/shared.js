@@ -22,6 +22,8 @@ export const sortedOpen = (list) => {
     .sort((a, b) => rank(list, a.it.sectionId) - rank(list, b.it.sectionId) || (due(a.it) < due(b.it) ? -1 : due(a.it) > due(b.it) ? 1 : 0) || a.i - b.i)
     .map((x) => x.it);
 };
+// open to-dos due by tomorrow, soonest first: home moves them into its two rows, the night screen names them
+export const dueSoon = () => { const t = addKey(keyOf(now()), 1); return sortedOpen('todos').filter((i) => i.due && i.due <= t).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0)); };
 export const doneItems = (list) => S.st.lists[list].items.filter((i) => i.checked);
 
 // Shown when something is out of date or the server can't be reached. The age is when the OLDEST affected data was really fetched.

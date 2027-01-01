@@ -2,7 +2,7 @@ import { h, keyOf, addKey, DAYS, dow, dayLabel, deg, longDate, bucketByDay, evTi
 import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, setChecked, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
-import { ico, wico, clock, roundBtn, box, sortedOpen, oldNote, weatherOld, calDown } from './shared.js';
+import { ico, wico, clock, roundBtn, box, sortedOpen, dueLabel, dueSoon, oldNote, weatherOld, calDown } from './shared.js';
 import { game, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs, people, visibleTo } from '../theme.js';
 import { birthdays, anniversary, party } from '../birthday.js';
 import { eventSheet, dinnerSheet, problemsPill, menuSheet, whoSheet } from './sheets.js';
@@ -138,12 +138,18 @@ export function fitCards(root) {
 }
 
 function listCard(list, title) {
-  const open = sortedOpen(list);
-  const more = open.length - 4;
+  const todos = list === 'todos', soon = todos ? dueSoon() : [];
+  const open = soon.concat(sortedOpen(list).filter((i) => soon.indexOf(i) < 0));
+  const shown = todos ? 2 : 4, more = open.length - shown; // to-dos: one column, so names and due tags fit
   return h('div', { class: 'card lcard' },
     h('button', { class: 'btn lhead', type: 'button', onclick: () => go('list', { list }) }, h('span', { class: 'lab' }, title), h('span', null, more > 0 ? '+' + more + ' more ›' : 'Open ›')),
-    h('div', { class: 'mini' }, open.slice(0, 4).map((it) =>
-      h('button', { class: 'btn', type: 'button', onclick: () => setChecked(list, it.id, true) }, box(false), h('span', { class: 'txt' }, it.content)))));
+    h('div', { class: 'mini' + (todos ? ' one' : '') }, open.slice(0, shown).map((it) => {
+      const row = [box(false), h('span', { class: 'txt' }, it.content)];
+      const tag = soon.indexOf(it) >= 0 && dueLabel(it.due);
+      // the wrapping span: Chrome 61 can't lay out a button's children with flex
+      return h('button', { class: 'btn', type: 'button', onclick: () => setChecked(list, it.id, true) },
+        todos ? h('span', { class: 'row' }, row, tag && h('span', { class: 'duetag' + (tag[1] ? ' now' : '') }, tag[0])) : row);
+    })));
 }
 
 // The header's middle: the problem pill, then the chip. Beside a weather watch or advisory the pill is only its dot, so the watch's name fits.

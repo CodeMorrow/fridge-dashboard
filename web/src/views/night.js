@@ -3,7 +3,7 @@ import { wx, wxNight, dayIcon, nightIcon, labelOf } from '../icons.js';
 import { S, now, weatherOf } from '../store.js';
 import { go } from '../nav.js';
 import { weatherAlerts, weatherChip } from './home.js';
-import { ico, wico, openItems, staleNote, attentionNotes, oldNote, calDown } from './shared.js';
+import { ico, wico, openItems, dueSoon, staleNote, attentionNotes, oldNote, calDown } from './shared.js';
 import { SEASON_ICONS } from '../season-icons.js';
 import { isGame, gameTag } from '../theme.js';
 
@@ -66,6 +66,8 @@ export function night() {
   const dinLabel = p.h >= 17 ? 'Dinner tomorrow' : p.h < 6 ? 'Dinner today' : 'Dinner tonight';
   const dinner = (st.dinner.week && st.dinner.week[dinKey]) || (dinKey === today && st.dinner.tonight); // none: the box is left out
   const left = openItems('groceries').length, todo = openItems('todos').length;
+  const soon = dueSoon(), due = soon.filter((i) => i.due <= today), named = due.length ? due : soon; // today's and overdue first, else tomorrow's
+  const dueWord = !named.length ? null : !due.length ? 'due tomorrow' : due.every((i) => i.due < today) ? 'overdue' : 'due today';
   // By date, not position: weather fetched before midnight still starts with yesterday until the next refresh.
   const td = daily.find((x) => x.date === today) || {}, week = daily.filter((x) => x.date > today).slice(0, 3);
   const old = oldNote();
@@ -103,6 +105,6 @@ export function night() {
     h('div', { class: 'bottom' },
       dinner && stat(dinLabel, dinner, 1.3),
       stat('Groceries', left + (left === 1 ? ' item left' : ' items left')),
-      stat('To do', todo + ' open')),
+      dueWord ? stat(['To do · ', h('b', { class: due.length ? 'duenow' : 'duenext' }, dueWord)], named.length === 1 ? named[0].content : named.length + ' to-dos') : stat('To do', todo + ' open')),
     old);
 }
