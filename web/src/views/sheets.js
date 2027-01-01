@@ -126,7 +126,7 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
     const title = d.title.trim();
     if (!title) return toast('Type a name first');
     // a save that the person filter would hide drops the pick; a copy that keeps its calendars is judged by all of them
-    const unpick = () => { if (!visibleTo([ev && d.who === personOf(ev.calendarName).calendar ? ev : { calendarName: d.who }], N.who).length) N.who = null; };
+    const unpick = () => { if (!visibleTo([ev && d.who === personOf(ev.calendarName).calendar ? ev : { calendarName: d.who }], N.who).length) { N.who = null; N.render(); } }; // redrawn here: a save of a whole series doesn't redraw until the server answers
     const body = Object.assign({ calendar: d.who, title }, d.allDay ? { allDay: true, start: d.day, end: addKey(d.day, d.len) }
       : { allDay: false, start: wallTime(d.day, d.s).toISOString(), end: wallTime(d.day, d.e).toISOString() });
     if (!ev) { unpick(); saveEvent('POST', body, onScreen(arrays)); return done(); }

@@ -26,12 +26,13 @@ test('timeKey: the warning before "All of them" follows a change of time, length
 test('eventForm under the person filter: "Who" starts on the pick; only a save that would hide the event drops it', () => {
   // the little more DOM a sheet needs on top of the stub
   const make = document.createElement, find = (e, f) => (f(e) ? e : (e.kids || []).map((k) => find(k, f)).filter(Boolean)[0]);
-  document.createElement = () => Object.assign(make(), { classList: { add() {} }, querySelector: () => null, focus() {} });
+  document.createElement = () => Object.assign(make(), { classList: { add() {} }, querySelector: () => null, focus() {}, replaceChild(a) { this.kids = [a]; } });
   globalThis.fetch = async () => new Response(JSON.stringify({ now: new Date().toISOString(), lists: {}, calendar: { events: [] } }));
   S.profile = { people: ['Family', 'John', 'Mary'].map((calendar) => ({ calendar, light: '#000', dark: '#fff' })) };
   setState({ now: new Date().toISOString(), lists: {}, calendar: { events: [] } });
   N.tapAt = 0; N.render = () => {};
   // open the form with the pick on `who`, choose `to` (null: leave it), Save; returns [who it started on, the pick afterwards]
+  let asked;
   const save = (who, to, ev) => {
     let sheet;
     document.getElementById = () => ({ appendChild: (e) => { sheet = e; } });
@@ -41,7 +42,8 @@ test('eventForm under the person filter: "Who" starts on the pick; only a save t
     const button = (t) => find(sheet, (e) => e.on && e.on.click && e.textContent === t);
     const start = find(sheet, (e) => / sel\b/.test(e.cls || '') && ['Family', 'John', 'Mary'].includes(e.textContent));
     if (ev && to) button(to).on.click();
-    button('Save') && button('Save').on.click();
+    button('Save').on.click();
+    asked = sheet; // the repeating question, if Save raised one
     return [start && start.textContent, N.who];
   };
   assert.equal(save(null, null)[0], 'Family');
@@ -51,5 +53,13 @@ test('eventForm under the person filter: "Who" starts on the pick; only a save t
   assert.equal(save('Mary', 'John')[1], null);
   const both = { title: 'Dinner out', calendarName: 'John', calendars: ['John', 'Mary'], uid: 'u', rid: null, start: '2026-10-22T18:00:00-05:00', end: '2026-10-22T19:00:00-05:00' };
   assert.equal(save('Mary', null, both)[1], 'Mary'); // stays on both calendars, so Mary still sees it
+  assert.equal(save('John', 'Mary', both)[1], null); // moved to Mary: off John's calendar
+  // a whole series moved to someone else: saveEvent redraws nothing until the server answers, so the drop redraws itself
+  let drawn;
+  N.render = () => { drawn = N.who; };
+  const weekly = { ...both, calendarName: 'Family', calendars: undefined, rid: '2026-10-22T23:00:00.000Z' };
+  assert.equal(save('Mary', 'John', weekly)[1], 'Mary'); // still asking "All of them?"
+  find(asked, (e) => e.on && e.on.click && e.textContent === 'All of them').on.click();
+  assert.deepEqual([N.who, drawn], [null, null]);
   document.createElement = make;
 });
