@@ -105,6 +105,6 @@ export function night() {
     h('div', { class: 'bottom' },
       dinner && stat(dinLabel, dinner, 1.3),
       stat('Groceries', left + (left === 1 ? ' item left' : ' items left')),
-      dueWord ? stat(['To do · ', h('b', { class: due.length ? 'duenow' : 'duenext' }, dueWord)], named.length === 1 ? named[0].content : named.length + ' to-dos') : stat('To do', todo + ' open')),
+      dueWord ? stat(['To do · ', h('b', { class: 'duenow' }, dueWord)], named.length === 1 ? named[0].content : named.length + ' to-dos') : stat('To do', todo + ' open')),
     old);
 }

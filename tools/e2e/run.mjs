@@ -811,28 +811,28 @@ try {
     await unpatch();
   }
 
-  // ---------- to-dos due soon: home moves what is due by tomorrow into its two rows with a tag; the night screen names it (today is Oct 21)
+  // ---------- to-dos due soon: home moves dated ones into its two rows, soonest first, with a tag; the night screen names it (today is Oct 21)
   {
     const todos = (items) => patchState((body) => { if (body.lists) body.lists.todos.items = items.map(([content, due], i) => ({ id: 'e2e-due' + i, content, checked: false, due })); });
     const rows = () => ev(`[...document.querySelectorAll('.mini.one .btn')].map((b) => [b.querySelector('.txt').textContent, (b.querySelector('.duetag') || {}).textContent || '', b.getBoundingClientRect().height >= 55.5 && b.getBoundingClientRect().bottom <= b.closest('.lcard').getBoundingClientRect().bottom + 0.5 && b.querySelector('.txt').scrollWidth <= b.querySelector('.txt').clientWidth])`);
     const box = () => ev(`(() => { const c = [...document.querySelectorAll('.bottom .card')].find((x) => x.textContent.startsWith('To do')); return c.querySelector('.lab2').textContent + ' | ' + c.querySelector('.v').textContent; })()`);
     for (const [name, items, home, night] of [
       ['overdue and today', [['Someday', null], ['Return the package', '2026-10-22'], ['Call the vet', '2026-10-21'], ['Renew library books', '2026-10-19']], [['Renew library books', 'Overdue', true], ['Call the vet', 'Today', true]], 'To do · due today | 2 to-dos'],
-      ['only tomorrow', [['Schedule oil change', '2026-10-25'], ['Return the package', '2026-10-22']], [['Return the package', 'Tomorrow', true], ['Schedule oil change', '', true]], 'To do · due tomorrow | Return the package'],
+      ['only tomorrow', [['Schedule oil change', '2026-10-25'], ['Return the package', '2026-10-22']], [['Return the package', 'Tomorrow', true], ['Schedule oil change', 'Sun', true]], 'To do · due tomorrow | Return the package'],
       ['only overdue', [['Renew library books', '2026-10-19']], [['Renew library books', 'Overdue', true]], 'To do · overdue | Renew library books'],
-      ['nothing soon', [['Schedule oil change', '2026-10-25']], [['Schedule oil change', '', true]], 'To do | 1 open'],
+      ['nothing soon', [['Someday', null], ['Renew passport', '2026-11-20'], ['Schedule oil change', '2026-10-25']], [['Schedule oil change', 'Sun', true], ['Renew passport', 'Nov 20', true]], 'To do | 3 open'],
     ]) {
       await todos(items);
       await open('/?view=home');
       const got = await rows();
       ok(`to-do due (${name}): home shows it first, tagged, whole, inside the card`, JSON.stringify(got) === JSON.stringify(home), JSON.stringify(got));
       const looks = await ev(`[(document.querySelector('.mini.one').parentNode.querySelector('.lhead span + span') || {}).textContent, [...document.querySelectorAll('.duetag')].map((t) => t.classList.contains('now') ? 'red' : 'soft').join(), document.querySelectorAll('.lcard .mini:not(.one) .btn').length].join('|')`);
-      const want = [items.length > 2 ? '+' + (items.length - 2) + ' more ›' : 'Open ›', home.filter((r) => r[1]).map((r) => (r[1] === 'Tomorrow' ? 'soft' : 'red')).join(), 4].join('|');
+      const want = [items.length > 2 ? '+' + (items.length - 2) + ' more ›' : 'Open ›', home.filter((r) => r[1]).map((r) => (/^(Overdue|Today|Tomorrow)$/.test(r[1]) ? 'red' : 'soft')).join(), 4].join('|');
       ok(`to-do due (${name}): the "more" count, tag colors, Groceries still four`, looks === want, looks);
       await open('/?view=night&theme=dark');
       ok(`to-do due (${name}): the night box`, (await box()) === night, await box());
       const cls = await ev(`(document.querySelector('.bottom .lab2 b') || {}).className || ''`);
-      ok(`to-do due (${name}): amber only for today or overdue`, cls === (/tomorrow/.test(night) ? 'duenext' : night.startsWith('To do |') ? '' : 'duenow'), cls);
+      ok(`to-do due (${name}): amber for anything due by tomorrow`, cls === (night.startsWith('To do |') ? '' : 'duenow'), cls);
       await unpatch();
     }
     // sections order the list before dates do: the due rows still come soonest first; a checked one never counts

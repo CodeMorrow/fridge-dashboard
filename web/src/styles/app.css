@@ -128,7 +128,6 @@ svg { flex: none; }
 .bottom .v { font-size: 28px; font-weight: 700; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .duenow { color: var(--dg); }
 .t-dark .duenow { color: #E8A33D; }
-.duenext { color: var(--tx); }
 .strip { display: flex; flex: none; }
 .strip > * + * { margin-left: 12px; }
 .strip .card { flex: 1 1 0; padding: 12px 8px; text-align: center; border-radius: 22px; }

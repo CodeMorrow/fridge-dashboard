@@ -22,8 +22,9 @@ export const sortedOpen = (list) => {
     .sort((a, b) => rank(list, a.it.sectionId) - rank(list, b.it.sectionId) || (due(a.it) < due(b.it) ? -1 : due(a.it) > due(b.it) ? 1 : 0) || a.i - b.i)
     .map((x) => x.it);
 };
-// open to-dos due by tomorrow, soonest first: home moves them into its two rows, the night screen names them
-export const dueSoon = () => { const t = addKey(keyOf(now()), 1); return sortedOpen('todos').filter((i) => i.due && i.due <= t).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0)); };
+// open to-dos with a date, soonest first: home moves them into its two rows. The night screen names only those due by tomorrow.
+export const dated = () => sortedOpen('todos').filter((i) => i.due).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
+export const dueSoon = () => { const t = addKey(keyOf(now()), 1); return dated().filter((i) => i.due <= t); };
 export const doneItems = (list) => S.st.lists[list].items.filter((i) => i.checked);
 
 // Shown when something is out of date or the server can't be reached. The age is when the OLDEST affected data was really fetched.
@@ -77,7 +78,7 @@ export function dueLabel(due) {
   if (!due) return null;
   if (due < today) return ['Overdue', true];
   if (due === today) return ['Today', true];
-  if (due === addKey(today, 1)) return ['Tomorrow', false];
+  if (due === addKey(today, 1)) return ['Tomorrow', true];
   return [due <= addKey(today, 6) ? DAYS[dow(due)] : monthDay(due), false];
 }
 
