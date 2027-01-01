@@ -835,3 +835,35 @@ test('NWS alerts through data.js: the answer is passed on, and a failure after a
     assert.ok(calls > before);
   } finally { globalThis.fetch = real; console.error = quiet; }
 });
+
+test('alerts are late 15 minutes after the last good read, or after a start with none; sample data never is', async (t) => {
+  const { createData } = await import('../src/data.js');
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const real = globalThis.fetch, quiet = console.error;
+  let fail = true;
+  globalThis.fetch = async () => { if (fail) throw new Error('down'); return new Response(JSON.stringify({ features: [] })); };
+  console.error = () => {};
+  const live = () => createData({ weatherLive: true, lat: 41, lon: -96, ical: [] });
+  try {
+    const data = live();
+    await data.alerts();
+    assert.deepEqual([data.status.alerts, data.alertsLate()], ['down', false]);
+    t.mock.timers.tick(15 * 60_000);
+    assert.equal(data.alertsLate(), false);
+    t.mock.timers.tick(1);
+    assert.equal(data.alertsLate(), true);
+    fail = false;
+    await data.alerts();
+    assert.deepEqual([data.status.alerts, data.alertsLate()], ['ok', false]);
+    fail = true;
+    t.mock.timers.tick(31_000);
+    await data.alerts(); // starts the refresh that fails
+    await new Promise((r) => setImmediate(r));
+    assert.equal(data.status.alerts, 'stale');
+    t.mock.timers.tick(15 * 60_000);
+    assert.equal(data.alertsLate(), true);
+    const sample = createData({ weatherLive: false, ical: [] });
+    t.mock.timers.tick(60 * 60_000);
+    assert.deepEqual([sample.status.alerts, sample.alertsLate()], ['mock', false]);
+  } finally { globalThis.fetch = real; console.error = quiet; }
+});
