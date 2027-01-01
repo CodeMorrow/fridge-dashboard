@@ -778,7 +778,7 @@ try {
     const everyone = await cells();
     ok('person: an unfiltered month has no person button', (await who()) === null && / 3 events/.test(day(everyone)), day(everyone));
     await open('/?view=home'); await pickJohn(); await toMonth(); await back2();
-    ok('person: Month keeps the pick, filtered, with a "John ✕" button and no clipping with a load warning', (await who()).text === 'John✕' && (await ev(`!!document.querySelector('.hdr .stale') && document.querySelector('.hdr .clock').getBoundingClientRect().right <= document.querySelector('.hdr').getBoundingClientRect().right + 0.5 && document.querySelector('.hdr').scrollWidth <= document.querySelector('.hdr').clientWidth`)), day(await cells()));
+    ok('person: Month keeps the pick, filtered, with a "John ✕" button and no clipping with a load warning', (await who()).text === 'John✕' && / 1 event$/.test(day(await cells())) && (await ev(`!!document.querySelector('.hdr .stale') && document.querySelector('.hdr .clock').getBoundingClientRect().right <= document.querySelector('.hdr').getBoundingClientRect().right + 0.5 && document.querySelector('.hdr').scrollWidth <= document.querySelector('.hdr').clientWidth`)), day(await cells()));
     const wide = await ev(`(() => { const hd = document.querySelector('.hdr'); hd.querySelector('h1').textContent = 'September 2027'; hd.querySelector('.stale').textContent = 'Calendar not loading';
       const c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(); return [hd.scrollWidth - hd.clientWidth, Math.round(c.right - r.right), c.height, hd.querySelector('.stale').getBoundingClientRect().height]; })()`);
     ok('person: the widest Month header (longest month, This month, load warning) keeps the clock on screen, the warning on two lines at most', wide[0] <= 0 && wide[1] <= 0 && wide[3] <= 44, JSON.stringify(wide));
@@ -788,8 +788,8 @@ try {
     await open('/?view=home&idle=2'); await pickJohn(); await toMonth();
     await ev(`[...document.querySelectorAll('.cell')].find((c) => / events?$/.test(c.getAttribute('aria-label'))).click()`); await wait(`!!document.querySelector('.tl')`, 'day view');
     await sleep(4500);
-    await toMonth();
-    ok('person: Month > Day > idle clear leaves no filtered month behind', (await who()) === null);
+    await toMonth(); await back2();
+    ok('person: after Month > Day > idle clear the month shows everyone', (await who()) === null && / 3 events$/.test(day(await cells())), day(await cells()));
     await unpatch();
     await patchState((body) => { const d = body.profile || body; if (d.people) d.people = d.people.slice(0, 2); }, '*api/display*');
     await open('/?view=home');
