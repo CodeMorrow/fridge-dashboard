@@ -2,7 +2,7 @@ import { h, toast, fmtTime, evStartKey, evEndKey, longDate, monthDay, keyOf, add
 import { S, now, rename, setDue, setSection, remove, find, findOrGone, setDinner, saveEvent, titleToSend, removeEvent } from '../store.js';
 import { N, go, openSheet, closeSheet } from '../nav.js';
 import { ico, chip, dueLabel, problems, roundBtn } from './shared.js';
-import { isGame, people } from '../theme.js';
+import { isGame, people, visibleTo } from '../theme.js';
 
 const closeBtn = () => h('button', { class: 'btn act pri', type: 'button', style: 'width:100%', onclick: closeSheet }, 'Close');
 const kv = (k, v) => v && h('div', { class: 'kv' }, h('b', null, k), v);
@@ -112,7 +112,7 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
       d.t0 = timeKey(d);
     } else {
       const t = now(), s = k === keyOf(t) ? Math.min(1380, (parts(t).h + 1) * 60) : 540; // today: the next whole hour; another day: 9 AM
-      d = { title: '', who: people()[0].calendar, day: k, allDay: false, s, e: s + 60, len: 1 };
+      d = { title: '', who: (personOf(N.who) || people()[0]).calendar, day: k, allDay: false, s, e: s + 60, len: 1 };
     }
   }
   let scrim;
@@ -125,10 +125,12 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
   const save = () => {
     const title = d.title.trim();
     if (!title) return toast('Type a name first');
+    // a save that the person filter would hide drops the pick; a copy that keeps its calendars is judged by all of them
+    const unpick = () => { if (!visibleTo([ev && d.who === personOf(ev.calendarName).calendar ? ev : { calendarName: d.who }], N.who).length) N.who = null; };
     const body = Object.assign({ calendar: d.who, title }, d.allDay ? { allDay: true, start: d.day, end: addKey(d.day, d.len) }
       : { allDay: false, start: wallTime(d.day, d.s).toISOString(), end: wallTime(d.day, d.e).toISOString() });
-    if (!ev) { saveEvent('POST', body, onScreen(arrays)); return done(); }
-    const send = (scope) => { saveEvent('PATCH', Object.assign(body, { title: titleToSend(ev, title), calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, to: d.who, scope, also: ev.also }), onScreen(arrays), ev); done(); };
+    if (!ev) { unpick(); saveEvent('POST', body, onScreen(arrays)); return done(); }
+    const send = (scope) => { unpick(); saveEvent('PATCH', Object.assign(body, { title: titleToSend(ev, title), calendar: ev.calendarName, uid: ev.uid, rid: ev.rid || null, to: d.who, scope, also: ev.also }), onScreen(arrays), ev); done(); };
     if (!ev.rid) return send(null);
     const c = repeatChoices(ev, d.who !== personOf(ev.calendarName).calendar, d.day);
     if (!c.one && !c.all) return toast("A repeating event can't change its day and person at once");

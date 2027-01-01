@@ -768,6 +768,20 @@ try {
     await clickText('Cancel'); await wait(`!document.querySelector('.kbd')`, 'keyboard closed');
     await clickText('Back'); await ev(`(document.querySelector('.week') || [...document.querySelectorAll('button')].find((b) => /Back|Home/.test(b.textContent)).click())`); await wait(`!!document.querySelector('.week')`, 'home again');
     ok('person: typing keeps the pick for the keyboard\'s longer idle time', (await who()).text === 'John✕');
+    // adding while filtered: "Who" starts on the pick, Cancel keeps it, a save for someone else drops it
+    const addToday = async () => { await ev(`document.querySelector('.day .hd').click()`); await wait(`!!document.querySelector('.tl')`, 'day view'); await clickText('Add event', '.act'); await wait(`!!document.querySelector('.sheet .input')`, 'add sheet'); await sleep(350); };
+    const picked = () => ev(`[...document.querySelectorAll('.sheet .sel')].map((b) => b.textContent).filter((t) => /^(Family|John|Mary)$/.test(t)).join()`);
+    const goHome = async () => { await ev(`[...document.querySelectorAll('button')].find((b) => /Back/.test(b.textContent)).click()`); await wait(`!!document.querySelector('.week')`, 'back home'); };
+    await open('/?view=home'); await pickJohn(); await addToday();
+    const first = await picked();
+    await clickText('Cancel', '.sheet .act'); await goHome();
+    ok('person: a new event starts on the picked person, and Cancel keeps the pick', first === 'John' && (await who()).text === 'John✕', first);
+    await addToday(); await clickText('Mary', '.sheet button'); await clickText('Type a name…', '.sheet .input'); await wait(`!!document.querySelector('.kbd')`, 'keyboard');
+    await ev(`document.querySelector('.kbd .key').click()`); await clickText('Done'); await wait(`!!document.querySelector('.sheet .act')`, 'sheet again');
+    await clickText('Save', '.sheet .act'); await wait(`!document.querySelector('.sheet')`, 'saved'); await goHome();
+    ok('person: saving for someone else drops the pick, so the event shows', (await who()).text === 'Everyone▾');
+    const made = await until(async () => (await (await fetch(base + '/api/calendar?from=2026-10-19&to=2026-10-25')).json()).events.find((e) => e.title === 'Q' && e.uid), 10000, 'saved event');
+    await fetch(base + '/api/events', { method: 'DELETE', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ calendar: made.calendarName, title: 'Q', uid: made.uid, rid: null, scope: null }) });
     // Month keeps the pick: filtered cells and counts in a 6-row month, cleared from its own header
     const cells = () => ev(`[...document.querySelectorAll('.cell')].map((c) => c.getAttribute('aria-label')).join('|')`);
     const toMonth = async () => { await tapMenu(); await clickText('Month', '.mopt'); await wait(`[...document.querySelectorAll('.cell')].some((c) => / events?$/.test(c.getAttribute('aria-label')))`, 'month events'); };

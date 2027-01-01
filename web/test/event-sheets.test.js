@@ -1,7 +1,9 @@
 import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { repeatChoices, timeKey } from '../src/views/sheets.js';
+import { repeatChoices, timeKey, eventForm } from '../src/views/sheets.js';
+import { N } from '../src/nav.js';
+import { S, setState } from '../src/store.js';
 
 test('repeatChoices: "all" only on the day the instance was first given; "one" never to another person', () => {
   const ev = { rid: '2026-10-23T02:00:00.000Z' }; // Thu Oct 22, 9 PM CDT: the next day in UTC
@@ -19,4 +21,35 @@ test('timeKey: the warning before "All of them" follows a change of time, length
   assert.notEqual(timeKey({ ...d, e: 1125 }), t0); // 15 min longer
   assert.notEqual(timeKey({ ...d, allDay: true }), t0);
   assert.notEqual(timeKey({ ...d, allDay: true, len: 2 }), timeKey({ ...d, allDay: true }));
+});
+
+test('eventForm under the person filter: "Who" starts on the pick; only a save that would hide the event drops it', () => {
+  // the little more DOM a sheet needs on top of the stub
+  const make = document.createElement, find = (e, f) => (f(e) ? e : (e.kids || []).map((k) => find(k, f)).filter(Boolean)[0]);
+  document.createElement = () => Object.assign(make(), { classList: { add() {} }, querySelector: () => null, focus() {} });
+  globalThis.fetch = async () => new Response(JSON.stringify({ now: new Date().toISOString(), lists: {}, calendar: { events: [] } }));
+  S.profile = { people: ['Family', 'John', 'Mary'].map((calendar) => ({ calendar, light: '#000', dark: '#fff' })) };
+  setState({ now: new Date().toISOString(), lists: {}, calendar: { events: [] } });
+  N.tapAt = 0; N.render = () => {};
+  // open the form with the pick on `who`, choose `to` (null: leave it), Save; returns [who it started on, the pick afterwards]
+  const save = (who, to, ev) => {
+    let sheet;
+    document.getElementById = () => ({ appendChild: (e) => { sheet = e; } });
+    N.who = who; N.sheetEl = null;
+    const d = ev ? null : { title: 'Piano', who: to, day: '2026-10-22', allDay: false, s: 600, e: 660, len: 1 };
+    eventForm('2026-10-22', ev || null, to ? d : null, () => {}, () => {});
+    const button = (t) => find(sheet, (e) => e.on && e.on.click && e.textContent === t);
+    const start = find(sheet, (e) => / sel\b/.test(e.cls || '') && ['Family', 'John', 'Mary'].includes(e.textContent));
+    if (ev && to) button(to).on.click();
+    button('Save') && button('Save').on.click();
+    return [start && start.textContent, N.who];
+  };
+  assert.equal(save(null, null)[0], 'Family');
+  assert.equal(save('Mary', null)[0], 'Mary');
+  assert.equal(save('Mary', 'Mary')[1], 'Mary');
+  assert.equal(save('Mary', 'Family')[1], 'Mary');
+  assert.equal(save('Mary', 'John')[1], null);
+  const both = { title: 'Dinner out', calendarName: 'John', calendars: ['John', 'Mary'], uid: 'u', rid: null, start: '2026-10-22T18:00:00-05:00', end: '2026-10-22T19:00:00-05:00' };
+  assert.equal(save('Mary', null, both)[1], 'Mary'); // stays on both calendars, so Mary still sees it
+  document.createElement = make;
 });
