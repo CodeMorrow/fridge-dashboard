@@ -566,6 +566,16 @@ try {
     ok('night, warning ' + what + ' with everything else up: the banner is whole, the card clears the bottom row and still shows an event', nb.t.startsWith('Severe thunderstorm warning') && nb.wide && nb.over <= 0 && nb.card <= 1 && nb.rows >= 1 && nb.trash && nb.watch === (what === 'starting tomorrow'), JSON.stringify(nb));
     await unpatch();
   }
+  // every fault at once, under a warning and then without one: the card stays above the bottom row
+  for (const warn of [true, false]) {
+    await patchState((body) => { if (!body.calendar) return; body.alerts = warn ? [{ event: 'Severe Thunderstorm Warning', onset: '2026-10-21T07:00:00-05:00', ends: '2026-10-22T12:45:00-05:00' }, { event: 'Tornado Watch', onset: '2026-10-22T11:00:00-05:00', ends: '2026-10-22T23:00:00-05:00' }] : [];
+      body.headsUp = [{ label: 'Trash tonight', banner: 'Put the trash out tonight' }]; body.partial = { calendar: true }; body.stale = { weather: true, calendar: true, lists: true };
+      body.attention = ["Can't add or change events here", 'Lists may be behind your phone', 'Weather alerts not loading', 'Saved dinners were lost', "The nightly backup didn't run"]; });
+    await open('/?now=2026-10-21T07:30:00-05:00&view=night');
+    const all = JSON.parse(await ev(`document.fonts.ready.then(() => { const c = document.querySelector('.night .card'), box = (e) => e.getBoundingClientRect(), top = box(document.querySelector('.bottom')).top; return JSON.stringify({ over: Math.round(box(c).bottom - top), card: c.scrollHeight - c.clientHeight, rows: c.querySelectorAll('.nrow .t').length, notes: document.querySelectorAll('.notes > *').length, col: Math.round(box(c.parentNode).bottom - top) }); })`));
+    ok('night, every fault at once' + (warn ? ' under a warning' : '') + ': the card clears the bottom row and shows an event', all.over <= 0 && all.card <= 1 && all.rows >= 1, JSON.stringify(all));
+    await unpatch();
+  }
   // today's events over: "Coming up" under a warning still shows the next one
   await patchState((body) => { if (!body.calendar) return; alert('Tornado Warning')(body); body.alerts[0].ends = '2026-10-22T02:00:00-05:00'; body.headsUp = [{ label: 'Trash tonight', banner: 'Put the trash out tonight' }]; body.attention = ['Google sign-in expired', 'Backup failed']; });
   await open('/?now=2026-10-21T23:30:00-05:00&view=night');
@@ -826,7 +836,6 @@ try {
     const wide = await ev(`(() => { const hd = document.querySelector('.hdr'); hd.querySelector('h1').textContent = 'September 2027'; hd.querySelector('.stale').textContent = 'Calendar not loading';
       const c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(); return [hd.scrollWidth - hd.clientWidth, Math.round(c.right - r.right), c.height, hd.querySelector('.stale').getBoundingClientRect().height]; })()`);
     ok('person: the widest Month header (longest month, This month, load warning) keeps the clock on screen, the warning on two lines at most', wide[0] <= 0 && wide[1] <= 0 && wide[3] <= 44, JSON.stringify(wide));
-    if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64'));
     await ev(`document.querySelector('.hdr .who').click()`);
     ok('person: a tap on "John ✕" in Month shows everyone, drops the button, focuses Back', / 3 events/.test(day(await cells())) && (await who()) === null && (await ev(`document.activeElement.textContent.trim() === 'Back'`)), day(await cells()));
     await open('/?view=home&idle=2'); await pickJohn(); await toMonth();
