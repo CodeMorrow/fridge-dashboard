@@ -86,11 +86,11 @@ export function dueLabel(due) {
 }
 
 // The Day and Month views' own calendar read, kept on the view's params (p): read again after 5 minutes or a calendar edit; a failure
-// keeps what was shown (p.failed says so) and is retried after 30 s, not at once. The view redraws when the answer lands, if still open.
+// keeps what was shown (p.failed says so). A failure, "down" or "stale" is retried after 30 s, not at once. The view redraws when the answer lands, if still open.
 export function loadCalendar(p, from, to) {
   if (p.loading || (p.at && Date.now() - p.at <= 300000 && p.v === calVersion())) return;
   p.v = calVersion();
   p.loading = true;
-  const done = (ev, failed) => { p.loading = false; p.at = failed ? Date.now() - 270000 : Date.now(); p.events = ev; p.failed = failed; p.note = ev && (ev.down ? 'Calendar not loading' : ev.partial ? 'Some events missing' : ev.stale ? 'Calendar out of date' : null); if (N.params === p) (N.touching ? N.softRender : N.render)(); }; // a finger down: wait it out, or the button under it may change
+  const done = (ev, failed) => { p.loading = false; p.at = failed || ev.down || ev.stale ? Date.now() - 270000 : Date.now(); p.events = ev; p.failed = failed; p.note = ev && (ev.down ? 'Calendar not loading' : ev.partial ? 'Some events missing' : ev.stale ? 'Calendar out of date' : null); if (N.params === p) (N.touching ? N.softRender : N.render)(); }; // a finger down: wait it out, or the button under it may change
   calendar(from, to).then((ev) => done(ev, false), () => done(p.events, true));
 }
