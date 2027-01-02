@@ -43,6 +43,20 @@ export function dayLayout(events, k) {
 
 const hourText = (m) => { const hr = (m / 60) % 24; return (hr % 12 || 12) + (hr < 12 ? ' AM' : ' PM'); };
 
+// Event text is free text, so it is fitted to its box once on screen: a tall box shows as much of the title as fits (all of it if it
+// can) above the time; a box with room for one row cuts the title and keeps the time. A narrow box drops the end time first.
+const ROW_PX = 26; // .tev b and .mu line-height
+export function fitDay(root) {
+  [].forEach.call(root.querySelectorAll('.tev'), (box) => {
+    const row = box.querySelector('.tvi'), title = box.querySelector('b'), time = box.querySelector('.mu'), end = box.querySelector('.end');
+    const lines = Math.floor((box.clientHeight - 8 - ROW_PX) / ROW_PX); // 8: the box's padding
+    box.classList.toggle('one', lines < 1);
+    title.style.webkitLineClamp = Math.max(1, lines);
+    end.style.display = '';
+    if (time.offsetWidth > row.clientWidth * (lines < 1 ? 0.5 : 1)) end.style.display = 'none';
+  });
+}
+
 export function day() {
   const p = N.params, today = keyOf(now()), k = p.k || today;
   loadCalendar(p, k, k); // a failed first read leaves p.events unset: the month's or home's events show
@@ -82,10 +96,10 @@ export function day() {
           hours.map((m) => h('div', { class: 'hrl', style: 'top:' + pct(m), 'aria-hidden': 'true' }, h('span', null, hourText(m)))),
           boxes.map((x) => { const pa = personAttrs(x.e, 'btn tev' + (x.b <= nowMin ? ' past' : ''));
             const tag = isGame(x.e) && g.indexOf(x.e.team) >= 0; // only the spoken label names the team: on screen the title and header logos do
-            const when = fmtTime(new Date(x.e.start)) + ' – ' + fmtTime(new Date(x.e.end));
+            const start = fmtTime(new Date(x.e.start)), end = ' – ' + fmtTime(new Date(x.e.end)), when = start + end;
             return h('button', { class: pa.class, type: 'button', onclick: open(x.e), 'aria-label': (tag ? gameTag(x.e.team) + ', ' : '') + x.e.title + ', ' + when,
               style: (pa.style ? pa.style + ';' : '') + 'top:' + pct(x.top) + ';height:' + ((x.v - x.top) / (h1 - h0)) * 100 + '%;left:' + (x.col / x.cols) * 100 + '%;width:' + 100 / x.cols + '%' },
-              h('b', null, x.e.title), h('span', { class: 'mu' }, when)); }),
+              h('span', { class: 'tvi' }, h('b', null, x.e.title), h('span', { class: 'mu' }, start, h('span', { class: 'end' }, end)))); }), // the flex row in a span, as the all-day chips
           nowMin >= h0 && nowMin <= h1 && k === today && h('div', { class: 'nowl', style: 'top:' + pct(nowMin) }))),
       h('div', { class: 'vs', style: 'width:300px;flex:none;--g:12px' },
         w && h('div', { class: 'card side' }, h('div', { class: 'lab' }, 'Weather'),

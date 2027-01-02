@@ -12,11 +12,12 @@ import { wantDark, applyTheme, games } from './theme.js';
 import { seasonFor, SEASONS } from './season.js';
 import { SPRITE } from './weather-icons.js';
 import { home, fitCards } from './views/home.js';
+const fitText = () => { fitCards(app); fitDay(app); };
 import { night } from './views/night.js';
 import { month } from './views/month.js';
 import { forecast } from './views/forecast.js';
 import { list } from './views/list.js';
-import { day } from './views/day.js';
+import { day, fitDay } from './views/day.js';
 import { keyboard } from './views/keyboard.js';
 import { eventSheet, editSheet, dinnerSheet } from './views/sheets.js';
 
@@ -63,8 +64,8 @@ function render() {
   const tops = [].map.call(app.querySelectorAll('.js-scroll'), (x) => [x.scrollTop, x.scrollLeft]); // left: the Day view's all-day strip
   app.innerHTML = '';
   app.appendChild(el);
-  fitCards(app); // only the week has cards; it must be on screen to measure
-  if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => fitCards(app)); // text grows a few px once a font face is in: fit again
+  fitText(); // the week's cards and the day's events; they must be on screen to measure
+  if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(fitText); // text grows a few px once a font face is in: fit again
   if (shown.view === N.view && shown.params === N.params) [].forEach.call(app.querySelectorAll('.js-scroll'), (x, i) => { const t = tops[i] || [0, 0]; x.scrollTop = t[0]; x.scrollLeft = t[1]; }); // a data refresh keeps your place; navigating resets it
   shown = { view: N.view, params: N.params };
   app.classList.toggle('typing', N.view === 'keyboard'); // messages move clear of the keys

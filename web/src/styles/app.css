@@ -351,8 +351,12 @@ svg { flex: none; }
 .hrl { position: absolute; left: 0; right: 0; border-top: 1px solid var(--ln); }
 .hrl span { position: absolute; right: 100%; top: -10px; width: 76px; padding-right: 12px; text-align: right; font-size: 18px; line-height: 20px; color: var(--mu); }
 .tev { position: absolute; box-sizing: border-box; border: 2px solid var(--sf); border-radius: 10px; background: var(--soft); color: var(--tx); padding: 4px 12px; text-align: left; overflow: hidden; display: flex; align-items: flex-start; flex-wrap: wrap; }
-.tev b { font-size: 20px; margin-right: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tev .tvi { display: flex; flex-wrap: wrap; align-items: flex-start; width: 100%; }
+.tev b { font-size: 20px; line-height: 26px; margin-right: 12px; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; word-break: break-word; } /* fitDay (day.js) sets the line count */
 .tev .mu { font-size: 18px; line-height: 26px; white-space: nowrap; }
+.tev.one .tvi { flex-wrap: nowrap; }
+.tev.one b { display: block; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
+.tev.one .mu { flex: none; }
 .tev.pp { border-left: 6px solid var(--pc); }
 .tev.pm { background-image: var(--st); background-repeat: no-repeat; padding-left: calc(var(--sw) + 12px); }
 .tev.past { color: var(--mu); }
