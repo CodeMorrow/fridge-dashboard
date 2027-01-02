@@ -1,9 +1,9 @@
-import { h, keyOf, addKey, DAYS, dow, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, clockParts, cardTimes, evStartKey, evEndKey, minutesOf, gameStarts, dayEntries, cardLines } from '../util.js';
+import { h, keyOf, addKey, DAYS, dow, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, clockParts, cardTimes, evStartKey, evEndKey, minutesOf, gameStarts, gameSports, dayEntries, cardLines } from '../util.js';
 import { dayIcon, nightIcon } from '../icons.js';
 import { S, now, checkOff, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
 import { ico, wico, clock, roundBtn, box, sortedOpen, dueLabel, dated, oldNote, weatherOld, calDown } from './shared.js';
-import { game, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs, people, visibleTo } from '../theme.js';
+import { game, games, isGame, gameTag, sportTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs, people, visibleTo } from '../theme.js';
 import { birthdays, anniversary, party } from '../birthday.js';
 import { eventSheet, dinnerSheet, problemsPill, menuSheet, whoSheet } from './sheets.js';
 import { SEASON_ICONS, SPARKLES } from '../season-icons.js';
@@ -91,7 +91,7 @@ export function chips() {
   return (game() ? [gameLogo(S.game, 'hl')] : []).concat(out.slice(0, 1));
 }
 
-function dayCard(k, i, w, g, evs, kick) {
+function dayCard(k, i, w, g, evs, kick, sp) {
   // a game shows as its team tag with its kickoff time, in time order with the day's events (the feed's titles are long and carry scores);
   // the day view behind the tag lists it in full
   const { shown, hidden } = cardLines(dayEntries(k, evs, g, kick));
@@ -112,7 +112,7 @@ function dayCard(k, i, w, g, evs, kick) {
       shown.map((x, j) => x.game
         ? h('button', { class: 'btn evb gtags', type: 'button', 'aria-label': longDate(k) + ', ' + gameNames([x.game]) + (x.start ? ' at ' + fmtTime(new Date(x.start)) : ''), onclick: () => go('day', { k }) },
           x.start && h('div', { class: 't' }, times[j]),
-          h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, gameTag(x.game)))
+          h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, sportTag(sp, k, x.game)))
         : h('button', { ...personAttrs(x.ev, 'btn evb'), type: 'button', onclick: () => eventSheet(x.ev) }, h('div', { class: 't' }, times[j]), h('div', { class: 'n' }, x.ev.title))),
       shown.length === 0 && calDown() && h('div', { class: 'evnone' }, 'Calendar not loading'), // not a free day: nothing could be read
       h('button', { class: 'btn moreln', type: 'button', 'data-n': hidden, style: hidden ? null : 'display:none', onclick: () => go('day', { k }) }, '+' + hidden + ' more'), // fitCards may show it
@@ -183,7 +183,7 @@ export function home(dark) {
   const w = {};
   weatherOf(st).daily.forEach((x) => { w[x.date] = x; });
   const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addKey(today, i));
-  const gm = games(st.calendar.events), kick = gameStarts(st.calendar.events);
+  const gm = games(st.calendar.events), kick = gameStarts(st.calendar.events), sp = gameSports(st.calendar.events);
   const byDay = bucketByDay(visibleTo(st.calendar.events, N.who).filter((e) => !isGame(e)), days[0], days[6]); // Intl date lookups once per event, not per day
   const old = oldNote();
   const warn = weatherAlerts(st.alerts, now()).banner;
@@ -196,7 +196,7 @@ export function home(dark) {
       roundBtn('menu', 'Menu', () => menuSheet(dark)),
       clock()),
     warn && h('div', { class: 'wxb', role: 'alert' }, ico('warn', 28, 2.4), h('span', null, warn.title + ' ' + warn.when), warn.advice && h('span', { class: 'adv' }, warn.advice)),
-    h('div', { class: 'week' }, days.map((k, i) => dayCard(k, i, w[k], gm[k] || [], byDay[k] || [], kick))),
+    h('div', { class: 'week' }, days.map((k, i) => dayCard(k, i, w[k], gm[k] || [], byDay[k] || [], kick, sp))),
     h('div', { class: 'lists' }, listCard('groceries', 'Groceries'), listCard('todos', 'To do')),
     birthdays(st.calendar.events, today).length > 0 && party(),
     old);

@@ -47,21 +47,25 @@
       {
         "id": "husker",
         "calendar": "Husker_football",
+        "sport": "🏈",
         "priority": 1
       },
       {
         "id": "packer",
         "calendar": "Packers",
+        "sport": "🏈",
         "priority": 2
       },
       {
         "id": "husker",
         "calendar": "Husker_basketball",
+        "sport": "🏀",
         "priority": 3
       },
       {
         "id": "creighton",
         "calendar": "Creighton_basketball",
+        "sport": "🏀",
         "priority": 4
       }
     ],

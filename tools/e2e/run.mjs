@@ -457,7 +457,7 @@ try {
   const accent = () => ev(`document.getElementById('stage').style.getPropertyValue('--ac').trim()`);
   await open('/?view=home');
   let c = await colInfo('Sat 24');
-  ok('game day: a week column days ahead is tinted, tagged and labelled, with the kickoff in time order among the events, without the long game title', c.game && c.bg.includes(HUSKER) && c.tags.join() === 'Husker game' && c.aria === 'Saturday, October 24, Husker game at 7:00 PM' && !c.text.includes('Nebraska') && c.text.includes('Birthday party') && c.fits && c.text.indexOf('9:00 AM') < c.text.indexOf('2:00 PM') && c.text.indexOf('2:00 PM') < c.text.indexOf('7:00Husker game'), JSON.stringify(c).slice(0, 300));
+  ok('game day: a week column days ahead is tinted, tagged and labelled, with the kickoff in time order among the events, without the long game title', c.game && c.bg.includes(HUSKER) && c.tags.join() === '🏈 Husker game' && c.aria === 'Saturday, October 24, Husker game at 7:00 PM' && !c.text.includes('Nebraska') && c.text.includes('Birthday party') && c.fits && c.text.indexOf('9:00 AM') < c.text.indexOf('2:00 PM') && c.text.indexOf('2:00 PM') < c.text.indexOf('7:00🏈 Husker game'), JSON.stringify(c).slice(0, 300));
   ok('week: AM/PM only on a card\'s first time and where it switches (Sat 24: 9:00 AM, 2:00 PM, then a bare 7:00)', c.text.includes('9:00 AM') && c.text.includes('2:00 PM') && !c.text.includes('7:00 PM') && c.aria.endsWith('at 7:00 PM'), c.text.slice(0, 120));
   ok('game day: before the day itself the screen keeps its blue accent', (await accent()) === '#1D5FD6');
   // the logo files are git-ignored, so a clean checkout has none (a missing logo removes itself): then 0 stickers is fine
@@ -472,16 +472,16 @@ try {
   await open('/?view=month');
   const cell = (aria) => ev(`(() => { const c = [...document.querySelectorAll('.cell')].find((x) => x.getAttribute('aria-label').startsWith(${JSON.stringify(aria)})); return c && { bg: getComputedStyle(c).backgroundImage, tags: [...c.querySelectorAll('.gtag')].map((t) => t.textContent), text: c.textContent }; })()`);
   const m24 = await cell('Saturday, October 24, Husker game');
-  ok('game day: the month cell is tinted and tagged, with the kickoff time, instead of showing the game title', !!m24 && m24.bg.includes(HUSKER) && m24.tags.join() === '7:00 Husker game' && !m24.text.includes('Nebraska'), JSON.stringify(m24));
+  ok('game day: the month cell is tinted and tagged, with the kickoff time, instead of showing the game title', !!m24 && m24.bg.includes(HUSKER) && m24.tags.join() === '7:00 🏈 Husker' && !m24.text.includes('Nebraska'), JSON.stringify(m24));
   const m31 = await cell('Saturday, October 31, Halloween, Husker game and Packer game'); // the holiday is named first
-  ok('game day: two games on one day split the month cell, Husker side first', !!m31 && m31.bg.indexOf(HUSKER) >= 0 && m31.bg.indexOf(HUSKER) < m31.bg.indexOf(PACKER) && m31.tags.join() === '2:30 Husker game,7:15 Packer game', JSON.stringify(m31));
+  ok('game day: two games on one day split the month cell, Husker side first', !!m31 && m31.bg.indexOf(HUSKER) >= 0 && m31.bg.indexOf(HUSKER) < m31.bg.indexOf(PACKER) && m31.tags.join() === '2:30 🏈 Husker,7:15 🏈 Packer', JSON.stringify(m31));
   ok('month: Halloween shows its picture left of the team logos, inside the cell; other days have none', (await ev(`(() => { const c = [...document.querySelectorAll('.cell')].find((x) => x.getAttribute('aria-label').startsWith('Saturday, October 31')); const ml = c && c.querySelector('.ml');
     const kids = ml ? [...ml.children].map((x) => x.className) : []; const r = ml && ml.getBoundingClientRect(), cr = c && c.getBoundingClientRect(), n = c && c.querySelector('.num').getBoundingClientRect();
     return kids[0] === 'ico mhol' && kids.slice(1).every((k) => k === 'glogo mlg') /* CI has no logo files: a missing logo removes itself */ && !!ml.querySelector('svg') && r.right <= cr.right && r.left > n.right && document.querySelectorAll('.mhol').length === 1; })()`)));
-  await patchState((body) => { body.calendar.events.push({ id: 'x1', title: 'Packers at Bears', start: '2026-10-24T11:00:00-05:00', end: '2026-10-24T14:15:00-05:00', allDay: false, location: '', calendarName: 'Packers', team: 'packer' }); });
+  await patchState((body) => { body.calendar.events.push({ id: 'x1', title: 'Packers at Bears', start: '2026-10-24T11:00:00-05:00', end: '2026-10-24T14:15:00-05:00', allDay: false, location: '', calendarName: 'Packers', team: 'packer', sport: '🏈' }); });
   await open('/?view=home');
   c = await colInfo('Sat 24');
-  ok('game day: two games on one day split the week column and header, Husker side first; both games show, in time order, and with 4 lines of room both events too', c.bg.indexOf(HUSKER) >= 0 && c.bg.indexOf(HUSKER) < c.bg.indexOf(PACKER) && c.hd.indexOf(HUSKER) < c.hd.indexOf(PACKER) && c.hd.indexOf(HUSKER) >= 0 && c.tags.join() === 'Packer game,Husker game' && c.text.includes('Farmers market') && c.text.includes('Birthday party') && c.aria === 'Saturday, October 24, Packer game at 11:00 AM' && c.fits, JSON.stringify(c).slice(0, 300));
+  ok('game day: two games on one day split the week column and header, Husker side first; both games show, in time order, and with 4 lines of room both events too', c.bg.indexOf(HUSKER) >= 0 && c.bg.indexOf(HUSKER) < c.bg.indexOf(PACKER) && c.hd.indexOf(HUSKER) < c.hd.indexOf(PACKER) && c.hd.indexOf(HUSKER) >= 0 && c.tags.join() === '🏈 Packer game,🏈 Husker game' && c.text.includes('Farmers market') && c.text.includes('Birthday party') && c.aria === 'Saturday, October 24, Packer game at 11:00 AM' && c.fits, JSON.stringify(c).slice(0, 300));
   await open('/?view=home&now=2026-10-24T09:00:00-05:00');
   ok('game day: with two games today the lower priority number (Huskers) takes the screen', (await accent()) === '#E41C38');
   ok('game day: today\'s card keeps the 3px width, painted by the team gradient', (await ev(`(() => { const c = getComputedStyle(document.querySelector('.day.today')); return c.borderTopWidth + ' ' + c.borderTopColor; })()`)) === '3px rgba(0, 0, 0, 0)', await ev(`(() => { const c = getComputedStyle(document.querySelector('.day.today')); return c.borderTopWidth + ' ' + c.borderTopColor; })()`));
@@ -493,7 +493,7 @@ try {
   ok('game day: on a game day that is today the card still says "Today · Sat 24", on one line', (await ev(`(() => { const d = document.querySelector('.day .dn'); return d.textContent === 'Today · Sat 24' && d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().height < 30; })()`)));
   c = await colInfo('Sun 25');
   ok('game day: on the day the whole screen takes the team accent and there is no game chip', (await accent()) === '#E41C38' && (await ev(`document.querySelectorAll('.hdr .chip').length === 1 && !document.querySelector('.hdr .chip').textContent.includes('game day')`)));
-  ok('game day: the other team\'s later game stays tinted in its own color', c.game && c.bg.includes(PACKER) && c.tags.join() === 'Packer game');
+  ok('game day: the other team\'s later game stays tinted in its own color', c.game && c.bg.includes(PACKER) && c.tags.join() === '🏈 Packer game');
   await open('/?view=home&game=packer');
   ok('game day: ?game=packer still forces the Packer accent for demos', (await accent()) === '#203731');
 

@@ -174,7 +174,7 @@ svg { flex: none; }
 .ml .ico.mhol { margin: 1px 4px 0 4px; } .ico.mhol svg { width: 28px; height: 28px; } /* the holiday's picture in a month cell, left of any team logos */
 .gtags { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; width: 100%; min-height: 56px; }
 .gtags > * + * { margin-top: 8px; }
-.gtag { background: var(--gc); color: var(--gon); border-radius: 8px; padding: 4px 8px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.gtag { line-height: 18px; background: var(--gc); color: var(--gon); border-radius: 8px; padding: 4px 8px; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .gtag.th { background: var(--soft); color: var(--ac); } /* today's game on a holiday: the holiday's tint, the logo sticker carries the team */
 /* person colors (theme.js personAttrs): a 4px stripe down the left of a week event and a month chip; game tags keep their team colors */
 .evb.pp { border-left: 4px solid var(--pc); padding-left: 8px; box-sizing: border-box; } /* stays inside the card: .evb is width 100% */

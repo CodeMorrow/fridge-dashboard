@@ -1,8 +1,8 @@
-import { h, keyOf, gameStarts, monthCell, addKey, dow, dayNum, bucketByDay, fmtTime, longDate, MONTHS_LONG, DAYS, pad } from '../util.js';
+import { h, keyOf, gameStarts, gameSports, monthCell, addKey, dow, dayNum, bucketByDay, fmtTime, longDate, MONTHS_LONG, DAYS, pad } from '../util.js';
 import { now } from '../store.js';
 import { N, go } from '../nav.js';
 import { clock, pill, roundBtn, loadCalendar, calDown } from './shared.js';
-import { games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs, visibleTo } from '../theme.js';
+import { games, isGame, monthTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs, visibleTo } from '../theme.js';
 import { whoButton } from './home.js';
 import { holidayIdFor, HOLIDAY_NAMES } from '../season.js';
 import { SEASON_ICONS } from '../season-icons.js';
@@ -31,6 +31,7 @@ export function month() {
     params.byDay = bucketByDay(visibleTo(events, N.who).filter((e) => !isGame(e)), gridStart, gridEnd); // a game shows as its team tag instead
     params.games = games(events);
     params.kick = gameStarts(events);
+    params.sports = gameSports(events);
   }
   const cells = [];
   for (let i = 0; i < rows * 7; i++) {
@@ -48,7 +49,7 @@ export function month() {
       h('span', { class: 'num' + (k === today ? ' today' : '') }, dayNum(k)),
       (g.length > 0 || hol) && h('span', { class: 'ml' }, hol && h('span', { class: 'ico mhol', html: SEASON_ICONS[hol] }), g.map((id) => gameLogo(id, 'mlg'))), // the holiday's picture, then the team logos
       lines.map((x) => x.game
-        ? h('span', { class: 'ev gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, (x.start ? fmtTime(new Date(x.start)).replace(/ [AP]M/, '') + ' ' : '') + gameTag(x.game))
+        ? h('span', { class: 'ev gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.game]) : null }, (x.start ? fmtTime(new Date(x.start)).replace(/ [AP]M/, '') + ' ' : '') + monthTag(params.sports, k, x.game))
         : h('span', personAttrs(x.ev, 'ev'), short(x.ev))),
       more > 0 && h('span', { class: 'more' }, all ? more + ' events' : '+' + more + ' more'))));
   }

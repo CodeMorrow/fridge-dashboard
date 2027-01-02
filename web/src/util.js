@@ -105,6 +105,18 @@ export function gamesByDay(events, teams, schedule) {
   return map;
 }
 
+// The sport emoji of each day's games: "date|team" -> the `sport` of its game events (the server sets it from the feed), each once.
+// A hand-typed gameSchedule game has no feed, so none.
+export function gameSports(events) {
+  const out = {};
+  (events || []).forEach((e) => {
+    if (!e.team || !e.sport) return;
+    const k = evStartKey(e) + '|' + e.team;
+    if (!(out[k] || '').includes(e.sport)) out[k] = (out[k] || '') + e.sport;
+  });
+  return out;
+}
+
 // Kickoff times: "date|team" -> the earliest start (ISO) of that team's timed event that day. An all-day game, or one hand-typed in the
 // profile's gameSchedule (date only), has none, so it shows no time.
 export function gameStarts(events) {

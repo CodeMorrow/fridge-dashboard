@@ -296,7 +296,8 @@
         "allDay": false,
         "location": "Memorial Stadium, Lincoln",
         "calendarName": "Huskers",
-        "team": "husker"
+        "team": "husker",
+        "sport": "🏈"
       },
       {
         "id": "e50",
@@ -315,7 +316,8 @@
         "allDay": false,
         "location": "Lambeau Field",
         "calendarName": "Packers",
-        "team": "packer"
+        "team": "packer",
+        "sport": "🏈"
       },
       {
         "id": "e60",
@@ -352,7 +354,8 @@
         "allDay": false,
         "location": "Camp Randall Stadium",
         "calendarName": "Huskers",
-        "team": "husker"
+        "team": "husker",
+        "sport": "🏈"
       },
       {
         "id": "e92",
@@ -362,7 +365,8 @@
         "allDay": false,
         "location": "Ford Field",
         "calendarName": "Packers",
-        "team": "packer"
+        "team": "packer",
+        "sport": "🏈"
       }
     ]
   },
