@@ -65,7 +65,7 @@ svg { flex: none; }
 .day.today .hd, .day.gold .hd { margin: -1px -1px 0; width: calc(100% + 2px); padding-top: 11px; border-radius: 18px 18px 0 0; }
 .day.gold { background: #FFF9EA; border: 3px solid #C9971F; }
 .t-dark .day.gold { background: #2A2414; }
-.day.gold .hd { background: #F3D999; color: #3D2B00; } /* 3px border: 2px less padding than the 1px cards */
+.day.gold .hd { background: #F3D999; color: #3D2B00; border: solid #C9971F; border-width: 1px 1px 0; padding-top: 10px; } /* its own 1px of gold, so the overlap does not thin the outline */
 .day.gold .dinner.add, .day.gold .moreln { color: var(--tx); } /* a team accent on the gold card can be under 4.5:1 */
 .spark { position: absolute; right: -12px; top: -22px; z-index: 2; pointer-events: none; } /* right corner: team logos sit on the left */
 .spark svg { width: 40px; height: 40px; }
@@ -162,6 +162,7 @@ svg { flex: none; }
 .hd.game:not(.today) { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) top / 100% 8px no-repeat, var(--alt); color: var(--tx); }
 /* dark theme: white text would sit on the yellow half, so the split header keeps its neutral color with a split stripe on top */
 .t-dark .hd.split { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) top / 100% 8px no-repeat, var(--alt); color: var(--tx); padding-top: 11px; } /* 11px like every game header; the text still clears the 8px stripe */
+.t-dark .day.today .hd.split { margin: 0; width: 100%; padding-top: 10px; border-radius: 16px 16px 0 0; } /* neutral header: overlapping would cover the team border */
 .glogo { object-fit: contain; flex: none; }
 .glogo.hl { width: 44px; height: 44px; }
 /* die-cut team sticker over a day card's top-left corner; the disc is a gradient, not border-radius, which would clip a square logo's corners */
