@@ -73,7 +73,7 @@ export function problemsPill(compact) {
   if (!p.length) return false;
   const text = p.length === 1 ? p[0] : p.length + ' problems';
   return h('button', { class: 'btn pill warnp' + (compact ? ' compact' : p.length > 1 ? ' many' : ''), type: 'button', 'aria-label': compact && text, onclick: () => problemsSheet(p) },
-    h('span', { class: 'dot' }), !compact && h('span', { class: 't' }, text), !compact && h('span', null, '›')); // an element, so .pill spaces it and it never shrinks away
+    compact ? h('span', { class: 'dot' }) : h('span', { class: 'wi' }, h('span', { class: 'dot' }), h('span', { class: 't' }, text), h('span', null, '›'))); // the inner span: Chrome 61 can't lay out a button's children with flex
 }
 
 export function problemsSheet(list) {
