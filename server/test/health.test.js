@@ -45,7 +45,7 @@ test('state: a calendar that hangs since a restart is "down", not an empty week'
 });
 
 test(`attention: a backup stamp over 26 h old puts "The nightly backup didn't run" on the frame; a fresh one or none says nothing`, async () => {
-  const { mkdtempSync, writeFileSync, utimesSync, rmSync } = await import('node:fs');
+  const { mkdtempSync, writeFileSync, utimesSync, lutimesSync, symlinkSync, rmSync } = await import('node:fs');
   const { join } = await import('node:path');
   const { tmpdir } = await import('node:os');
   const dir = mkdtempSync(join(tmpdir(), 'fridge-stamp-')), stamp = join(dir, 'last-backup');
@@ -57,6 +57,8 @@ test(`attention: a backup stamp over 26 h old puts "The nightly backup didn't ru
     assert.deepEqual(await ask(), []);
     const old = (Date.now() - 27 * 36e5) / 1000;
     utimesSync(stamp, old, old);
+    assert.deepEqual(await ask(), ["The nightly backup didn't run"]);
+    rmSync(stamp); symlinkSync(join(dir, 'gone'), stamp); lutimesSync(stamp, old, old); // a dangling link still goes stale
     assert.deepEqual(await ask(), ["The nightly backup didn't run"]);
   } finally { await stop(p); rmSync(dir, { recursive: true, force: true }); }
 });
