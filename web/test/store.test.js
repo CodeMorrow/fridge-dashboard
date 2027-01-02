@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { resetToasts } from '../src/util.js';
 import { FETCH_MS } from '../../server/src/http-util.js';
-import { S, setState, init, setDinner, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue, find as resolve, findOrGone } from '../src/store.js';
+import { S, setState, init, setDinner, calendar, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue, find as resolve, findOrGone } from '../src/store.js';
 
 // A small fake of the dashboard server, with delays and failures we control.
 let db, log, extra, fail, failOnce, delay, stateDelay, repeating, n, stateNow, stateUpdatedAt, hang, releaseHang, stateGets, completedDueNull, code;
@@ -609,4 +609,21 @@ test('Undo after deleting a row whose add then failed brings back no phantom row
   bar.kids[1].on.click(); // Undo (the "Couldn't add" toast came after it)
   await gone;
   assert.deepEqual(items().map((i) => i.content), ['Milk', 'Eggs']);
+});
+
+test('calendar(): a "down" or stale month is asked again after 30 s, a good one after 5 minutes', async () => {
+  const real = globalThis.fetch, clock = Date.now;
+  let t = clock(), body, gets = 0;
+  Date.now = () => t;
+  globalThis.fetch = async () => { gets++; return new Response(JSON.stringify(body)); };
+  try {
+    for (const [i, flags, again] of [[1, { down: true }, true], [2, { stale: true }, true], [3, {}, false]]) {
+      body = { events: [], ...flags };
+      const read = () => calendar('2027-0' + i + '-01', '2027-0' + i + '-28');
+      gets = 0;
+      await read();
+      t += 20000; await read(); assert.equal(gets, 1);
+      t += 11000; await read(); assert.equal(gets, again ? 2 : 1);
+    }
+  } finally { globalThis.fetch = real; Date.now = clock; }
 });
