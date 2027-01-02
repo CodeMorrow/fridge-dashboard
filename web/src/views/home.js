@@ -101,7 +101,8 @@ function dayCard(k, i, w, g, evs, kick) {
   const gold = i === 0 && !!anniversary(S.st.calendar.events, k); // unfiltered: it may be on the other person's calendar
   const tint = !gold && teamTint(g, i === 0); // our anniversary outshines a game day; the logo and tag stay
   // team logos are stickers on the header's top-left corner; with two games the first (priority) team sits in front
-  return h('div', { class: 'card day' + (i === 0 ? ' today' : '') + (tint ? ' game' : '') + (gold ? ' gold' : ''), style: tint ? gameStyle(g) : null },
+  // the margins and gaps between the card's buttons open the day too: a finger landing there did nothing
+  return h('div', { class: 'card day' + (i === 0 ? ' today' : '') + (tint ? ' game' : '') + (gold ? ' gold' : ''), style: tint ? gameStyle(g) : null, onclick: (e) => { if (!e.target.closest('button')) go('day', { k }); } },
     gold && h('span', { class: 'ico spark', 'aria-hidden': 'true', html: SPARKLES }),
     g.length > 1 && gameLogo(g[1], 'stk lo'), g.length > 0 && gameLogo(g[0], 'stk' + (g.length > 1 ? ' two' : '')),
     h('button', { class: 'btn hd' + (i === 0 ? ' today' : '') + (tint ? ' game' : '') + (tint && g.length > 1 ? ' split' : ''), type: 'button', onclick: () => go('day', { k }) }, // the whole card opens the day; the forecast is in the menu
