@@ -291,6 +291,24 @@ export function remove(list, id, ms = UNDO_MS) {
   }, () => { last.undo(); restore(); });
 }
 
+// Home rows check off on one tap, and the row leaves the screen: same Undo wait as a delete. Nothing is sent until it ends, so
+// Undo also works on a repeating task (the server would move its date, which an uncheck does not bring back).
+export function checkOff(list, id, ms = UNDO_MS) {
+  if (held) held();
+  const it = findOrGone(list, id, 'save that change');
+  if (!it) return Promise.resolve();
+  it.checked = true;
+  emit('local');
+  const uncheck = () => { const cur = find(list, id); if (cur) cur.checked = false; };
+  return undoable('Checked off \u201c' + it.content + '\u201d', ms, async (release) => {
+    release(); // write() takes its own hold
+    const cur = find(list, id);
+    if (!cur || !cur.checked) return; // unchecked on the list screen, or deleted, during the wait
+    cur.checked = false; // so a refused save rolls back to unchecked
+    await setChecked(list, id, true);
+  }, uncheck);
+}
+
 // Calendar edits (/api/events). A saved event shows at once (it pulses: see theme.js pulse) and stays on screen until the feed has
 // it (about 1 s on Google, but its iCal feed can lag) or for HOLD_MS; the event it replaces stays hidden as long. A deleted event stays
 // hidden the same way. HOLD_MS outlasts the server's 5 min feed cache, so a lagging feed can't flip a change back meanwhile. A failed save rolls back with a toast.

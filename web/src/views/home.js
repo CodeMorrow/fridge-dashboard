@@ -1,6 +1,6 @@
 import { h, keyOf, addKey, DAYS, dow, dayLabel, deg, longDate, bucketByDay, evTime, fmtTime, clockParts, cardTimes, evStartKey, evEndKey, minutesOf, gameStarts, dayEntries, cardLines } from '../util.js';
 import { dayIcon, nightIcon } from '../icons.js';
-import { S, now, setChecked, weatherOf } from '../store.js';
+import { S, now, checkOff, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
 import { ico, wico, clock, roundBtn, box, sortedOpen, dueLabel, dated, oldNote, weatherOld, calDown } from './shared.js';
 import { game, games, isGame, gameTag, gameNames, gameStyle, gameLogo, teamTint, personAttrs, people, visibleTo } from '../theme.js';
@@ -150,7 +150,7 @@ function listCard(list, title) {
       const row = [box(false), h('span', { class: 'txt' }, it.content)];
       const tag = todos && dueLabel(it.due);
       // the wrapping span: Chrome 61 can't lay out a button's children with flex
-      return h('button', { class: 'btn', type: 'button', onclick: () => setChecked(list, it.id, true) },
+      return h('button', { class: 'btn', type: 'button', onclick: () => checkOff(list, it.id) },
         todos ? h('span', { class: 'row' }, row, tag && h('span', { class: 'duetag' + (tag[1] ? ' now' : '') }, tag[0])) : row);
     })));
 }

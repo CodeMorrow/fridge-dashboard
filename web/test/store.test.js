@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { resetToasts } from '../src/util.js';
 import { FETCH_MS } from '../../server/src/http-util.js';
-import { S, setState, init, setDinner, calendar, addItem, setChecked, rename, remove, refresh, subscribe, now, setDue, find as resolve, findOrGone } from '../src/store.js';
+import { S, setState, init, setDinner, calendar, addItem, setChecked, checkOff, rename, remove, refresh, subscribe, now, setDue, find as resolve, findOrGone } from '../src/store.js';
 
 // A small fake of the dashboard server, with delays and failures we control.
 let db, log, extra, fail, failOnce, delay, stateDelay, repeating, n, stateNow, stateUpdatedAt, hang, releaseHang, stateGets, completedDueNull, code;
@@ -626,4 +626,72 @@ test('calendar(): a "down" or stale month is asked again after 30 s, a good one 
       t += 11000; await read(); assert.equal(gets, again ? 2 : 1);
     }
   } finally { globalThis.fetch = real; Date.now = clock; }
+});
+
+const lastToast = () => toastEls[toastEls.length - 1];
+
+test('home check-off: gone from the screen at once, sent only after the Undo wait', async () => {
+  const p = checkOff('groceries', 'a', 40);
+  assert.equal(find('a').checked, true);
+  assert.match(lastToast().textContent, /Checked off .Milk/);
+  await sleep(20);
+  assert.deepEqual(log, []);
+  await p;
+  assert.deepEqual(log.filter((l) => !/^GET/.test(l)), ['POST /a/check']);
+  assert.equal(find('a').checked, true);
+});
+
+test('home check-off: Undo puts the row back and sends nothing, also for a repeating task', async () => {
+  repeating = true;
+  const p = checkOff('groceries', 'a', 40);
+  lastToast().kids[1].on.click();
+  await p; await sleep(60);
+  assert.equal(find('a').checked, false);
+  assert.deepEqual(log.filter((l) => !/^GET/.test(l)), []);
+});
+
+test('home check-off: a second one sends the first; unchecking during the wait sends no check', async () => {
+  const a = checkOff('groceries', 'a', 40), b = checkOff('groceries', 'b', 40);
+  await a;
+  assert.deepEqual(log.filter((l) => !/^GET/.test(l)), ['POST /a/check']);
+  await setChecked('groceries', 'b', false);
+  await b;
+  assert.deepEqual(log.filter((l) => !/^GET/.test(l)), ['POST /a/check', 'POST /b/uncheck']);
+  assert.equal(find('b').checked, false);
+});
+
+test('home check-off: a refused save brings the row back', async () => {
+  fail = 'POST';
+  await checkOff('groceries', 'a', 10);
+  assert.equal(find('a').checked, false);
+  assert.ok(toasts.some((t) => /Couldn't save that change/.test(t)) || /Couldn't save that change/.test(lastToast().textContent));
+});
+
+test('home check-off: redraws at once, waits by default, and lets refreshes run again once sent', async () => {
+  let draws = 0;
+  subscribe(() => { draws++; });
+  const p = checkOff('groceries', 'a');
+  assert.ok(draws > 0);
+  await sleep(40);
+  assert.deepEqual(log, []);
+  await checkOff('groceries', 'b', 10); // sends the first, then its own
+  await p; await sleep(30);
+  const before = stateGets;
+  await refresh();
+  assert.ok(stateGets > before);
+});
+
+test('home check-off: an id that is gone, before or during the wait, sends nothing and does not throw', async () => {
+  await checkOff('groceries', 'zz', 10);
+  const p = checkOff('groceries', 'a', 10);
+  setState({ lists: { groceries: { items: [] } } });
+  await p;
+  assert.deepEqual(log.filter((l) => !/^GET/.test(l)), []);
+});
+
+test('home check-off: a refused save on a row the server snapshot does not have yet still brings it back', async () => {
+  fail = 'POST';
+  S.st.lists.groceries.items.push({ id: 'z', content: 'New', checked: false, sectionId: null });
+  await checkOff('groceries', 'z', 10);
+  assert.equal(find('z').checked, false);
 });
