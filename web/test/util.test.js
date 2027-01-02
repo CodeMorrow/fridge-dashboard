@@ -1,7 +1,7 @@
 import './dom-stub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow, gamesByDay, deg, monthLines, gameStarts, dayEntries, cardLines, monthCell, cardTimes } from '../src/util.js';
+import { ageText, keyOf, addKey, clockParts, fmtTime, evStartKey, evEndKey, eventsOn, dayLabel, longDate, dow, gamesByDay, deg, monthLines, gameStarts, dayEntries, cardLines, monthCell, cardTimes, gameSports } from '../src/util.js';
 
 test('Chicago dates: the date changes at Chicago midnight, not UTC midnight', () => {
   assert.equal(keyOf(Date.parse('2026-10-22T04:30:00Z')), '2026-10-21'); // 11:30 PM CDT
@@ -167,4 +167,13 @@ test('gamesByDay: two feeds of one team rank by the feed that plays that day', (
   const ev = (team, teamRank) => ({ team, teamRank, start: '2026-11-22', allDay: true });
   assert.deepEqual(gamesByDay([ev('husker', 3), ev('packer', 2)], teams)['2026-11-22'], ['packer', 'husker']); // basketball ranks below
   assert.deepEqual(gamesByDay([ev('husker', 3), ev('packer', 2), ev('husker', 1)], teams)['2026-11-22'], ['husker', 'packer']); // football that day too
+});
+
+test('gameSports: the emoji of a day\'s game events, each once per team per day; none for an event without one', () => {
+  const ev = (team, sport) => ({ team, sport, start: '2026-10-24T19:00:00', allDay: false });
+  const r = gameSports([ev('husker', '🏈'), ev('husker', '🏈'), ev('husker', '🏀'), ev('packer'), ev(undefined, '🏈')]);
+  assert.deepEqual(r, { '2026-10-24|husker': '🏈🏀' });
+  // real server times are UTC: an evening kickoff stays on its local day
+  const late = { ...ev('husker', '🏈'), start: new Date(2026, 9, 24, 23, 30).toISOString() };
+  assert.deepEqual(gameSports([late]), { '2026-10-24|husker': '🏈' });
 });

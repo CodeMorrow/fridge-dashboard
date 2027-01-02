@@ -548,13 +548,13 @@ test('tz: Chicago midnight across DST changes', () => {
 // Team schedule feeds: a named ICAL_URLS entry (e.g. Huskers=...) linked to a team by the display profile's "teams".
 const C = { light: '#123456', dark: '#ABCDEF' };
 const profile = (teams) => ({ accent: C, gameDay: { husker: C, packer: C }, teams });
-const HP = [{ id: 'packer', calendar: 'Packers', priority: 2 }, { id: 'husker', calendar: 'Huskers', priority: 1 }];
+const HP = [{ id: 'packer', calendar: 'Packers', priority: 2, sport: '🏈' }, { id: 'husker', calendar: 'Huskers', priority: 1 }];
 
 test('teams: events from a team feed get the team id and rank (name matched case-insensitively), other feeds get none', async () => {
   const real = globalThis.fetch;
   globalThis.fetch = async (url) => new Response(fixture(String(url).includes('team') ? 'team' : 'allday'));
   try {
-    const cfg = { weatherLive: false, teams: teamFeeds({ fridge: profile([{ ...HP[1], priority: 7 }]) }), ical: [{ name: 'HUSKERS', url: 'https://x.test/team.ics' }, { name: 'Family', url: 'https://x.test/family.ics' }] };
+    const cfg = { weatherLive: false, teams: teamFeeds({ fridge: profile([{ ...HP[1], priority: 7, sport: '🏀' }]) }), ical: [{ name: 'HUSKERS', url: 'https://x.test/team.ics' }, { name: 'Family', url: 'https://x.test/family.ics' }] };
     const data = createData(cfg, { weather: {}, calendar: { events: [] } });
     const evs = (await data.events('2026-10-01', '2026-11-30')).value;
     assert.deepEqual(evs.map((e) => [e.title, e.team]), [
@@ -562,6 +562,7 @@ test('teams: events from a team feed get the team id and rank (name matched case
     ]); // the cancelled game is hidden; an untitled one still counts
     assert.ok(evs.filter((e) => e.calendarName === 'Family').every((e) => !('team' in e) && !('teamRank' in e)));
     assert.ok(evs.filter((e) => e.team).every((e) => e.teamRank === 7)); // the page picks a day's colors by this
+    assert.ok(evs.filter((e) => e.team).every((e) => e.sport === '🏀')); // and leads its tag with this
     // a 7:30 pm Chicago kickoff is the next day in UTC but stays on its local date
     const night = evs.find((e) => e.title === 'Nebraska vs Colorado');
     assert.equal(night.start, '2026-11-29T01:30:00.000Z');
@@ -573,7 +574,7 @@ test('teams: events from a team feed get the team id and rank (name matched case
 test('teams: sorted by priority; no teams is an empty list', () => {
   assert.deepEqual(parseTeams(profile(HP), 'fridge').map((t) => t.id), ['husker', 'packer']);
   assert.deepEqual(parseTeams({}, 'fridge'), []);
-  assert.deepEqual([...teamFeeds({ a: profile(HP), b: profile([HP[1]]) })], [['huskers', { id: 'husker', priority: 1 }], ['packers', { id: 'packer', priority: 2 }]]);
+  assert.deepEqual([...teamFeeds({ a: profile(HP), b: profile([HP[1]]) })], [['huskers', { id: 'husker', priority: 1 }], ['packers', { id: 'packer', priority: 2, sport: '🏈' }]]);
 });
 
 test('teams: a bad list is refused with a message that names the field, never the value', () => {
@@ -582,6 +583,7 @@ test('teams: a bad list is refused with a message that names the field, never th
     [{ teams: {} }, /teams must be a list/],
     [profile([{ id: 'husker', calendar: url, priority: 1 }]), /teams\[0\]\.calendar/],
     [profile([{ id: 'husker', calendar: 'Huskers', priority: '1' }]), /teams\[0\]\.priority/],
+    [profile([{ id: 'husker', calendar: 'Huskers', priority: 1, sport: 5 }]), /teams\[0\]\.sport/],
     [profile([{ id: 'hawkeye', calendar: 'Hawks', priority: 1 }]), /teams\[0\]\.id must be one of the gameDay keys/],
     [profile([{ id: 'husker', calendar: 'Huskers', priority: 1, url }]), /teams\[0\] must be/],
     [profile(['husker']), /teams\[0\] must be/],

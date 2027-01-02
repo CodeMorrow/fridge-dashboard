@@ -30,6 +30,9 @@ const teams = () => (S.profile.teams || []).filter((t) => S.profile.gameDay && S
 export const games = (events) => gamesByDay(events, teams(), S.profile.gameSchedule);
 export const isGame = (e) => !!e.team && teams().some((t) => t.id === e.team); // shown as its day's tag, not as a line
 export const gameTag =(id) => S.profile.gameDay[id].tag || S.profile.gameDay[id].label; // "Husker game"
+export const sportTag = (sp, k, id) => (sp[k + '|' + id] ? sp[k + '|' + id] + ' ' : '') + gameTag(id); // "🏈 Husker game", on the week and month
+// A month cell is narrow: there the emoji takes the word "game"'s place ("🏈 Husker").
+export const monthTag = (sp, k, id) => (sp[k + '|' + id] ? sportTag(sp, k, id).replace(/ game$/i, '') : gameTag(id));
 // Does this day's cell or card get its teams' colors? Not today on a holiday: the holiday's colors win and only the logo sticker stays.
 export const teamTint = (g, isToday) => g.length > 0 && !(S.season && isToday);
 // A team's logo (server/team-logos/<id>.png); it removes itself when the owner has not added one.

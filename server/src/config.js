@@ -34,7 +34,7 @@ export function parseIcalUrls(s) {
   });
 }
 
-// A display profile's "teams": [{ id, calendar, priority }]. `calendar` is an ICAL_URLS name (case-insensitive); every event in that
+// A display profile's "teams": [{ id, calendar, priority, sport? }]. `calendar` is an ICAL_URLS name (case-insensitive); every event in that
 // feed is one of that team's games. `id` is a gameDay key (its colors; two feeds may share one, e.g. a school's football and
 // basketball); a lower priority number wins a day with two games.
 // Errors name the field, never its value (a URL pasted into the wrong place stays out of logs). Returns the list sorted by priority.
@@ -44,7 +44,8 @@ export function parseTeams(profile, where) {
   if (!Array.isArray(list)) bad(' must be a list');
   const seen = { calendar: new Set(), priority: new Set() };
   list.forEach((t, i) => {
-    if (!t || typeof t !== 'object' || Array.isArray(t) || Object.keys(t).some((k) => !['id', 'calendar', 'priority'].includes(k))) bad(`[${i}] must be { "id", "calendar", "priority" } and nothing else`);
+    if (!t || typeof t !== 'object' || Array.isArray(t) || Object.keys(t).some((k) => !['id', 'calendar', 'priority', 'sport'].includes(k))) bad(`[${i}] must be { "id", "calendar", "priority" }, optionally "sport", and nothing else`);
+    if (t.sport !== undefined && (typeof t.sport !== 'string' || !t.sport || t.sport.length > 8)) bad(`[${i}].sport must be one emoji`);
     if (typeof t.id !== 'string' || !profile.gameDay || !Object.hasOwn(profile.gameDay, t.id)) bad(`[${i}].id must be one of the gameDay keys`);
     if (typeof t.calendar !== 'string' || !/^[^=:/?#]+$/.test(t.calendar.trim())) bad(`[${i}].calendar must be an ICAL_URLS name (the part before "="), not a URL`);
     if (!Number.isFinite(t.priority)) bad(`[${i}].priority must be a number`);
@@ -53,7 +54,7 @@ export function parseTeams(profile, where) {
       seen[k].add(v);
     }
   });
-  return list.map((t) => ({ id: t.id, calendar: t.calendar.trim(), priority: t.priority })).sort((a, b) => a.priority - b.priority);
+  return list.map((t) => ({ id: t.id, calendar: t.calendar.trim(), priority: t.priority, ...(t.sport && { sport: t.sport }) })).sort((a, b) => a.priority - b.priority);
 }
 
 // The frame's theme reads these colors with no fallback (applyTheme): a missing or non-#rrggbb one would throw on every boot.
@@ -71,7 +72,7 @@ export function teamFeeds(displays) {
   for (const [where, p] of Object.entries(displays)) for (const t of (checkColors(p, where), parseTeams(p, where))) {
     const k = t.calendar.toLowerCase();
     if (m.has(k) && m.get(k).id !== t.id) throw new Error(`displays.json "${where}": teams links one calendar to two different teams across displays`);
-    m.set(k, { id: t.id, priority: t.priority });
+    m.set(k, { id: t.id, priority: t.priority, ...(t.sport && { sport: t.sport }) });
   }
   return m;
 }
