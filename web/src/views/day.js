@@ -48,6 +48,17 @@ const hourText = (m) => { const hr = (m / 60) % 24; return (hr % 12 || 12) + (hr
 // box drop the end time, and a very narrow one the whole time (the timeline still shows it).
 const ROW_PX = 26; // .tev b and .mu line-height
 export function fitDay(root) {
+  // a cut all-day title takes whatever the strip has left over
+  const strip = root.querySelector('.adstrip');
+  if (strip) {
+    const chips = [].slice.call(strip.querySelectorAll('.adc')), last = chips[chips.length - 1];
+    chips.forEach((c) => { c.style.maxWidth = ''; });
+    chips.forEach((c) => {
+      const t = c.querySelector('.t'), need = t.scrollWidth - t.clientWidth;
+      const spare = strip.offsetWidth - (last.offsetLeft - strip.offsetLeft + last.offsetWidth);
+      if (need > 0 && spare > 0) c.style.maxWidth = c.offsetWidth + Math.min(need + 1, spare) + 'px';
+    });
+  }
   [].forEach.call(root.querySelectorAll('.tev'), (box) => {
     const row = box.querySelector('.tvi'), title = box.querySelector('b'), time = box.querySelector('.mu'), end = box.querySelector('.end');
     const lines = Math.floor((box.clientHeight - 8 - ROW_PX) / ROW_PX); // 8: the box's padding
