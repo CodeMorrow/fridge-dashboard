@@ -6,7 +6,8 @@ APP=/opt/fridge-dashboard
 SVC=fridge-dashboard
 src="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$(mktemp -d)"
-trap 'rc=$?; [ "$rc" = 0 ] || journalctl -u $SVC -n 50 --no-pager; rm -rf "$work"' EXIT
+done_ok=
+trap '[ -n "$done_ok" ] || journalctl -u $SVC -n 50 --no-pager; rm -rf "$work"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 healthy() { curl -fsS http://127.0.0.1:8080/api/health >/dev/null || fail "not healthy ($1)"; }
 kept() {
@@ -41,4 +42,5 @@ cp -a "$work/good" "$work/nostart"; echo 'process.exit(1);' >> "$work/nostart/se
 ! "$work/nostart/deploy/install-linux.sh" || fail "a broken server deployed"
 healthy rollback; kept rollback
 ! grep -qx 'process.exit(1);' $APP/server/src/config.js || fail "the broken code is still in place"
+done_ok=1
 echo "installer OK"
