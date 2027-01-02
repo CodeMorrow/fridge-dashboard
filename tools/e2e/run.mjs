@@ -574,7 +574,6 @@ try {
     await open('/?now=2026-10-21T07:30:00-05:00&view=night');
     const all = JSON.parse(await ev(`document.fonts.ready.then(() => { const c = document.querySelector('.night .card'), box = (e) => e.getBoundingClientRect(), top = box(document.querySelector('.bottom')).top; return JSON.stringify({ over: Math.round(box(c).bottom - top), card: c.scrollHeight - c.clientHeight, rows: c.querySelectorAll('.nrow .t').length, notes: document.querySelectorAll('.notes > *').length, col: Math.round(box(c.parentNode).bottom - top) }); })`));
     ok('night, every fault at once ' + what + ': the card clears the bottom row', all.over <= 0 && all.card <= 1 && (empty || all.rows >= 1), JSON.stringify(all));
-    if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64'));
     await unpatch();
   }
   // three notes stay one per line, a fourth puts them side by side, apart
@@ -845,6 +844,7 @@ try {
     const wide = await ev(`(() => { const hd = document.querySelector('.hdr'); hd.querySelector('h1').textContent = 'September 2027'; hd.querySelector('.stale').textContent = 'Calendar not loading';
       const c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(); return [hd.scrollWidth - hd.clientWidth, Math.round(c.right - r.right), c.height, hd.querySelector('.stale').getBoundingClientRect().height]; })()`);
     ok('person: the widest Month header (longest month, This month, load warning) keeps the clock on screen, the warning on two lines at most', wide[0] <= 0 && wide[1] <= 0 && wide[3] <= 44, JSON.stringify(wide));
+    if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from((await send('Page.captureScreenshot')).result.data, 'base64'));
     await ev(`document.querySelector('.hdr .who').click()`);
     ok('person: a tap on "John ✕" in Month shows everyone, drops the button, focuses Back', / 3 events/.test(day(await cells())) && (await who()) === null && (await ev(`document.activeElement.textContent.trim() === 'Back'`)), day(await cells()));
     await open('/?view=home&idle=2'); await pickJohn(); await toMonth();
