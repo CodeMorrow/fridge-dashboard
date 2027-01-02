@@ -570,8 +570,11 @@ try {
   // a long note beside a countdown takes two lines rather than being cut
   await patchState((body) => { if (!body.calendar) return; body.attention = ["Can't add or change events here"]; body.headsUp = []; body.countdowns = [{ label: 'Thanksgiving', date: '2026-11-15' }]; });
   await open('/?view=home&now=2026-10-31T10:00:00-05:00');
-  const note = JSON.parse(await ev(`document.fonts.ready.then(() => { const p = document.querySelector('.warnp'), t = p.querySelector('.t'); return JSON.stringify({ chip: !!p.parentNode.querySelector('.chip'), whole: t.scrollWidth <= t.clientWidth && t.scrollHeight <= t.clientHeight + 2, lines: Math.round(t.getBoundingClientRect().height / 22), pill: p.offsetHeight }); })`));
-  ok('home: a long problem note beside a chip is whole, on two lines', note.chip && note.whole && note.lines === 2 && note.pill <= 60, JSON.stringify(note));
+  const note = JSON.parse(await ev(`document.fonts.ready.then(() => { const p = document.querySelector('.warnp'), t = p.querySelector('.t'); return JSON.stringify({ chip: !!p.parentNode.querySelector('.chip'), whole: t.scrollWidth <= t.clientWidth && t.scrollHeight <= t.clientHeight + 2, lines: Math.round(t.getBoundingClientRect().height / 22), inner: t.parentNode.className === 'wi', pill: p.offsetHeight }); })`));
+  ok('home: a long problem note beside a chip is whole, on two lines', note.chip && note.whole && note.lines === 2 && note.inner && note.pill <= 60, JSON.stringify(note));
+  await ev(`document.querySelector('.warnp .t').textContent = 'A note far too long for two lines of this pill '.repeat(4)`);
+  const capped = await ev(`(() => { const t = document.querySelector('.warnp .t'); return [Math.round(t.getBoundingClientRect().height), t.scrollHeight > t.clientHeight + 4]; })()`);
+  ok('home: a note too long for two lines is cut at two', capped[0] === 44 && capped[1], JSON.stringify(capped));
   await unpatch();
 
   // ---------- night layout and idle rules
@@ -879,7 +882,7 @@ try {
 
   // ---------- problems: every note in one red pill on home, listed in a sheet, and all under the date at night
   // 430 px is the narrowest real slot (season picture); the stand-in logo is there because CI has no team logo files
-  const squeeze = `(() => { const s = document.querySelector('.hdr .hs'); s.style.flex = '0 0 430px'; if (!s.querySelector('.glogo')) { const l = document.createElement('span'); l.className = 'glogo hl'; s.insertBefore(l, s.querySelector('.chip')); l.style.flex = 'none'; } const p = s.querySelector('.warnp'), t = p.querySelector('.t'), c = s.querySelector('.chip'), edge = s.getBoundingClientRect().right + 0.5; return { chip: c.textContent, whole: c.scrollWidth <= c.clientWidth && c.getBoundingClientRect().right <= edge, time: c.lastElementChild ? c.lastElementChild.getBoundingClientRect().right <= edge : null, cut: t.scrollHeight > t.clientHeight + 4 || t.scrollWidth > t.clientWidth, pill: Math.round(p.getBoundingClientRect().width), arrow: p.lastElementChild.getBoundingClientRect().right <= p.getBoundingClientRect().right }; })()`;
+  const squeeze = `(() => { const s = document.querySelector('.hdr .hs'); s.style.flex = '0 0 430px'; if (!s.querySelector('.glogo')) { const l = document.createElement('span'); l.className = 'glogo hl'; s.insertBefore(l, s.querySelector('.chip')); l.style.flex = 'none'; } const p = s.querySelector('.warnp'), t = p.querySelector('.t'), c = s.querySelector('.chip'), edge = s.getBoundingClientRect().right + 0.5; return { chip: c.textContent, whole: c.scrollWidth <= c.clientWidth && c.getBoundingClientRect().right <= edge, time: c.lastElementChild ? c.lastElementChild.getBoundingClientRect().right <= edge : null, cut: t.scrollHeight > t.clientHeight + 4 || t.scrollWidth > t.clientWidth, pill: Math.round(p.getBoundingClientRect().width), arrow: p.querySelector('.wi').lastElementChild.getBoundingClientRect().right <= p.getBoundingClientRect().right }; })()`;
   await patchState((body) => { body.attention = ["Can't add or change events here"]; });
   await open('/?view=home');
   let sq = await ev(squeeze);
@@ -975,12 +978,12 @@ try {
   await patchState((body) => { const t = new Date(Date.parse(body.now) - 30 * 36e5).toISOString(); body.stale = Object.assign({}, body.stale, { calendar: true, lists: true }); body.asOf = Object.assign({}, body.asOf, { calendar: t, lists: t }); });
   await open('/?view=home&season=christmas');
   ok('a long note stays inside its header slot, two lines at most, and keeps its "›"', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'), t = p && p.querySelector('.t'); if (!t) return false;
-    const r = p.getBoundingClientRect(), c = p.lastChild.getBoundingClientRect(); return t.getBoundingClientRect().height <= 45 && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && p.lastChild.textContent === '›' && c.right <= r.right; })()`)));
+    const r = p.getBoundingClientRect(), c = p.querySelector('.wi').lastChild.getBoundingClientRect(); return t.getBoundingClientRect().height <= 45 && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && p.querySelector('.wi').lastChild.textContent === '›' && c.right <= r.right; })()`)));
   for (const q of ['groceries', 'groceries&layout=columns', 'todos']) {
     await open('/?view=list&list=' + q);
     ok('list ' + q + ': one long note fits in the pill ("…" if too long) with its "›", the count on one line and the clock in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), p = hd.querySelector('.warnp'), t = p && p.querySelector('.t'); if (!t) return false;
       const r = p.getBoundingClientRect(), c = hd.querySelector('.clock').getBoundingClientRect(), h = hd.getBoundingClientRect(), n = hd.querySelector('h1 + .mu');
-      return /^Calendar and lists out of date/.test(t.textContent) && p.lastChild.textContent === '›' && p.lastChild.getBoundingClientRect().right <= r.right && n.getBoundingClientRect().height < 36 && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && hd.scrollWidth <= hd.clientWidth && c.right <= h.right; })()`)));
+      return /^Calendar and lists out of date/.test(t.textContent) && p.querySelector('.wi').lastChild.textContent === '›' && p.querySelector('.wi').lastChild.getBoundingClientRect().right <= r.right && n.getBoundingClientRect().height < 36 && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && hd.scrollWidth <= hd.clientWidth && c.right <= h.right; })()`)));
   }
   await unpatch();
   await open('/?view=home');
