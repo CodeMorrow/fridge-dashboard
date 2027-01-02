@@ -92,7 +92,7 @@ svg { flex: none; }
 .dinner { border-top: 1px solid var(--ln); padding: 8px 12px; min-height: 64px; box-sizing: border-box; overflow: hidden; } /* a long name must not spill out of the unclipped card */
 .dinner.add { display: block; width: 100%; font-size: 18px; font-weight: 700; color: var(--ac); }
 .day.game .dinner.add { color: var(--tx); } /* a team red on its pink tint is under 4.5:1 */
-.dinner div + div { font-size: 18px; font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word; } /* two lines; the day sheet shows it all */
+.dinner div + div { font-size: 18px; font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word; } /* two lines, more if the card has room (fitCards); the day sheet shows it all */
 .dinner.one div + div { -webkit-line-clamp: 1; } /* a card too full even after fitCards (home.js) */
 .lists { display: flex; flex: none; height: 196px; }
 .lists > * + * { margin-left: 16px; }
@@ -248,6 +248,7 @@ svg { flex: none; }
 .sbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .sheet > * + * { margin-top: 16px; }
 .sheet h2 { margin: 0; font-size: 32px; font-weight: 500; }
+.sheet > h2 { line-height: 42px; max-height: 168px; overflow-y: auto; flex: none; word-break: break-word; } /* a title on its own (not a header row's): a very long one scrolls after four lines, the buttons stay */
 /* the header menu (board 30): a panel under the ☰ button on a lighter backdrop */
 .scrim.anch { display: block; background: rgba(8, 14, 20, .35); }
 .sheet.menu { position: absolute; top: 92px; width: 324px; padding: 20px; border-radius: 24px; }

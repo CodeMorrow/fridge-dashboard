@@ -402,13 +402,13 @@ try {
   await until(async () => (await dinnerOn('2026-10-21')) === 'Chili', 10000, 'card dinner on the server');
   await fetch(base + '/api/dinner/2026-10-21', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ name: '' }) });
   const putDinner = (name) => fetch(base + '/api/dinner/2026-10-22', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-dashboard': '1' }, body: JSON.stringify({ name }) });
-  await putDinner('Chicken noodle soup with grilled cheese sandwiches'); // two lines, cut short: that leaves room for one event
+  await putDinner('Chicken noodle soup with grilled cheese sandwiches'); // long: leaves room for one event, then takes what is left
   let thu;
   try {
     await open('/?view=home');
-    thu = await ev(`document.fonts.ready.then(() => { const c = [...document.querySelectorAll('.day')][1], evs = c.querySelector('.evs'), m = c.querySelector('.moreln'); return { fits: evs.scrollHeight <= evs.clientHeight + 1, more: m.style.display === 'none' ? '' : m.textContent, evs: c.querySelectorAll('.evb').length, two: (() => { const n = c.querySelector('.dinner div + div'), h = n.getBoundingClientRect().height; return h > 35 && h < 50 && n.scrollHeight > n.clientHeight; })() }; })`);
+    thu = await ev(`document.fonts.ready.then(() => { const c = [...document.querySelectorAll('.day')][1], evs = c.querySelector('.evs'), m = c.querySelector('.moreln'); return { fits: evs.scrollHeight <= evs.clientHeight + 1, more: m.style.display === 'none' ? '' : m.textContent, evs: c.querySelectorAll('.evb').length, dinner: (() => { const n = c.querySelector('.dinner div + div'); return { h: n.getBoundingClientRect().height, whole: n.scrollHeight <= n.clientHeight + 1 }; })() }; })`);
   } finally { await putDinner(''); } // later checks expect Thu 22 without a dinner
-  ok('home: a long dinner name takes two lines, cut short, and the events that no longer fit go into "+N more" (Thu 22)', thu.two && thu.fits && thu.evs === 1 && thu.more === '+3 more', JSON.stringify(thu));
+  ok('home: a long dinner name takes two lines or more while there is room, and the events that no longer fit go into "+N more" (Thu 22)', thu.dinner.h > 35 && thu.dinner.whole && thu.fits && thu.evs === 1 && thu.more === '+3 more', JSON.stringify(thu));
   await open('/?view=home');
   const before = await ev(`document.getElementById('stage').className`);
   // focus first, as a real tap does; then wait out the 250 ms grow, or sizes are measured mid-scale
@@ -1228,6 +1228,34 @@ try {
   await open('/?view=month'); await ev(`document.querySelector('.cell[aria-label^="Thursday, October 22"]').click()`); await wait(`document.querySelectorAll('.tev').length === 7`, 'long-title day again'); await sleep(800);
   await ev(`document.querySelector('.tev').click()`); await wait(`!!document.querySelector('.sheet h2')`, 'long sheet'); await sleep(800); await shoot('sheet');
   ok('long text: nothing spills off the event sheet', (await spill()) === '', await spill());
+  // with room to spare, the week card and the all-day strip show more; a huge title never pushes a sheet's buttons away
+  const ROOMY = 'Parent teacher conference and curriculum night in the library';
+  const HUGE = (LONG + ' ').repeat(7);
+  const only = async (title, extra) => { await patchState((body) => {
+    const list = body.calendar ? body.calendar.events : body.events;
+    if (list) list.splice(0, list.length, { id: 'r1', uid: 'r1', title, start: '2026-10-22', end: '2026-10-23', allDay: true, location: '', calendarName: 'Family' });
+    if (body.dinner) extra(body.dinner);
+  }, '*api/*'); };
+  await only(ROOMY, (d) => { for (const k in d.week) delete d.week[k]; d.week['2026-10-23'] = ROOMY; d.tonight = null; });
+  await open('/?view=home'); await sleep(500); await shoot('roomy-home');
+  const roomy = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('.evb .n, .dinner .lab + div')].map((t) => ({ whole: t.scrollHeight <= t.clientHeight + 1, h: t.offsetHeight })))`));
+  ok('long text: a week card with room shows the whole title and dinner name', roomy.length === 2 && roomy.every((t) => t.whole && t.h > 50), JSON.stringify(roomy));
+  await open('/?view=month'); await ev(`document.querySelector('.cell[aria-label^="Thursday, October 22"]').click()`); await wait(`!!document.querySelector('.adc')`, 'roomy all-day'); await sleep(800); await shoot('roomy-day');
+  ok('long text: an all-day title uses the room left in the strip', await ev(`(() => { const t = document.querySelector('.adc .t'); return t.scrollWidth <= t.clientWidth && document.querySelector('.adc').offsetWidth > 420; })()`));
+  await only(ROOMY, (d) => { for (const k in d.week) delete d.week[k]; d.week['2026-10-23'] = 'W'.repeat(80); d.tonight = null; });
+  await open('/?view=home'); await sleep(500);
+  ok('long text: a dinner name that cannot fit is cut with an ellipsis, not mid-line', await ev(`(() => { const t = document.querySelector('.dinner .lab + div'), d = t.parentNode; return d.scrollHeight <= d.clientHeight + 1 && t.scrollHeight > t.clientHeight; })()`));
+  await only(HUGE, () => {});
+  await open('/?view=month'); await ev(`document.querySelector('.cell[aria-label^="Thursday, October 22"]').click()`); await wait(`!!document.querySelector('.adc')`, 'huge all-day');
+  await ev(`document.querySelector('.adc').click()`); await wait(`!!document.querySelector('.sheet h2')`, 'huge sheet');
+  const reach = () => ev(`(() => { const s = document.querySelector('.sheet').getBoundingClientRect(), b = [...document.querySelectorAll('.sheet .act')]; return b.length > 0 && b.every((x) => x.getBoundingClientRect().bottom <= s.bottom) && document.querySelector('.sheet h2').scrollHeight > document.querySelector('.sheet h2').clientHeight; })()`);
+  await sleep(800); await shoot('huge-sheet');
+  ok('long text: a huge title scrolls and the sheet keeps its buttons', await reach());
+  await clickText('Edit', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit event'`, 'edit sheet');
+  ok('the edit sheet keeps its close button at the right edge', await ev(`(() => { const s = document.querySelector('.sheet').getBoundingClientRect(), x = document.querySelector('.sheet h2').parentNode.lastElementChild.getBoundingClientRect(); return s.right - x.right < 40; })()`));
+  await clickText('Cancel', '.sheet .act'); await wait(`!!document.querySelector('.sheet .kv')`, 'back to the event sheet');
+  await clickText('Delete', '.sheet .act'); await wait(`document.querySelector('.sheet h2').textContent.startsWith('Delete')`, 'huge delete question');
+  ok('long text: the delete question keeps its buttons too', await reach());
   await unpatch();
   await open('/?view=list&list=nope');
   ok('a view that cannot be built shows a message, not a blank screen', (await ev(`document.body.textContent.includes('Something went wrong')`)));
