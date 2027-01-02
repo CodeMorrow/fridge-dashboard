@@ -70,7 +70,7 @@ function backupNote() {
   try { age = Date.now() - lstatSync(BACKUP_STAMP).mtimeMs; } catch { return null; }
   return age > 26 * 36e5 ? "The nightly backup didn't run" : null;
 }
-export const attention = () => [gcal && gcal.signedIn() === 'expired' ? "Can't add or change events here" : null, lists.signedOut && lists.signedOut() ? 'Lists may be behind your phone' : null, data.alertsLate() ? 'Weather alerts not loading' : null, backupNote()].filter(Boolean);
+export const attention = () => [gcal && gcal.signedIn() === 'expired' ? "Can't add or change events here" : null, lists.signedOut && lists.signedOut() ? 'Lists may be behind your phone' : null, data.alertsLate() ? 'Weather alerts not loading' : null, dinners.damaged() ? 'Saved dinners were lost' : null, backupNote()].filter(Boolean);
 // A thrown 502 or 503 carries Google's or Todoist's own text (it can quote a calendar id, derived from the secret iCal address): journal only, fixed text to the LAN.
 export const publicError = (err) => { if (err.status !== 502 && err.status !== 503) return err.message; logProblem('upstream', err); return "Google or Todoist didn't answer"; };
 export const resetEvents = () => events && events.reset && events.reset();

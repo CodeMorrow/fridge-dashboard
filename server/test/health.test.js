@@ -62,3 +62,23 @@ test(`attention: a backup stamp over 26 h old puts "The nightly backup didn't ru
     assert.deepEqual(await ask(), ["The nightly backup didn't run"]);
   } finally { await stop(p); rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('attention: a damaged dinners file puts "Saved dinners were lost" on the frame, across a restart, until the kept copy is removed', async () => {
+  const { mkdtempSync, writeFileSync, readdirSync, rmSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'fridge-dinners-')), file = join(dir, 'dinners.json');
+  const get = async (path) => (await (await fetch('http://127.0.0.1:28435/api/' + path)).json()).attention;
+  writeFileSync(file, '{"2026-12-11":');
+  let p = await start(28435, { DINNERS_FILE: file });
+  try {
+    assert.deepEqual(await get('state'), ['Saved dinners were lost']); // the read that finds the damage reports it at once
+    await stop(p);
+    p = await start(28435, { DINNERS_FILE: file });
+    assert.deepEqual(await get('health'), ['Saved dinners were lost']);
+    readdirSync(dir).forEach((n) => rmSync(join(dir, n)));
+    assert.deepEqual(await get('health'), []);
+    rmSync(dir, { recursive: true });
+    assert.deepEqual(await get('health'), []); // no data folder yet
+  } finally { await stop(p); rmSync(dir, { recursive: true, force: true }); }
+});

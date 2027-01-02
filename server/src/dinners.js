@@ -1,6 +1,7 @@
 // Dinners: one small JSON file of { "YYYY-MM-DD": "Tacos" }, written whenever someone sets a dinner on the dashboard.
 import { readFile, open, rename, mkdir } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { readdirSync } from 'node:fs';
+import { dirname, basename } from 'node:path';
 import { logProblem } from './log.js';
 
 const clean = (m) => Object.fromEntries(Object.entries(m && typeof m === 'object' && !Array.isArray(m) ? m : {})
@@ -33,6 +34,10 @@ export function createDinners(file) {
   // one shared read, so a state request and a first save cannot each load and clobber the other
   const load = () => (map ? Promise.resolve(map) : (loading ??= read().then((m) => { map = m; loading = null; return m; }, (e) => { loading = null; throw e; })));
   return {
+    // a damaged file was moved aside: the frame says so until someone removes the kept copy, across restarts
+    damaged() {
+      try { return readdirSync(dirname(file)).some((n) => n.startsWith(basename(file) + '.bad-')); } catch { return false; } // no folder yet: nothing was ever saved
+    },
     async all() { return { ...(await load()) }; },
     // name null/empty clears the day. One write at a time; the file is replaced atomically so a power cut leaves the old or the new one.
     set(date, name) {

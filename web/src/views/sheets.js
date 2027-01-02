@@ -63,6 +63,7 @@ const FIXES = [[/^Offline|out of date ·/i, "The screen shows the last good data
   [/^Can't add or change events/, 'Use the calendar app on your phone for now, and get this looked at.'], // server attention(): Google sign-in expired
   [/^Lists may be behind/, 'Something checked off on one may not show on the other yet. Get this looked at.'], // Todoist refused the token
   [/^Weather alerts not loading/, "A warning could be out and not showing here. Check a weather app. If it's still like this tomorrow, get it looked at."],
+  [/^Saved dinners were lost/, 'The dinner file was damaged. A copy was kept, and the nightly backup has the earlier ones. Get this looked at.'],
   [/^The nightly backup/, 'Nothing is lost, but get this looked at.']];
 
 // One red pill for whatever is wrong: the note itself when there is one, a count when there are more; a tap lists them with what to do.
