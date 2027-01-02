@@ -695,3 +695,23 @@ test('home check-off: a refused save on a row the server snapshot does not have 
   await checkOff('groceries', 'z', 10);
   assert.equal(find('z').checked, false);
 });
+
+test('home check-off: re-checked on the list screen during the wait, it is sent once and Undo leaves it checked', async () => {
+  const p = checkOff('groceries', 'a', 40);
+  await setChecked('groceries', 'a', false);
+  await setChecked('groceries', 'a', true);
+  await p;
+  assert.deepEqual(log.filter((l) => !/^GET/.test(l)), ['POST /a/uncheck', 'POST /a/check']);
+  const q = checkOff('groceries', 'b', 40);
+  await setChecked('groceries', 'b', true);
+  lastToast().kids[1].on.click(); // Undo, too late for this one
+  await q;
+  assert.equal(find('b').checked, true);
+});
+
+test('home check-off: the delayed send does not redraw at once', async () => {
+  const p = checkOff('groceries', 'a', 10), seen = [];
+  subscribe((why) => { seen.push(why); });
+  await p;
+  assert.ok(seen.length && !seen.includes('local'), seen.join());
+});

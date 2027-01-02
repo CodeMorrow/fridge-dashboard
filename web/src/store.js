@@ -172,13 +172,13 @@ export async function addItem(list, content, sectionId, due) {
   emit('bg'); // the reply lands at any moment, maybe under a finger: a redraw then would take away the row being touched
 }
 
-async function change(list, id, patch, call) {
+async function change(list, id, patch, call, why = 'local') {
   const it = findOrGone(list, id, 'save that change');
   if (!it) return null;
   const last = Object.keys(patch).map((k) => newest(it.id, k));
   const old = {};
   for (const k in patch) { old[k] = it[k]; it[k] = patch[k]; }
-  emit('local');
+  emit(why);
   const prev = it.chain || it.pending || Promise.resolve();
   const task = prev.catch(() => {}).then(() => (it.removed || isTemp(it) ? null : write(() => call(it.id)))); // a failed add leaves a temp id: nothing to send
   it.chain = task.catch(() => {});
@@ -205,8 +205,8 @@ async function change(list, id, patch, call) {
 }
 const url = (l, id, tail) => '/api/lists/' + l + '/items/' + id + (tail || '');
 
-export async function setChecked(l, id, checked) {
-  const r = await change(l, id, { checked }, (i) => req('POST', url(l, i, checked ? '/check' : '/uncheck')));
+export async function setChecked(l, id, checked, why) {
+  const r = await change(l, id, { checked }, (i) => req('POST', url(l, i, checked ? '/check' : '/uncheck')), why);
   const it = find(l, id);
   if (r && it && checked && r.checked === false) { // a repeating task: Todoist rescheduled it instead of completing it
     it.checked = false;
@@ -299,13 +299,14 @@ export function checkOff(list, id, ms = UNDO_MS) {
   if (!it) return Promise.resolve();
   it.checked = true;
   emit('local');
-  const uncheck = () => { const cur = find(list, id); if (cur) cur.checked = false; };
+  const last = newest(it.id, 'checked'); // a check or uncheck on the list screen during the wait takes over
+  const uncheck = () => { const cur = find(list, id); if (cur && last()) cur.checked = false; };
   return undoable('Checked off \u201c' + it.content + '\u201d', ms, async (release) => {
     release(); // write() takes its own hold
     const cur = find(list, id);
-    if (!cur || !cur.checked) return; // unchecked on the list screen, or deleted, during the wait
+    if (!cur || !last()) return; // taken over, or deleted, during the wait
     cur.checked = false; // so a refused save rolls back to unchecked
-    await setChecked(list, id, true);
+    await setChecked(list, id, true, 'bg'); // it looks no different: never redraw under a finger
   }, uncheck);
 }
 
