@@ -134,6 +134,9 @@ export function fitCards(root) {
       more.textContent = '+' + more.dataset.n + ' more';
       more.style.display = '';
     }
+    // only game tags left and "+N more" still under the dinner strip: that card's dinner name goes back to one line
+    const dinner = evs.parentNode.querySelector('.dinner');
+    if (dinner && evs.scrollHeight > evs.clientHeight + 1) dinner.classList.add('one');
   });
 }
 
