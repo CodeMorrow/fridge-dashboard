@@ -61,11 +61,11 @@ svg { flex: none; }
 .hd.today { background: var(--ac); color: var(--on); }
 /* today stands out (board WeekSpotlight): it rises 16px into the room above the week, so the other days keep their height, with a 3px border and a shadow */
 .day.today { margin-top: -16px; border: 3px solid var(--ac); box-shadow: 0 10px 22px rgba(0, 0, 0, .25); }
-.day.today .hd { padding-top: 10px; } /* 3px border: 2px less padding than the 1px cards */
-.day.today .hd, .day.gold .hd { border-radius: 16px 16px 0 0; } /* under the 17px inner curve of a 3px border, so no light fringe shows in the corners */
+/* the header overlaps the 3px border by 1px: edges that only touch leave a pale hairline on the scaled frame. padding-top: 3 - 1 + 11 = 13px, as on the 1px cards */
+.day.today .hd, .day.gold .hd { margin: -1px -1px 0; width: calc(100% + 2px); padding-top: 11px; border-radius: 18px 18px 0 0; }
 .day.gold { background: #FFF9EA; border: 3px solid #C9971F; }
 .t-dark .day.gold { background: #2A2414; }
-.day.gold .hd { padding-top: 10px; background: #F3D999; color: #3D2B00; } /* 3px border: 2px less padding than the 1px cards */
+.day.gold .hd { background: #F3D999; color: #3D2B00; border: solid #C9971F; border-width: 1px 1px 0; padding-top: 10px; } /* its own 1px of gold, so the overlap does not thin the outline */
 .day.gold .dinner.add, .day.gold .moreln { color: var(--tx); } /* a team accent on the gold card can be under 4.5:1 */
 .spark { position: absolute; right: -12px; top: -22px; z-index: 2; pointer-events: none; } /* right corner: team logos sit on the left */
 .spark svg { width: 40px; height: 40px; }
@@ -154,7 +154,7 @@ svg { flex: none; }
 /* game days: theme.js gameStyle() sets --gc/--gs/--gon (first team) and --gc2/--gs2 (second team, or the first again) inline,
    so one rule draws both a solid tint and a two-team diagonal split */
 .day.game, .cell.game { border: 2px solid transparent; background: linear-gradient(135deg, var(--gs) 50%, var(--gs2) 50%) padding-box, linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) border-box; }
-.day.today.game { border-width: 3px; } .day.today.game .hd { padding-top: 10px; } /* width only: the team gradient above still paints it */
+.day.today.game { border-width: 3px; } /* width only: the team gradient above still paints it */
 .cell.game { padding: 7px; }
 .hd.game { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%); color: var(--gon); }
 /* only Today's header is solid: another game day's header stays neutral with a team stripe on top (the tinted card and the sticker say "game"),
@@ -162,6 +162,7 @@ svg { flex: none; }
 .hd.game:not(.today) { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) top / 100% 8px no-repeat, var(--alt); color: var(--tx); }
 /* dark theme: white text would sit on the yellow half, so the split header keeps its neutral color with a split stripe on top */
 .t-dark .hd.split { background: linear-gradient(135deg, var(--gc) 50%, var(--gc2) 50%) top / 100% 8px no-repeat, var(--alt); color: var(--tx); padding-top: 11px; } /* 11px like every game header; the text still clears the 8px stripe */
+.t-dark .day.today .hd.split { margin: 0; width: 100%; padding-top: 10px; border-radius: 16px 16px 0 0; } /* neutral header: overlapping would cover the team border */
 .glogo { object-fit: contain; flex: none; }
 .glogo.hl { width: 44px; height: 44px; }
 /* die-cut team sticker over a day card's top-left corner; the disc is a gradient, not border-radius, which would clip a square logo's corners */
