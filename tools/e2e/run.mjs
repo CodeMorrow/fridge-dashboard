@@ -567,6 +567,11 @@ try {
   ok('night watch: a red chip, no banner', await ev(`!!document.querySelector('.night .wxn .chip.wx') && !document.querySelector('.wxb')`));
   await unpatch();
 
+  await patchState((body) => { body.attention = ['Weather alerts not loading']; });
+  await open('/?now=2026-10-21T07:30:00-05:00&view=night');
+  ok('night: the weather-alert note says to check a weather app', (await ev(`[...document.querySelectorAll('.notes .stale')].map((x) => x.textContent).join()`)) === 'Weather alerts not loading \u00b7 check a weather app');
+  await unpatch();
+
   // ---------- night layout and idle rules
   await open('/?now=2026-10-21T21:42:00-05:00');
   ok('evening boots into the dark, dimmed night layout', (await ev(`document.getElementById('stage').className`)) === 't-dark dim' &&(await ev(`!!document.querySelector('.bigclock')`)));
