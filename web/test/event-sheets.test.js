@@ -71,16 +71,18 @@ test('eventForm: "All day" on a timed event keeps every day it covers; ending at
   N.tapAt = 0; N.render = () => {};
   let sent;
   globalThis.fetch = async (u, init = {}) => { if (init.method === 'PATCH') sent = JSON.parse(init.body); return new Response(JSON.stringify({ now: new Date().toISOString(), lists: {}, calendar: { events: [] } })); };
-  const save = (start, end) => {
+  const save = (start, end, allDay = false, taps = 1) => {
     let sheet;
     document.getElementById = () => ({ appendChild: (e) => { sheet = e; } });
     N.sheetEl = null;
-    eventForm('2026-10-23', { title: 'Trip', calendarName: 'Family', uid: 'u', rid: null, allDay: false, start, end }, null, () => {}, () => {});
+    eventForm('2026-10-23', { title: 'Trip', calendarName: 'Family', uid: 'u', rid: null, allDay, start, end }, null, () => {}, () => {});
     const tap = (t) => find(sheet, (e) => e.on && e.on.click && e.textContent === t).on.click();
-    tap('All day'); tap('Save');
+    for (let i = 0; i < taps; i++) tap('All day');
+    tap('Save');
     return [sent.start, sent.end];
   };
   assert.deepEqual(save('2026-10-23T17:00:00-05:00', '2026-10-25T11:00:00-05:00'), ['2026-10-23', '2026-10-26']);
   assert.deepEqual(save('2026-10-23T22:00:00-05:00', '2026-10-24T00:00:00-05:00'), ['2026-10-23', '2026-10-24']);
+  assert.deepEqual(save('2026-10-23', '2026-10-26', true, 2), ['2026-10-23', '2026-10-26']); // already all-day: off and on keeps its days
   document.createElement = make;
 });
