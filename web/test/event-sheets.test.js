@@ -84,5 +84,7 @@ test('eventForm: "All day" on a timed event keeps every day it covers; ending at
   assert.deepEqual(save('2026-10-23T17:00:00-05:00', '2026-10-25T11:00:00-05:00'), ['2026-10-23', '2026-10-26']);
   assert.deepEqual(save('2026-10-23T22:00:00-05:00', '2026-10-24T00:00:00-05:00'), ['2026-10-23', '2026-10-24']);
   assert.deepEqual(save('2026-10-23', '2026-10-26', true, 2), ['2026-10-23', '2026-10-26']); // already all-day: off and on keeps its days
+  // off: the timed event still ends on the last day
+  assert.deepEqual(save('2026-10-23', '2026-10-26', true), ['2026-10-23T14:00:00.000Z', '2026-10-25T15:00:00.000Z']);
   document.createElement = make;
 });
