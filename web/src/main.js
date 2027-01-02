@@ -166,7 +166,7 @@ function onChange(kind) {
 }
 
 async function boot() {
-  try { await init(Q.get('display') || 'fridge', Q.get('now')); } catch (e) { fatal('Starting up… this can take a few minutes.', 10000); return; }
+  try { await init(Q.get('display') || 'fridge', Q.get('now')); } catch (e) { report('init failed', e); fatal('Starting up… this can take a few minutes.', 10000); return; }
   try {
     S.game = gameToday();
     S.season = seasonToday();

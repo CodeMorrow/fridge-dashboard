@@ -2,6 +2,7 @@
 // token and access token are credentials: never log them or put them in an error.
 import { FETCH_MS } from '../http-util.js';
 import { apiError } from './todoist.js';
+import { logProblem, logOk } from '../log.js';
 
 export function createGcal({ clientId, clientSecret, refreshToken, base = 'https://www.googleapis.com/calendar/v3', tokenUrl = 'https://oauth2.googleapis.com/token', fetchFn = fetch }) {
   let token = null, until = 0, signedIn = 'unknown', pending = null; // signedIn: 'ok' | 'expired' (Google refused the sign-in) | 'unknown'
@@ -44,7 +45,7 @@ export function createGcal({ clientId, clientSecret, refreshToken, base = 'https
   return {
     signedIn: () => signedIn,
     // Edits are rare, so a dead refresh token would otherwise go unseen for weeks: index.js asks for a fresh token every few hours.
-    check: () => { token = null; return accessToken().then(() => {}, () => {}); },
+    check: () => { token = null; return accessToken().then(() => logOk('google sign-in'), (e) => logProblem('google sign-in', e)); },
     // every event with this iCal UID: a series' master and its edited instances, or one event
     byUid: async (calId, uid) => (await call('GET', cal(calId) + '?iCalUID=' + encodeURIComponent(uid))).items || [],
     // one instance of a series by the start it was first given (RFC 3339, or a date for an all-day series)
