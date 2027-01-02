@@ -140,6 +140,12 @@ export function fitCards(root) {
   });
 }
 
+// A checked row leaves at once and the next slides under the finger: a double tap must not check that one off too (and make the first
+// final, since a second check-off ends the first's Undo).
+const DOUBLE_MS = 500;
+let checkedAt = 0;
+const tapCheck = (list, id) => { if (Date.now() - checkedAt < DOUBLE_MS) return; checkedAt = Date.now(); checkOff(list, id); };
+
 function listCard(list, title) {
   const todos = list === 'todos', first = todos ? dated() : [];
   const open = first.concat(sortedOpen(list).filter((i) => first.indexOf(i) < 0));
@@ -150,7 +156,7 @@ function listCard(list, title) {
       const row = [box(false), h('span', { class: 'txt' }, it.content)];
       const tag = todos && dueLabel(it.due);
       // the wrapping span: Chrome 61 can't lay out a button's children with flex
-      return h('button', { class: 'btn', type: 'button', onclick: () => checkOff(list, it.id) },
+      return h('button', { class: 'btn', type: 'button', onclick: () => tapCheck(list, it.id) },
         todos ? h('span', { class: 'row' }, row, tag && h('span', { class: 'duetag' + (tag[1] ? ' now' : '') }, tag[0])) : row);
     })));
 }

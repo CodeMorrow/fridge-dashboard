@@ -101,7 +101,8 @@ try {
   await open('/?view=home&theme=dark');
   ok('home: dark theme uses the lighter stripe shades', (await stripe()).startsWith('Dentist none,Soccer practice rgb(181, 150, 255)'), await stripe());
   await open('/?view=home');
-  await ev(`document.querySelector('.lcard .mini button').click()`);
+  await ev(`document.querySelector('.lcard .mini button').click(); document.querySelector('.lcard .mini button').click()`); // a double tap: the second lands on the row that slid up
+  ok('home: a double tap checks off only the row that was tapped', (await ev(`/Checked off .Milk/.test((document.querySelector('.toast.undo') || {}).textContent || '')`)));
   ok('home: tapping Milk offers Undo and sends nothing yet', (await ev(`/Checked off .Milk/.test((document.querySelector('.toast.undo') || {}).textContent || '')`)) && (await byName('Milk')).checked === false);
   await until(async () => (await byName('Milk')).checked, 10000, 'Milk checked on server');
   ok('home: tapping Milk checks it on the server', (await byName('Milk')).checked === true);
