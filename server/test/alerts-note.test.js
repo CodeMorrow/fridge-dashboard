@@ -16,7 +16,7 @@ test('a weather-alert feed that never answers puts a note on the frame after 15 
     const first = await health();
     assert.deepEqual([first.upstream.alerts, first.attention], ['down', []]);
     t.mock.timers.tick(15 * 60_000 + 1);
-    assert.deepEqual(attention(), ['Weather alerts not loading, check a weather app']);
+    assert.deepEqual(attention(), ['Weather alerts not loading']);
     answers = true;
     const back = await health();
     assert.deepEqual([back.upstream.alerts, back.attention], ['ok', []]);

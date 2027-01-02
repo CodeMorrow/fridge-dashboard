@@ -895,6 +895,11 @@ try {
   ok('problems: two notes make one "2 problems ›" pill in the home header, inside its slot', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'); if (!p) return false; const r = p.getBoundingClientRect(); return p.textContent === '2 problems›' && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && r.height >= 55.5 && !document.querySelector('.hdr .stale'); })()`)));
   await ev(`document.querySelector('.hdr .warnp').click()`); await wait(`!!document.querySelector('.sheet .prob')`, 'problems sheet');
   ok('problems: the pill opens a sheet with each note and what to do', (await ev(`(() => { const r = [...document.querySelectorAll('.sheet .prob')]; return document.querySelector('.sheet h2').textContent === '2 things need fixing' && r.length === 2 && /calendar app on your phone/.test(r[0].textContent) && /get this looked at/.test(r[1].textContent); })()`)));
+  await patchState((body) => { body.attention = ['Weather alerts not loading']; });
+  await open('/?view=home');
+  await ev(`document.querySelector('.hdr .warnp').click()`); await wait(`!!document.querySelector('.sheet .prob')`, 'problems sheet');
+  ok('problems: the weather-alerts note says what to do', /Check a weather app\./.test(await ev(`document.querySelector('.sheet .prob').textContent`)));
+  await patchState((body) => { body.attention = ["Can't add or change events here", "The nightly backup didn't run"]; });
   await open('/?view=night&theme=dark');
   ok('problems: night shows every note under the date', (await ev(`[...document.querySelectorAll('.notes .stale')].map((x) => x.textContent).join('|')`)) === "Can't add or change events here|The nightly backup didn't run");
   await unpatch();
