@@ -161,7 +161,10 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
         row('Starts', [d.allDay ? h('span', { style: 'width:262px;text-align:center;font-size:22px;font-weight:600' }, '–')
           : step(clock(d.s), 150, '−', '+', 'Start earlier', 'Start later', () => moveStart(-15), () => moveStart(15)),
         h('div', { class: 'grow' }),
-        chip(d.allDay, 'All day', set(() => { d.allDay = !d.allDay; }))]),
+        chip(d.allDay, 'All day', set(() => {
+          d.allDay = !d.allDay;
+          if (d.allDay && !(ev && ev.allDay)) d.len = Math.max(1, Math.ceil(d.e / 1440)); // a timed Fri to Sun keeps all its days
+        }))]),
         !d.allDay && row('Ends', step(clock(d.e), 150, '−', '+', 'End earlier', 'End later', () => { d.e = Math.max(d.s + 15, d.e - 15); }, () => { d.e += 15; }))),
       h('div', { class: 'hs', style: 'margin-top:16px' },
         ev && h('button', { class: 'btn act dng quiet', type: 'button', onclick: () => confirmDelete(ev, done, () => again(d), arrays) }, ico('trash', 26, 2), 'Delete'),
