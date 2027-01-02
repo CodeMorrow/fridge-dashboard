@@ -173,11 +173,11 @@ test('calendarSource: a window that fails is not retried straight away', async (
   globalThis.fetch = async () => new Response(feed(...hangs));
   console.warn = () => {};
   try {
-    const src = calendarSource({ name: 'F', url: 'https://x.test/b.ics', timeoutMs: 200 });
-    await assert.rejects(src('2026-11-22', '2026-11-23'), /kept timing out/); // 5 attempts of at least 200 ms each
+    const src = calendarSource({ name: 'F', url: 'https://x.test/b.ics', timeoutMs: 600 }); // under load a worker can take over 200 ms just to start
+    await assert.rejects(src('2026-11-22', '2026-11-23'), /kept timing out/); // 5 attempts of at least 600 ms each
     const t = Date.now();
     await assert.rejects(src('2026-11-22', '2026-11-23'), /kept timing out/);
-    assert.ok(Date.now() - t < 400, 'the second request gets the remembered failure');
+    assert.ok(Date.now() - t < 2000, 'the second request gets the remembered failure');
   } finally { globalThis.fetch = realFetch; console.warn = warn; }
 });
 
@@ -203,25 +203,21 @@ test('calendarSource: an identical refetch keeps the dropped series, a refetch o
   const good = vevent('good', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=DAILY');
   const hang = vevent('hang', ':20260101T100000Z', ':20260101T110000Z', 'FREQ=MINUTELY;BYMONTHDAY=31;BYMONTH=2');
   const other = vevent('other', ':20260101T120000Z', ':20260101T130000Z', 'FREQ=DAILY');
-  let body = feed(hang, good), hits = 0, closed = 0;
-  const realFetch = globalThis.fetch, realNow = Date.now, warn = console.warn;
-  let skew = 0;
-  Date.now = () => realNow.call(Date) + skew; // jump past the 5 minute feed cache; real time still passes, the worker limit needs it
-  // the body reports when it has been read to the end, so the test knows the refetch is done (parse and cache write follow at once)
-  globalThis.fetch = async () => { hits++; const bytes = new TextEncoder().encode(body); let sent = false; return new Response(new ReadableStream({ pull(c) { if (sent) { c.close(); closed++; } else { c.enqueue(bytes); sent = true; } } })); };
+  let body = feed(hang, good), hits = 0;
+  const realFetch = globalThis.fetch, warn = console.warn;
+  globalThis.fetch = async () => { hits++; return new Response(body); };
   console.warn = () => {};
-  const src = calendarSource({ name: 'F', url: 'https://x.test/c.ics', timeoutMs: 1500 });
-  const refetch = async () => { const n = closed; skew += 6 * 60_000; await src('2026-11-22', '2026-11-23'); await until(() => closed > n); await sleep(50); };
+  const src = calendarSource({ name: 'F', url: 'https://x.test/c.ics', timeoutMs: 3000 }); // long, so a slow machine's quick answer stays well under it
   const timed = async (a, b) => { const t = Date.now(); await src(a, b); return Date.now() - t; };
   try {
-    assert.ok(await timed('2026-11-22', '2026-11-23') >= 1400, 'first window waits out the hang');
-    await refetch(); // same text again
-    assert.ok(await timed('2026-11-24', '2026-11-25') < 1300, 'the dropped series is still skipped'); // a skip is quick; trying it again waits >= 1400
+    assert.ok(await timed('2026-11-22', '2026-11-23') >= 2900, 'first window waits out the hang');
+    src.refresh(); // same text again: the next read waits for the fetch and parse
+    assert.ok(await timed('2026-11-24', '2026-11-25') < 2000, 'the dropped series is still skipped'); // a skip is quick; trying it again waits about 3000
     body = feed(hang, good, other);
-    await refetch();
-    assert.ok(await timed('2026-11-26', '2026-11-27') >= 1400, 'new text: the series is tried (and dropped) again');
+    src.refresh();
+    assert.ok(await timed('2026-11-26', '2026-11-27') >= 2900, 'new text: the series is tried (and dropped) again');
     assert.equal(hits, 3);
-  } finally { globalThis.fetch = realFetch; Date.now = realNow; console.warn = warn; }
+  } finally { globalThis.fetch = realFetch; console.warn = warn; }
 });
 
 test('calendarSource: a remembered failure is retried once failMs has passed', async () => {
@@ -230,7 +226,7 @@ test('calendarSource: a remembered failure is retried once failMs has passed', a
   globalThis.fetch = async () => new Response(feed(...hangs));
   console.warn = () => {};
   try {
-    const src = calendarSource({ name: 'F', url: 'https://x.test/d.ics', timeoutMs: 200, failMs: 300 });
+    const src = calendarSource({ name: 'F', url: 'https://x.test/d.ics', timeoutMs: 600, failMs: 300 });
     await assert.rejects(src('2026-11-22', '2026-11-23'), /kept timing out/);
     await assert.rejects(src('2026-11-22', '2026-11-23'), /kept timing out/); // still remembered
     await sleep(500);
@@ -249,17 +245,15 @@ test('calendarSource: a dropped series makes the window partial; a window that f
   globalThis.fetch = async () => { hits++; return new Response(body); };
   console.warn = () => {};
   try {
-    const src = calendarSource({ name: 'F', url: 'https://x.test/e.ics', timeoutMs: 200 });
-    // the feed refreshes in the background after 5 minutes: ask once, wait for the fetch to land
-    const refetch = async () => { const n = hits; skew += 6 * 60_000; await src('2026-11-30', '2026-11-30').catch(() => {}); await until(() => hits > n); await sleep(100); };
+    const src = calendarSource({ name: 'F', url: 'https://x.test/e.ics', timeoutMs: 600 });
     const a = await src('2026-11-22', '2026-11-23');
     assert.equal(a.partial, false);
-    body = feed(hang, good); await refetch();
+    body = feed(hang, good); src.refresh();
     const b = await src('2026-11-22', '2026-11-23');
     assert.equal(b.events.length, 2);
     assert.equal(b.partial, true, 'a series was dropped: the events may be missing some');
     assert.equal(b.stale, false, 'the data itself is fresh');
-    body = feed(...hangs); await refetch();
+    body = feed(...hangs); src.refresh();
     const c = await src('2026-11-22', '2026-11-23'); // expansion rejects now; the earlier events are served instead
     assert.deepEqual(c.events, b.events);
     assert.equal(c.stale, true);

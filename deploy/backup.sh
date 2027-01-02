@@ -32,7 +32,10 @@ out="$BACKUP_DIR/fridge-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
 tmp="$out.partial"; trap 'rm -f "$tmp"' EXIT   # a failed run never leaves a half archive that looks real
 say "backing up ${files[*]} to $out"
 tar -czf "$tmp" -C "$APP_DIR" "${files[@]}"
-tar -tzf "$tmp" >/dev/null || die "the new archive does not read back"
+listing=$(tar -tvzf "$tmp") || die "the new archive does not read back"
+# restore.sh refuses a whole archive over one link or special file: fail now, while the older good ones are still here.
+bad=$(grep -v '^[-d]' <<<"$listing" | head -n 3 || true)
+[ -z "$bad" ] || die "links or special files cannot be restored; remove them and run again: $bad"
 mv "$tmp" "$out"
 
 # Names sort by date, so everything past the newest KEEP is old. Only our own pattern is touched.

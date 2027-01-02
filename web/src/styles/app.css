@@ -299,7 +299,7 @@ svg { flex: none; }
 .prob .dot { margin-top: 10px; margin-right: 14px; }
 .prob .mu { font-size: 18px; }
 .notes .stale { display: block; font-size: 20px; margin-top: 4px; white-space: normal; } /* night: every note under the date */
-.screen.old > :not(.hdr) { opacity: .3; } /* data over 6 h old (shared.js oldNote): the data fades (home keeps its header and clock) and one message says since when */
+.screen.old > :not(.hdr):not(.kbonly) { opacity: .3; } /* data over 6 h old (shared.js oldNote): the data fades (home keeps its header and clock) and one message says since when */
 .screen.old > .oldmsg { opacity: 1; position: absolute; left: 240px; right: 240px; top: 260px; z-index: 4; pointer-events: none; padding: 28px 32px; border-radius: 24px; background: var(--sf); border: 3px solid var(--dg); text-align: center; font-size: 22px; color: var(--mu); }
 .screen.wold .icp { opacity: .35; } /* only the weather is over 6 h old (shared.js weatherOld): just the temperatures fade */
 .oldmsg b { display: block; font-size: 32px; font-weight: 700; color: var(--dg); margin-bottom: 8px; }
@@ -369,6 +369,9 @@ svg { flex: none; }
 .adc.pp .adi::before { background: var(--pc); }
 .adc.pm .adi::before { width: var(--sw); border-radius: 2px; background: var(--st) no-repeat; } /* one bar per person, as on the month chips */
 .btn:focus { outline: none; } /* Chrome 61 (the frame) rings a tapped button with its own orange square */
+.kbonly { position: absolute; top: 8px; right: 8px; z-index: 1; opacity: 0; pointer-events: none; }
+.kbonly:focus { opacity: 1; }
+.screen > .kbonly + * { margin-top: 0; } /* it takes no room */
 .btn:focus-visible { outline: 3px solid var(--ac); outline-offset: 2px; } /* a plugged-in keyboard or switch shows where it is; old Chrome skips the rule */
 .pickgrid { display: grid; grid-template-columns: repeat(7, 1fr); grid-gap: 6px; } /* grid-gap: Chrome 61 has no plain gap on grids */
 .pickgrid .btn { display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 14px; font-size: 22px; background: var(--alt); }

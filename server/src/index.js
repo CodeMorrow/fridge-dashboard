@@ -3,7 +3,7 @@ import { countdownsFor } from './holidays.js';
 import { createDinners, recentDinners } from './dinners.js';
 import { logProblem } from './log.js';
 import { readFile } from 'node:fs/promises';
-import { statSync, existsSync, realpathSync, rmSync } from 'node:fs';
+import { statSync, lstatSync, existsSync, realpathSync, rmSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, normalize, extname, sep } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -64,9 +64,10 @@ if (gcal) { gcal.check(); setInterval(gcal.check, 6 * 36e5).unref(); }
 // deploy/backup.sh touches this after every good nightly run (03:30); older than 26 h means last night's run failed or never ran.
 // shortcut: no stamp at all (fresh install, laptop, tests) shows nothing, so a backup timer that never once ran stays silent; add a "never ran" check if that ever happens.
 const BACKUP_STAMP = process.env.BACKUP_STAMP || (process.env.NODE_ENV === 'test' ? '' : here('../data/last-backup'));
+// lstat: a link at the stamp (which fails the backup) must age, not follow its target.
 function backupNote() {
   let age;
-  try { age = Date.now() - statSync(BACKUP_STAMP).mtimeMs; } catch { return null; }
+  try { age = Date.now() - lstatSync(BACKUP_STAMP).mtimeMs; } catch { return null; }
   return age > 26 * 36e5 ? "The nightly backup didn't run" : null;
 }
 export const attention = () => [gcal && gcal.signedIn() === 'expired' ? "Can't add or change events here" : null, lists.signedOut && lists.signedOut() ? 'Lists may be behind your phone' : null, data.alertsLate() ? 'Weather alerts not loading, check a weather app' : null, backupNote()].filter(Boolean);
@@ -255,7 +256,7 @@ export function logoType(b) {
 }
 async function sendLogo(res, id) {
   let body;
-  try { body = await readFile(join(LOGOS, id + '.png')); } catch { return sendJson(res, 404, { error: 'not found' }); }
+  try { body = await readFile(join(LOGOS, id + '.png')); } catch { res.writeHead(404, { 'cache-control': 'max-age=3600' }); return res.end(); } // cached like a found one: redraws must not re-ask
   res.writeHead(200, { 'content-type': logoType(body), 'cache-control': 'max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': 'sandbox' });
   res.end(body);
 }

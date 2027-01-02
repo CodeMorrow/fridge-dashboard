@@ -72,6 +72,7 @@ export function night() {
   const td = daily.find((x) => x.date === today) || {}, week = daily.filter((x) => x.date > today).slice(0, 3);
   const old = oldNote();
   return h('div', { class: 'screen' + (old ? ' old' : ''), style: 'padding:28px 36px', onclick: () => go('home') },
+    h('button', { class: 'btn pill kbonly', type: 'button' }, 'Back to Home'), // for a keyboard or switch: its click reaches the screen's
     h('div', { class: 'night' },
       h('div', { class: 'grow vs', style: '--g:16px' },
         h('div', { class: 'none', style: 'position:relative' },

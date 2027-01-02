@@ -63,3 +63,30 @@ test('eventForm under the person filter: "Who" starts on the pick; only a save t
   assert.deepEqual([N.who, drawn], [null, null]);
   document.createElement = make;
 });
+
+test('eventForm: "All day" on a timed event keeps every day it covers; ending at midnight adds none', () => {
+  const make = document.createElement, find = (e, f) => (f(e) ? e : (e.kids || []).map((k) => find(k, f)).filter(Boolean)[0]);
+  document.createElement = () => Object.assign(make(), { classList: { add() {} }, querySelector: () => null, focus() {}, replaceChild(a) { this.kids = [a]; } });
+  S.profile = { people: [{ calendar: 'Family', light: '#000', dark: '#fff' }] };
+  N.tapAt = 0; N.render = () => {};
+  let sent, ends;
+  globalThis.fetch = async (u, init = {}) => { if (init.method === 'PATCH') sent = JSON.parse(init.body); return new Response(JSON.stringify({ now: new Date().toISOString(), lists: {}, calendar: { events: [] } })); };
+  const save = (start, end, allDay = false, taps = 1) => {
+    let sheet;
+    document.getElementById = () => ({ appendChild: (e) => { sheet = e; } });
+    N.sheetEl = null;
+    eventForm('2026-10-23', { title: 'Trip', calendarName: 'Family', uid: 'u', rid: null, allDay, start, end }, null, () => {}, () => {});
+    const tap = (t) => find(sheet, (e) => e.on && e.on.click && e.textContent === t).on.click();
+    for (let i = 0; i < taps; i++) tap('All day');
+    ends = !!find(sheet, (e) => e.textContent === '10:00 AM Oct 25');
+    tap('Save');
+    return [sent.start, sent.end];
+  };
+  assert.deepEqual(save('2026-10-23T17:00:00-05:00', '2026-10-25T11:00:00-05:00'), ['2026-10-23', '2026-10-26']);
+  assert.deepEqual(save('2026-10-23T22:00:00-05:00', '2026-10-24T00:00:00-05:00'), ['2026-10-23', '2026-10-24']);
+  assert.deepEqual(save('2026-10-23', '2026-10-26', true, 2), ['2026-10-23', '2026-10-26']); // already all-day: off and on keeps its days
+  // off: the timed event still ends on the last day
+  assert.deepEqual(save('2026-10-23', '2026-10-26', true), ['2026-10-23T14:00:00.000Z', '2026-10-25T15:00:00.000Z']);
+  assert.ok(ends, '"Ends" names the last day');
+  document.createElement = make;
+});

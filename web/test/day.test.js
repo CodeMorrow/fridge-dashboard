@@ -1,4 +1,5 @@
 import './dom-stub.js';
+import { loadCalendar } from '../src/views/shared.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dayLayout } from '../src/views/day.js';
@@ -36,4 +37,18 @@ test('dayLayout: a short event in the last hour is drawn upward, inside the scal
   assert.equal(r.h1, 1320);
   r.boxes.forEach((x) => { assert.ok(x.top >= r.h0 && x.v <= r.h1, JSON.stringify([x.top, x.v])); assert.ok(x.v - x.top >= (r.h1 - r.h0) * 56 / 560 - 1e-9); });
   assert.deepEqual(r.boxes.map((x) => x.cols), [2, 2]);
+});
+
+test('loadCalendar: a "down" or stale read is due again in 30 s, a good one in 5 minutes', async () => {
+  const real = globalThis.fetch;
+  try {
+    for (const [i, flags, due] of [[1, { down: true }, 30000], [2, { stale: true }, 30000], [3, {}, 300000]]) {
+      globalThis.fetch = async () => new Response(JSON.stringify({ events: [], ...flags }));
+      const p = {};
+      loadCalendar(p, '2028-0' + i + '-01', '2028-0' + i + '-28');
+      while (p.loading) await new Promise((r) => setTimeout(r, 1));
+      const left = p.at + 300000 - Date.now();
+      assert.ok(left > due - 5000 && left <= due, JSON.stringify(flags) + ' due in ' + left);
+    }
+  } finally { globalThis.fetch = real; }
 });

@@ -1,3 +1,4 @@
+import { tapLog } from './taplog.js';
 import '@fontsource/dm-sans/latin-400.css';
 import '@fontsource/dm-sans/latin-500.css';
 import '@fontsource/dm-sans/latin-700.css';
@@ -166,7 +167,7 @@ function onChange(kind) {
 }
 
 async function boot() {
-  try { await init(Q.get('display') || 'fridge', Q.get('now')); } catch (e) { fatal('Starting up… this can take a few minutes.', 10000); return; }
+  try { await init(Q.get('display') || 'fridge', Q.get('now')); } catch (e) { report('init failed', e); fatal('Starting up… this can take a few minutes.', 10000); return; }
   try {
     S.game = gameToday();
     S.season = seasonToday();
@@ -176,7 +177,7 @@ async function boot() {
     theme();
     N.view = Q.get('view') || idleView();
     const lname = Q.get('list') || 'groceries';
-    N.params = { list: lname, text: Q.get('text') || '', title: 'Add to ' + (lname === 'todos' ? 'To do' : 'Groceries'), goLabel: 'Add', suggest: lname === 'groceries' };
+    N.params = { list: lname, text: Q.get('text') || '', title: lname === 'todos' ? 'Add to-do' : 'Add to Groceries', goLabel: 'Add', suggest: lname === 'groceries' };
     dayKey = keyOf(now());
     fit();
     render();
@@ -186,6 +187,7 @@ async function boot() {
     if (sh === 'edit') editSheet(lname, S.st.lists[lname].items[2].id);
   } catch (e) { report('boot failed', e); fatal('Something went wrong. Reloading…', 15000); return; }
   window.addEventListener('resize', fit);
+  tapLog(document, () => N.view, (msg) => { req('POST', '/api/clientlog', { msg, view: N.view }).catch(() => {}); });
   const up = () => { N.lastTouch = Date.now(); N.touching = false; };
   ['touchstart', 'mousedown', 'click'].forEach((t) => document.addEventListener(t, (e) => {
     N.lastTouch = Date.now(); N.touching = t !== 'click';

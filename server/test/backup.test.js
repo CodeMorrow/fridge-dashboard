@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, lstatSync, chmodSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, readdirSync, existsSync, statSync, rmSync, utimesSync } from 'node:fs';
+import { copyFileSync, lstatSync, chmodSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, readdirSync, existsSync, statSync, rmSync, utimesSync, linkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -189,9 +189,12 @@ test('backup and restore never follow a link planted in server/data', () => {
     assert.equal(t.run().status, 0);
     const arc = join(t.root, 'good.tar.gz'); copyFileSync(join(t.out, t.list()[0]), arc);
     rmSync(join(data, 'last-backup')); symlinkSync(outside, join(data, 'last-backup')); // planted before the stamp
-    assert.equal(t.run().status, 0);
+    const refused = t.run(); // restore.sh would refuse an archive that holds it
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /cannot be restored.*server\/data\/last-backup/s);
+    assert.equal(t.list().length, 1); // no archive, no .partial
     unchanged();
-    assert.ok(!lstatSync(join(data, 'last-backup')).isSymbolicLink());
+    rmSync(join(data, 'last-backup'));
     symlinkSync(outside, join(data, 'dinners.json.bak')); // links planted after the backup
     rmSync(join(data, 'dinners.json')); symlinkSync(outside, join(data, 'dinners.json'));
     writeFileSync(join(data, 'since.json'), 'new'); // a real file added after the backup stays
@@ -262,5 +265,29 @@ test('restore: refuses the folder the running service uses, wherever it is, and 
     assert.equal(run(drill).status, 0);
     assert.notEqual(run(drill, { WD: '' }).status, 0); // the folder can't be read: refuse
     assert.equal(run(app, { STOPPED: '1' }).status, 0); // the documented way: stop, then restore
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
+
+test('backup fails on a hard link, which restore also refuses', () => {
+  const t = setup();
+  try {
+    const data = join(t.root, 'app', 'server', 'data'); mkdirSync(data);
+    writeFileSync(join(data, 'a.json'), '{}'); linkSync(join(data, 'a.json'), join(data, 'b.json'));
+    assert.match(t.run().stderr, /cannot be restored/);
+    assert.deepEqual(t.list(), []);
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
+
+test('backup fails on a FIFO in server/data and prunes nothing', () => {
+  const t = setup();
+  try {
+    const data = join(t.root, 'app', 'server', 'data'); mkdirSync(data);
+    assert.equal(spawnSync('mkfifo', [join(data, 'pipe')]).status, 0);
+    writeFileSync(join(t.out, 'fridge-backup-20260101-000001.tar.gz'), 'old');
+    const r = t.run({ KEEP: '1' });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /cannot be restored/);
+    assert.deepEqual(t.list(), ['fridge-backup-20260101-000001.tar.gz']);
+    assert.ok(!existsSync(join(data, 'last-backup')));
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });

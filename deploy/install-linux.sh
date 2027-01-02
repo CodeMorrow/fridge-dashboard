@@ -130,6 +130,7 @@ chown -R nobody:nogroup "$stage"
 runuser -u nobody -- env PATH="$node_dir/bin:$PATH" HOME="$stage/.npm-home" npm_config_cache="$stage/.npm-home/cache" sh -c \
   'cd "$1" && npm ci --ignore-scripts --no-audit --no-fund && npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund' sh "$stage"
 rm -rf "$stage/.npm-home"; chown -R root:root "$stage"   # back to root before anything else reads it
+chmod -R u=rwX,go=rX "$stage"   # a checkout made under umask 077 would leave /opt unreadable to the service
 # $PREV holds the last version that passed the health check (code only: KEEP leaves out .env, dinners and logos), refreshed
 # below after a good deploy, so a re-run after a failed rollback can't overwrite it with a broken tree. None yet: save the running one.
 if [ ! -f "$PREV/.complete" ] && [ -f "$APP_DIR/package.json" ]; then
@@ -207,7 +208,7 @@ UNIT
 
 # Nightly backup at 03:30 (after the frame's 3 AM reload). Persistent: a run missed while powered off happens at next boot.
 mkdir -p "$BACKUP_DIR"
-chmod 700 "$BACKUP_DIR" || echo "WARNING: could not chmod $BACKUP_DIR (vfat/exfat drive?); archives are still mode 600"
+chmod 700 "$BACKUP_DIR" || echo "WARNING: could not chmod $BACKUP_DIR (vfat/exfat drive?); who can read the archives is set by the drive's mount options"
 cat > "/etc/systemd/system/$SVC-backup.service" <<UNIT
 [Unit]
 Description=Fridge dashboard nightly backup

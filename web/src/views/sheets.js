@@ -107,8 +107,10 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
     if (ev) {
       const s = ev.allDay ? 540 : minutesOf(new Date(ev.start)), ms = Date.parse(ev.end) - Date.parse(ev.start), k0 = evStartKey(ev), end = new Date(ev.end);
       // the end as wall-clock minutes from the start day (not start + real minutes: across a DST change those differ by an hour)
-      const e = ev.allDay ? s + 60 : Math.round((Date.parse(keyOf(end)) - Date.parse(k0)) / 864e5) * 1440 + minutesOf(end);
-      d = { title: ev.title, who: personOf(ev.calendarName).calendar, day: k0, allDay: ev.allDay, s, e, len: ev.allDay ? Math.max(1, Math.round(ms / 864e5)) : 1 };
+      const len = ev.allDay ? Math.max(1, Math.round(ms / 864e5)) : 1;
+      // all day: the times "All day" off starts from end on its last day
+      const e = ev.allDay ? (len - 1) * 1440 + s + 60 : Math.round((Date.parse(keyOf(end)) - Date.parse(k0)) / 864e5) * 1440 + minutesOf(end);
+      d = { title: ev.title, who: personOf(ev.calendarName).calendar, day: k0, allDay: ev.allDay, s, e, len };
       d.t0 = timeKey(d);
     } else {
       const t = now(), s = k === keyOf(t) ? Math.min(1380, (parts(t).h + 1) * 60) : 540; // today: the next whole hour; another day: 9 AM
@@ -145,7 +147,7 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
     h('span', { style: 'width:' + w + 'px;text-align:center;font-size:22px;font-weight:600' }, v),
     h('button', { class: 'btn round', type: 'button', 'aria-label': lb, style: 'font-size:28px', onclick: set(fb) }, b)];
   const moveStart = (n) => { const s = Math.max(0, Math.min(1425, d.s + n)); d.e += s - d.s; d.s = s; }; // the length stays
-  const clock = (m) => fmtTime(wallTime(d.day, m)) + (m >= 1440 ? ' next day' : '');
+  const clock = (m) => fmtTime(wallTime(d.day, m)) + (m >= 2880 ? ' ' + monthDay(addKey(d.day, Math.floor(m / 1440))) : m >= 1440 ? ' next day' : '');
   const ps = people();
 
   function build() {
@@ -161,7 +163,10 @@ export function eventForm(k, ev, d, done, cancel, arrays) {
         row('Starts', [d.allDay ? h('span', { style: 'width:262px;text-align:center;font-size:22px;font-weight:600' }, '–')
           : step(clock(d.s), 150, '−', '+', 'Start earlier', 'Start later', () => moveStart(-15), () => moveStart(15)),
         h('div', { class: 'grow' }),
-        chip(d.allDay, 'All day', set(() => { d.allDay = !d.allDay; }))]),
+        chip(d.allDay, 'All day', set(() => {
+          d.allDay = !d.allDay;
+          if (d.allDay) d.len = Math.max(1, Math.ceil(d.e / 1440)); // a timed Fri to Sun keeps all its days
+        }))]),
         !d.allDay && row('Ends', step(clock(d.e), 150, '−', '+', 'End earlier', 'End later', () => { d.e = Math.max(d.s + 15, d.e - 15); }, () => { d.e += 15; }))),
       h('div', { class: 'hs', style: 'margin-top:16px' },
         ev && h('button', { class: 'btn act dng quiet', type: 'button', onclick: () => confirmDelete(ev, done, () => again(d), arrays) }, ico('trash', 26, 2), 'Delete'),

@@ -64,7 +64,7 @@ export function list() {
   // which store new items go to (first store unless chosen; null = no store)
   const sec = 'sec' in N.params ? N.params.sec : secs[0] ? secs[0].id : null;
   const secName = (sid) => (secs.filter((s) => s.id === sid)[0] || { name: 'Other' }).name;
-  const addTo = (sid) => go('keyboard', { list: name, title: 'Add to ' + title, goLabel: 'Add', suggest: !todo, sectionId: sid });
+  const addTo = (sid) => go('keyboard', { list: name, title: todo ? 'Add to-do' : 'Add to Groceries', goLabel: 'Add', suggest: !todo, sectionId: sid });
 
   const row = (it, finished, depth, compact, noDue) => { // noDue: under an agenda heading that already says the day
     const dl = todo && !finished && !noDue ? dueLabel(it.due) : null;
