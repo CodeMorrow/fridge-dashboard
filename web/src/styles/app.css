@@ -368,6 +368,8 @@ svg { flex: none; }
 .adc.pp .adi::before, .adc.pm .adi::before { content: ''; width: 14px; height: 14px; border-radius: 7px; margin-right: 10px; flex: none; }
 .adc.pp .adi::before { background: var(--pc); }
 .adc.pm .adi::before { width: var(--sw); border-radius: 2px; background: var(--st) no-repeat; } /* one bar per person, as on the month chips */
+.kbonly { position: absolute; top: 8px; right: 8px; z-index: 1; opacity: 0; pointer-events: none; }
+.kbonly:focus { opacity: 1; }
 .btn:focus-visible { outline: 3px solid var(--ac); outline-offset: 2px; } /* a plugged-in keyboard or switch shows where it is; old Chrome skips the rule */
 .pickgrid { display: grid; grid-template-columns: repeat(7, 1fr); grid-gap: 6px; } /* grid-gap: Chrome 61 has no plain gap on grids */
 .pickgrid .btn { display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 14px; font-size: 22px; background: var(--alt); }
