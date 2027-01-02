@@ -5,6 +5,8 @@ import { calendarSource } from './adapters/calendar-ics.js';
 import { fetchAlerts } from './adapters/nws.js';
 import { logProblem, logOk } from './log.js';
 
+const ALERTS_LATE_MS = 15 * 60_000;
+
 // One event on several people's calendars (same title, start and end; each person's copy has its own UID) shows once:
 // the first copy is kept, with every calendar it is on in `calendars` and the other copies' names in `also`; a missing location comes from a later copy and differing
 // notes are joined (a "#countdown" tag in any copy still counts). Team games and copies in one calendar are left alone.
@@ -30,12 +32,18 @@ export function foldShared(events, people = new Set()) {
 }
 
 export function createData(cfg, mock) {
-  const status = { weather: cfg.weatherLive ? 'down' : 'mock', calendar: cfg.ical.length ? 'down' : 'mock' };
+  const status = { weather: cfg.weatherLive ? 'down' : 'mock', calendar: cfg.ical.length ? 'down' : 'mock', alerts: cfg.weatherLive ? 'down' : 'mock' };
+  // when alerts were last read; until a first good read, the server's start, so a feed dead since a restart counts too
+  let alertsGood = false, alertsAt = Date.now();
   const liveWeather = cfg.weatherLive ? cached(30 * 60_000, () => fetchWeather(cfg)) : null;
   // Read on a timer, not only when the page asks: cached() answers with the old value while it refreshes, which would add a poll or two
   // to a tornado warning. Logged here, since after one good read cached() swallows the failures.
   const liveAlerts = cfg.weatherLive ? cached(30_000, async () => {
-    try { const a = await fetchAlerts(cfg); logOk('weather alerts'); return a; } catch (err) { logProblem('weather alerts', err); throw err; }
+    try {
+      const a = await fetchAlerts(cfg);
+      alertsGood = true; alertsAt = Date.now(); status.alerts = 'ok';
+      logOk('weather alerts'); return a;
+    } catch (err) { status.alerts = alertsGood ? 'stale' : 'down'; logProblem('weather alerts', err); throw err; }
   }) : null;
   if (liveAlerts) setInterval(() => liveAlerts().catch(() => {}), 60_000).unref();
   const sources = cfg.ical.map(calendarSource);
@@ -44,6 +52,8 @@ export function createData(cfg, mock) {
     status,
     live: cfg.weatherLive || sources.length > 0,
     refresh: () => sources.forEach((s) => s.refresh()),
+    // no good alerts read for a while: a warning could be out and not showing
+    alertsLate: () => !!liveAlerts && Date.now() - alertsAt > ALERTS_LATE_MS,
     // NWS weather alerts (US only). A failed read keeps the last answer; each alert carries its own end, so the page drops it on time.
     async alerts() {
       if (!liveAlerts) return { value: [], at: Date.now() };

@@ -33,7 +33,7 @@ Copy `server/.env.example` to `server/.env`. Never commit it: most values are cr
 | `WRITE_LIMIT` | Changes allowed per minute per client (default 60). |
 | `ALLOWED_HOSTS` | Extra host names the server answers to, such as `fridge.local`. |
 
-`GET /api/health` reports each source as `ok`, `stale`, `down` or `mock`.
+`GET /api/health` reports each source, weather alerts included, as `ok`, `stale`, `down` or `mock`. When alerts have not been read for 15 minutes the frame says "Weather alerts not loading, check a weather app".
 
 Open-Meteo is free for non-commercial use only ([terms](https://open-meteo.com/en/terms)).
 
