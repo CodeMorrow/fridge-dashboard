@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, lstatSync, chmodSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, readdirSync, existsSync, statSync, rmSync, utimesSync } from 'node:fs';
+import { copyFileSync, lstatSync, chmodSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync, readdirSync, existsSync, statSync, rmSync, utimesSync, linkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -265,6 +265,16 @@ test('restore: refuses the folder the running service uses, wherever it is, and 
     assert.equal(run(drill).status, 0);
     assert.notEqual(run(drill, { WD: '' }).status, 0); // the folder can't be read: refuse
     assert.equal(run(app, { STOPPED: '1' }).status, 0); // the documented way: stop, then restore
+  } finally { rmSync(t.root, { recursive: true, force: true }); }
+});
+
+test('backup fails on a hard link, which restore also refuses', () => {
+  const t = setup();
+  try {
+    const data = join(t.root, 'app', 'server', 'data'); mkdirSync(data);
+    writeFileSync(join(data, 'a.json'), '{}'); linkSync(join(data, 'a.json'), join(data, 'b.json'));
+    assert.match(t.run().stderr, /cannot be restored/);
+    assert.deepEqual(t.list(), []);
   } finally { rmSync(t.root, { recursive: true, force: true }); }
 });
 
