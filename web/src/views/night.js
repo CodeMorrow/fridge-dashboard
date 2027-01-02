@@ -56,8 +56,10 @@ export function night() {
   const trash = st.headsUp.find((x) => x.banner); // the server words it: trash, recycling, yard waste
   const wxa = weatherAlerts(st.alerts, d), warn = wxa.banner;
   // Under a warning banner there is no room for a second one or for a chip: the trash reminder and the watch become one-line notes.
+  // With more than three notes the watch is a note too, with no warning: its chip's own row pushes the card off.
+  const noted = !!wxa.chip && (!!warn || notes.length > 3);
   // In half rows: the warning banner takes four, the trash banner three, a chip two, each of those notes one.
-  const nu = comingUp(d, notes.length + (warn ? 4 + (trash ? 1 : 0) + (wxa.chip ? 1 : 0) : (trash ? 3 : 0) + (wxa.chip ? 2 : 0)));
+  const nu = comingUp(d, notes.length + (warn ? 4 + (trash ? 1 : 0) + (noted ? 1 : 0) : (trash ? 3 : 0) + (noted ? 1 : wxa.chip ? 2 : 0)));
   const wx0 = weatherOf(st);
   const cur = wx0.current; // missing weather: dashes, not a crash
   const clear = cur.code <= 1;
@@ -70,6 +72,7 @@ export function night() {
   const dueWord = !named.length ? null : !due.length ? 'due tomorrow' : due.every((i) => i.due < today) ? 'overdue' : 'due today';
   // By date, not position: weather fetched before midnight still starts with yesterday until the next refresh.
   const td = daily.find((x) => x.date === today) || {}, week = daily.filter((x) => x.date > today).slice(0, 3);
+  const lines = [...notes, noted && h('div', { class: 'stale' }, wxa.chip.title + ' ' + wxa.chip.when), warn && trash && h('div', { class: 'trashn' }, trash.banner)].filter(Boolean);
   const old = oldNote();
   return h('div', { class: 'screen' + (old ? ' old' : ''), style: 'padding:28px 36px', onclick: () => go('home') },
     h('button', { class: 'btn pill kbonly', type: 'button' }, 'Back to Home'), // for a keyboard or switch: its click reaches the screen's
@@ -79,9 +82,8 @@ export function night() {
           S.season && h('span', { class: 'ico season night', html: SEASON_ICONS[S.season.id] }),
           h('div', { class: 'bigclock js-clock' }, h('b', { class: 'js-t' }), h('small', { class: 'js-ap' })),
           h('div', { style: 'font-size:28px;color:var(--mu);margin-top:8px' }, longDate(today)),
-          !warn && wxa.chip && h('div', { class: 'wxn' }, weatherChip(wxa.chip)),
-          h('div', { class: 'notes' }, notes, warn && wxa.chip && h('div', { class: 'stale' }, wxa.chip.title + ' ' + wxa.chip.when), // every note, one per line: none may hide behind another
-            warn && trash && h('div', { class: 'trashn' }, trash.banner))),
+          !noted && wxa.chip && h('div', { class: 'wxn' }, weatherChip(wxa.chip)),
+          h('div', { class: 'notes' + (lines.length > 3 ? ' many' : '') }, lines)), // every note shows: none may hide behind another. Many share lines, or they push the card off
         warn && h('div', { class: 'wxb night none', role: 'alert' }, h('div', null, ico('warn', 30, 2.4), warn.title + ' ' + warn.when), warn.advice && h('div', { class: 'adv' }, warn.advice)),
         !warn && trash && h('div', { class: 'trashb none' }, ico('trash', 40, 2), trash.banner),
         h('div', { class: 'card' + (nu.empty ? ' none' : ' grow'), style: 'padding:24px 28px;border-radius:22px' }, // nothing planned: the card shrinks to its one line

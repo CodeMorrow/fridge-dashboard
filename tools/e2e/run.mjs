@@ -566,6 +566,24 @@ try {
     ok('night, warning ' + what + ' with everything else up: the banner is whole, the card clears the bottom row and still shows an event', nb.t.startsWith('Severe thunderstorm warning') && nb.wide && nb.over <= 0 && nb.card <= 1 && nb.rows >= 1 && nb.trash && nb.watch === (what === 'starting tomorrow'), JSON.stringify(nb));
     await unpatch();
   }
+  // every fault at once, under a warning, a watch alone (with and without events) and no alert: the card stays above the bottom row
+  for (const [what, warn, watch, empty] of [['under a warning', true, true], ['under a watch', false, true], ['under a watch, nothing planned', false, true, true], ['with no alert', false, false]]) {
+    await patchState((body) => { if (!body.calendar) return; body.alerts = [warn && { event: 'Severe Thunderstorm Warning', onset: '2026-10-21T07:00:00-05:00', ends: '2026-10-22T12:45:00-05:00' }, watch && { event: 'Tornado Watch', onset: warn ? '2026-10-22T11:00:00-05:00' : '2026-10-21T07:00:00-05:00', ends: '2026-10-22T23:00:00-05:00' }].filter(Boolean); if (empty) body.calendar.events = [];
+      body.headsUp = [{ label: 'Trash tonight', banner: 'Put the trash out tonight' }]; body.partial = { calendar: true }; body.stale = { weather: true, calendar: true, lists: true };
+      body.attention = ["Can't add or change events here", 'Lists may be behind your phone', 'Weather alerts not loading', 'Saved dinners were lost', "The nightly backup didn't run"]; });
+    await open('/?now=2026-10-21T07:30:00-05:00&view=night');
+    const all = JSON.parse(await ev(`document.fonts.ready.then(() => { const c = document.querySelector('.night .card'), box = (e) => e.getBoundingClientRect(), top = box(document.querySelector('.bottom')).top; return JSON.stringify({ over: Math.round(box(c).bottom - top), card: c.scrollHeight - c.clientHeight, rows: c.querySelectorAll('.nrow .t').length, notes: document.querySelectorAll('.notes > *').length, col: Math.round(box(c.parentNode).bottom - top) }); })`));
+    ok('night, every fault at once ' + what + ': the card clears the bottom row', all.over <= 0 && all.card <= 1 && (empty || all.rows >= 1), JSON.stringify(all));
+    await unpatch();
+  }
+  // three notes stay one per line, a fourth puts them side by side, apart
+  for (const n of [3, 4]) {
+    await patchState((body) => { body.attention = ['One', 'Two', 'Three', 'Four'].slice(0, n); });
+    await open('/?now=2026-10-21T07:30:00-05:00&view=night');
+    const [a, b] = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('.notes > *')].slice(0, 2).map((e) => e.getBoundingClientRect()))`));
+    ok('night: ' + n + ' notes are ' + (n > 3 ? 'side by side with a gap' : 'one per line'), n > 3 ? b.left - a.right >= 20 : b.top >= a.bottom, JSON.stringify([a.right, b.left, b.top]));
+    await unpatch();
+  }
   // today's events over: "Coming up" under a warning still shows the next one
   await patchState((body) => { if (!body.calendar) return; alert('Tornado Warning')(body); body.alerts[0].ends = '2026-10-22T02:00:00-05:00'; body.headsUp = [{ label: 'Trash tonight', banner: 'Put the trash out tonight' }]; body.attention = ['Google sign-in expired', 'Backup failed']; });
   await open('/?now=2026-10-21T23:30:00-05:00&view=night');
