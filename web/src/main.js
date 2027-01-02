@@ -176,7 +176,7 @@ async function boot() {
     theme();
     N.view = Q.get('view') || idleView();
     const lname = Q.get('list') || 'groceries';
-    N.params = { list: lname, text: Q.get('text') || '', title: 'Add to ' + (lname === 'todos' ? 'To do' : 'Groceries'), goLabel: 'Add', suggest: lname === 'groceries' };
+    N.params = { list: lname, text: Q.get('text') || '', title: lname === 'todos' ? 'Add to-do' : 'Add to Groceries', goLabel: 'Add', suggest: lname === 'groceries' };
     dayKey = keyOf(now());
     fit();
     render();
