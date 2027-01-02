@@ -288,11 +288,13 @@ svg { flex: none; }
 @keyframes drain { from { width: 100%; } to { width: 0; } }
 .stale { font-size: 18px; font-weight: 700; color: var(--dg); white-space: nowrap; }
 .hdr .stale.wraps { min-width: 0; white-space: normal; line-height: 22px; text-align: right; } /* Month with "Name ✕" and a long month name: two lines, not off the screen */
-.pill.warnp { color: var(--dg); border-color: var(--dg); flex: 0 100000 auto; min-width: 120px; max-width: 100%; } /* whatever is wrong, one pill (sheets.js problemsSheet); never wider than its slot. On home it gives way before the chip does: the note ends in "…" and keeps its "›", and the sheet has it whole */
+.pill.warnp { color: var(--dg); border-color: var(--dg); flex: 0 100000 auto; min-width: 120px; max-width: 100%; } /* whatever is wrong, one pill (sheets.js problemsSheet); never wider than its slot. On home it gives way before the chip does: the note wraps to two lines, then ends in "…", and keeps its "›"; the sheet has it whole */
 .pill.warnp.many { flex: none; } /* "2 problems" is the whole message: the chip is cut instead */
 .pill.warnp.compact { flex: none; justify-content: center; width: 56px; min-width: 56px; padding: 0; } /* beside a weather chip */
 .pill.warnp.compact .dot { margin: 0 auto; } /* auto: Chrome 61 makes no flex items of a button's children */
 .warnp .t { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* a single note takes a second line before it is cut (the count, "2 problems", never wraps) */
+.warnp:not(.many) .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; line-height: 22px; text-align: left; } /* 22: at 20 the descenders count as a cut line */
 .dot { display: block; width: 12px; height: 12px; border-radius: 6px; background: var(--dg); margin-right: 10px; flex: none; }
 .prob { display: flex; align-items: flex-start; font-size: 22px; line-height: 1.35; }
 .warnp .dot + * { margin-left: 0; } /* .pill spaces its children; the dot has its own margin */

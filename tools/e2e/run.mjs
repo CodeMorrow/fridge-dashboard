@@ -567,6 +567,13 @@ try {
   ok('night watch: a red chip, no banner', await ev(`!!document.querySelector('.night .wxn .chip.wx') && !document.querySelector('.wxb')`));
   await unpatch();
 
+  // a long note beside a countdown takes two lines rather than being cut
+  await patchState((body) => { if (!body.calendar) return; body.attention = ["Can't add or change events here"]; body.headsUp = []; body.countdowns = [{ label: 'Thanksgiving', date: '2026-11-15' }]; });
+  await open('/?view=home&now=2026-10-31T10:00:00-05:00');
+  const note = JSON.parse(await ev(`document.fonts.ready.then(() => { const p = document.querySelector('.warnp'), t = p.querySelector('.t'); return JSON.stringify({ chip: !!p.parentNode.querySelector('.chip'), whole: t.scrollWidth <= t.clientWidth && t.scrollHeight <= t.clientHeight + 2, lines: Math.round(t.getBoundingClientRect().height / 22), pill: p.offsetHeight }); })`));
+  ok('home: a long problem note beside a chip is whole, on two lines', note.chip && note.whole && note.lines === 2 && note.pill <= 60, JSON.stringify(note));
+  await unpatch();
+
   // ---------- night layout and idle rules
   await open('/?now=2026-10-21T21:42:00-05:00');
   ok('evening boots into the dark, dimmed night layout', (await ev(`document.getElementById('stage').className`)) === 't-dark dim' &&(await ev(`!!document.querySelector('.bigclock')`)));
@@ -872,7 +879,7 @@ try {
 
   // ---------- problems: every note in one red pill on home, listed in a sheet, and all under the date at night
   // 430 px is the narrowest real slot (season picture); the stand-in logo is there because CI has no team logo files
-  const squeeze = `(() => { const s = document.querySelector('.hdr .hs'); s.style.flex = '0 0 430px'; if (!s.querySelector('.glogo')) { const l = document.createElement('span'); l.className = 'glogo hl'; s.insertBefore(l, s.querySelector('.chip')); l.style.flex = 'none'; } const p = s.querySelector('.warnp'), t = p.querySelector('.t'), c = s.querySelector('.chip'), edge = s.getBoundingClientRect().right + 0.5; return { chip: c.textContent, whole: c.scrollWidth <= c.clientWidth && c.getBoundingClientRect().right <= edge, time: c.lastElementChild ? c.lastElementChild.getBoundingClientRect().right <= edge : null, cut: t.scrollWidth > t.clientWidth, pill: Math.round(p.getBoundingClientRect().width), arrow: p.lastElementChild.getBoundingClientRect().right <= p.getBoundingClientRect().right }; })()`;
+  const squeeze = `(() => { const s = document.querySelector('.hdr .hs'); s.style.flex = '0 0 430px'; if (!s.querySelector('.glogo')) { const l = document.createElement('span'); l.className = 'glogo hl'; s.insertBefore(l, s.querySelector('.chip')); l.style.flex = 'none'; } const p = s.querySelector('.warnp'), t = p.querySelector('.t'), c = s.querySelector('.chip'), edge = s.getBoundingClientRect().right + 0.5; return { chip: c.textContent, whole: c.scrollWidth <= c.clientWidth && c.getBoundingClientRect().right <= edge, time: c.lastElementChild ? c.lastElementChild.getBoundingClientRect().right <= edge : null, cut: t.scrollHeight > t.clientHeight + 4 || t.scrollWidth > t.clientWidth, pill: Math.round(p.getBoundingClientRect().width), arrow: p.lastElementChild.getBoundingClientRect().right <= p.getBoundingClientRect().right }; })()`;
   await patchState((body) => { body.attention = ["Can't add or change events here"]; });
   await open('/?view=home');
   let sq = await ev(squeeze);
@@ -967,8 +974,8 @@ try {
   }
   await patchState((body) => { const t = new Date(Date.parse(body.now) - 30 * 36e5).toISOString(); body.stale = Object.assign({}, body.stale, { calendar: true, lists: true }); body.asOf = Object.assign({}, body.asOf, { calendar: t, lists: t }); });
   await open('/?view=home&season=christmas');
-  ok('a note too long for the header ends in "…" inside its slot and keeps its "›"', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'), t = p && p.querySelector('.t'); if (!t) return false;
-    const r = p.getBoundingClientRect(), c = p.lastChild.getBoundingClientRect(); return t.scrollWidth > t.clientWidth && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && p.lastChild.textContent === '›' && c.right <= r.right; })()`)));
+  ok('a long note stays inside its header slot, two lines at most, and keeps its "›"', (await ev(`(() => { const p = document.querySelector('.hdr .warnp'), t = p && p.querySelector('.t'); if (!t) return false;
+    const r = p.getBoundingClientRect(), c = p.lastChild.getBoundingClientRect(); return t.getBoundingClientRect().height <= 45 && r.right <= p.parentElement.getBoundingClientRect().right + 0.5 && p.lastChild.textContent === '›' && c.right <= r.right; })()`)));
   for (const q of ['groceries', 'groceries&layout=columns', 'todos']) {
     await open('/?view=list&list=' + q);
     ok('list ' + q + ': one long note fits in the pill ("…" if too long) with its "›", the count on one line and the clock in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), p = hd.querySelector('.warnp'), t = p && p.querySelector('.t'); if (!t) return false;
@@ -994,7 +1001,7 @@ try {
 
   await patchState((body) => { const t = new Date(Date.parse(body.now) - 30 * 36e5).toISOString(); body.stale = Object.assign({}, body.stale, { calendar: true, lists: true }); body.asOf = Object.assign({}, body.asOf, { calendar: t, lists: t }); });
   await open('/?view=forecast');
-  ok('forecast: one long note ends in "…" left of the clock, and the clock stays in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), t = hd.querySelector('.warnp .t'), p = hd.querySelector('.warnp').getBoundingClientRect(), c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(); return !!t && /^Calendar and lists out of date/.test(t.textContent) && t.scrollWidth > t.clientWidth && getComputedStyle(t).textOverflow === 'ellipsis' && p.right <= c.left && hd.scrollWidth <= hd.clientWidth && c.right <= r.right; })()`)));
+  ok('forecast: one long note takes two lines at most, left of the clock, and the clock stays in the header', (await ev(`(() => { const hd = document.querySelector('.hdr'), t = hd.querySelector('.warnp .t'), p = hd.querySelector('.warnp').getBoundingClientRect(), c = hd.querySelector('.clock').getBoundingClientRect(), r = hd.getBoundingClientRect(); return !!t && /^Calendar and lists out of date/.test(t.textContent) && t.getBoundingClientRect().height <= 45 && p.right <= c.left && hd.scrollWidth <= hd.clientWidth && c.right <= r.right; })()`)));
   await unpatch();
   await open('/?view=forecast&season=christmas');
   ok('forecast: the place name comes from PLACE in .env', (await ev(`[...document.querySelectorAll('.hdr .mu')].some((e) => e.textContent === 'Springfield, ST')`)));
