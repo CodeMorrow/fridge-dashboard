@@ -21,7 +21,7 @@ test('install-linux.sh env_get: spaces, quotes, CRLF and a repeated name read as
 test('install-linux.sh makes the staged copy readable to the service before the swap', () => {
   const script = readFileSync(new URL('../../deploy/install-linux.sh', import.meta.url), 'utf8');
   const line = script.split('\n').find((l) => l.startsWith('chmod -R') && l.includes('"$stage"'));
-  assert.ok(line && script.indexOf(line) < script.indexOf('\nswapping=1'));
+  assert.ok(line && script.indexOf(line) > script.indexOf('"$SRC/" "$stage/"') && script.indexOf(line) < script.indexOf('\nswapping=1'));
   const dir = mkdtempSync(join(tmpdir(), 'fridge-stage-'));
   mkdirSync(join(dir, 'server'), { mode: 0o700 });
   writeFileSync(join(dir, 'server', 'a.js'), '', { mode: 0o600 });
