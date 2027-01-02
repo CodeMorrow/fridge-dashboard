@@ -101,7 +101,9 @@ try {
   await open('/?view=home&theme=dark');
   ok('home: dark theme uses the lighter stripe shades', (await stripe()).startsWith('Dentist none,Soccer practice rgb(181, 150, 255)'), await stripe());
   await open('/?view=home');
-  await ev(`document.querySelector('.lcard .mini button').click()`); await until(async () => (await byName('Milk')).checked, 10000, 'Milk checked on server');
+  await ev(`document.querySelector('.lcard .mini button').click()`);
+  ok('home: tapping Milk offers Undo and sends nothing yet', (await ev(`/Checked off .Milk/.test((document.querySelector('.toast.undo') || {}).textContent || '')`)) && (await byName('Milk')).checked === false);
+  await until(async () => (await byName('Milk')).checked, 10000, 'Milk checked on server');
   ok('home: tapping Milk checks it on the server', (await byName('Milk')).checked === true);
 
   // ---------- sizes: every tap target at least 56 px high, list checkboxes at least 44 px (stage px; this window is 1:1)
