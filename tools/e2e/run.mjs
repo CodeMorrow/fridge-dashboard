@@ -338,13 +338,10 @@ try {
   await clickText('Back', '.hdr .btn'); await wait(`(document.querySelector('h1') || {}).textContent === 'November 2026' && document.querySelectorAll('.cell').length > 0`, 'back to November');
   ok('day view: Back goes back to a month other than today\'s, also after stepping into another month', true);
   await open('/?view=month');
-  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Saturday, October 31')).click()`); await wait(`document.querySelectorAll('.tev .gtag').length === 2`, 'game day view');
-  ok('month: a game day\'s Day view tags each game and shows the holiday picture after the date', (await ev(`[...document.querySelectorAll('.tev .gtag')].map((t) => t.textContent).join() + '|' + !!document.querySelector('.hdr .dhol svg')`)) === 'Husker game,Packer game|true');
+  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Saturday, October 31')).click()`); await wait(`document.querySelectorAll('.tev[aria-label*=" game, "]').length === 2`, 'game day view');
+  ok('month: a game day\'s Day view names each game\'s team in its label, with no visible tag, and shows the holiday picture after the date', (await ev(`[...document.querySelectorAll('.tev[aria-label*=" game, "]')].map((t) => t.getAttribute('aria-label').split(',')[0]).join() + '|' + document.querySelectorAll('.tev .gtag').length + '|' + !!document.querySelector('.hdr .dhol svg')`)) === 'Husker game,Packer game|0|true');
   const full = JSON.parse(await ev(`(() => { const hd = document.querySelector('.hdr'), t = document.querySelector('h1'); t.textContent = 'Wednesday, September 30'; const w = document.createElement('span'); w.className = 'stale'; w.textContent = "Couldn't load events"; hd.insertBefore(w, hd.querySelector('.grow').nextSibling); const m = { hdS: hd.scrollWidth, hdC: hd.clientWidth, h1S: t.scrollWidth, h1C: t.clientWidth, ell: getComputedStyle(t).textOverflow, clock: document.querySelector('.hdr .clock').getBoundingClientRect().right, right: hd.getBoundingClientRect().right }; w.remove(); return JSON.stringify(m); })()`));
   ok('day view: a full header (long date, holiday, logos, load warning) cuts the date with an ellipsis, never pushes the clock off', full.hdS <= full.hdC + 1 && full.h1S > full.h1C && full.ell === 'ellipsis' && full.clock <= full.right + 1, JSON.stringify(full));
-  await open('/?view=month&now=2026-10-31T10:00&season=christmas');
-  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Saturday, October 31')).click()`); await wait(`document.querySelectorAll('.tev .gtag').length === 2`, 'holiday game day view');
-  ok('month: today\'s game tags on a holiday take the holiday tint', (await ev(`[...document.querySelectorAll('.tev .gtag')].every((t) => t.classList.contains('th'))`)));
   // ---------- dinner: add, change and remove from the Day view
   const dinnerOn = async (d) => ((await (await fetch(`${base}/api/state`)).json()).dinner.week || {})[d];
   await open('/?view=month');
@@ -468,7 +465,7 @@ try {
     return st.length <= n && st.every((s) => { const r = s.getBoundingClientRect(); return r.top >= hb + 1 && (r.right <= dn.left || r.bottom <= dn.top || r.left >= dn.right); });
   }))()`)));
   await ev(`${col('Sat 24')}.querySelector('.gtags').click()`); await wait(`document.querySelectorAll('.tev').length > 0`, 'day view');
-  ok('game day: the day view still shows the game with its real title and time, after its tag', (await ev(`[...document.querySelectorAll('.tev')].some((r) => r.textContent.startsWith('Husker gameNebraska vs. Iowa7:00 PM'))`)), await ev(`[...document.querySelectorAll('.tev')].map((r) => r.textContent).join('|')`));
+  ok('game day: the day view still shows the game with its real title and time, without a tag', (await ev(`[...document.querySelectorAll('.tev')].some((r) => r.textContent.startsWith('Nebraska vs. Iowa7:00 PM'))`)), await ev(`[...document.querySelectorAll('.tev')].map((r) => r.textContent).join('|')`));
   await open('/?view=month');
   const cell = (aria) => ev(`(() => { const c = [...document.querySelectorAll('.cell')].find((x) => x.getAttribute('aria-label').startsWith(${JSON.stringify(aria)})); return c && { bg: getComputedStyle(c).backgroundImage, tags: [...c.querySelectorAll('.gtag')].map((t) => t.textContent), text: c.textContent }; })()`);
   const m24 = await cell('Saturday, October 24, Husker game');
@@ -1088,8 +1085,8 @@ try {
   await openThu();
   ok('calendar: a Day view opened again shows the new event from the server', (await ev(`!![...document.querySelectorAll('.tev')].find((b) => b.textContent.startsWith('Yoga'))`)));
   await clickText('Back', '.hdr .btn'); await wait(`(document.querySelector('h1') || {}).textContent === 'October 2026'`, 'month');
-  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Saturday, October 24')).click()`); await wait(`!!document.querySelector('.tev .gtag')`, 'game day view');
-  await ev(`[...document.querySelectorAll('.tev')].find((r) => r.querySelector('.gtag')).click()`); await sleep(300);
+  await ev(`[...document.querySelectorAll('.cell')].find((c) => c.getAttribute('aria-label').startsWith('Saturday, October 24')).click()`); await wait(`!!document.querySelector('.tev[aria-label*=" game, "]')`, 'game day view');
+  await ev(`document.querySelector('.tev[aria-label*=" game, "]').click()`); await sleep(300);
   ok('calendar: a game has no Edit or Delete', (await ev(`[...document.querySelectorAll('.sheet .act')].map((b) => b.textContent).join()`)) === 'Close');
   await openThu();
   await ev(`[...document.querySelectorAll('.tev')].find((b) => b.textContent.startsWith('Lunch with Mom')).click()`); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Lunch with Mom'`, 'event sheet');

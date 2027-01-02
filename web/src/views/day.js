@@ -4,7 +4,7 @@ import { S, now, weatherOf } from '../store.js';
 import { N, go, closeSheet } from '../nav.js';
 import { ico, wico, clock, pill, roundBtn, loadCalendar, calDown } from './shared.js';
 import { eventSheet, eventForm, dinnerSheet } from './sheets.js';
-import { games, isGame, gameTag, gameStyle, gameLogo, teamTint, people, personAttrs } from '../theme.js';
+import { games, isGame, gameTag, gameLogo, people, personAttrs } from '../theme.js';
 import { holidayIdFor } from '../season.js';
 import { SEASON_ICONS } from '../season-icons.js';
 
@@ -60,8 +60,8 @@ export function day() {
   const arrays = () => [shown(), p.from && p.from.events];
   const open = (e) => () => eventSheet(e, null, arrays);
   const step = (n) => () => go('day', { k: addKey(k, n), from: p.from });
-  // holiday picture and team logos after the date; a game's tag in team colors, or the holiday tint for today on a holiday (as on the week card)
-  const g = games(events)[k] || [], tint = teamTint(g, k === today), hol = holidayIdFor(k);
+  // holiday picture and team logos after the date
+  const g = games(events)[k] || [], hol = holidayIdFor(k);
   return h('div', { class: 'screen' },
     h('div', { class: 'hdr' },
       pill('left', 'Back', () => (p.from ? go('month', p.from) : go('home'))),
@@ -81,11 +81,10 @@ export function day() {
         h('div', { class: 'tl', style: 'flex:1 1 0;height:auto' },
           hours.map((m) => h('div', { class: 'hrl', style: 'top:' + pct(m), 'aria-hidden': 'true' }, h('span', null, hourText(m)))),
           boxes.map((x) => { const pa = personAttrs(x.e, 'btn tev' + (x.b <= nowMin ? ' past' : ''));
-            const tag = isGame(x.e) && g.indexOf(x.e.team) >= 0; // only a game of that day's teams is tagged; the label says what the screen shows
+            const tag = isGame(x.e) && g.indexOf(x.e.team) >= 0; // only the spoken label names the team: on screen the title and header logos do
             const when = fmtTime(new Date(x.e.start)) + ' – ' + fmtTime(new Date(x.e.end));
             return h('button', { class: pa.class, type: 'button', onclick: open(x.e), 'aria-label': (tag ? gameTag(x.e.team) + ', ' : '') + x.e.title + ', ' + when,
               style: (pa.style ? pa.style + ';' : '') + 'top:' + pct(x.top) + ';height:' + ((x.v - x.top) / (h1 - h0)) * 100 + '%;left:' + (x.col / x.cols) * 100 + '%;width:' + 100 / x.cols + '%' },
-              tag && h('span', { class: 'gtag' + (tint ? '' : ' th'), style: tint ? gameStyle([x.e.team]) : null }, gameTag(x.e.team)),
               h('b', null, x.e.title), h('span', { class: 'mu' }, when)); }),
           nowMin >= h0 && nowMin <= h1 && k === today && h('div', { class: 'nowl', style: 'top:' + pct(nowMin) }))),
       h('div', { class: 'vs', style: 'width:300px;flex:none;--g:12px' },
