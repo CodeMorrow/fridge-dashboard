@@ -173,4 +173,7 @@ test('gameSports: the emoji of a day\'s game events, each once per team per day;
   const ev = (team, sport) => ({ team, sport, start: '2026-10-24T19:00:00', allDay: false });
   const r = gameSports([ev('husker', '🏈'), ev('husker', '🏈'), ev('husker', '🏀'), ev('packer'), ev(undefined, '🏈')]);
   assert.deepEqual(r, { '2026-10-24|husker': '🏈🏀' });
+  // real server times are UTC: an evening kickoff stays on its local day
+  const late = { ...ev('husker', '🏈'), start: new Date(2026, 9, 24, 23, 30).toISOString() };
+  assert.deepEqual(gameSports([late]), { '2026-10-24|husker': '🏈' });
 });
