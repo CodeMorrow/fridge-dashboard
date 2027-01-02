@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CI only: runs the installer for real (good deploy, failed build, failed start) on a throwaway Ubuntu machine.
 set -euo pipefail
-[ "${CI:-}" = true ] && [ "$(id -u)" -eq 0 ] || { echo "refusing: this installs over /opt; CI runs it as root" >&2; exit 1; }
+if [ "${CI:-}" != true ] || [ "$(id -u)" -ne 0 ]; then echo "refusing: this installs over /opt; CI runs it as root" >&2; exit 1; fi
 APP=/opt/fridge-dashboard
 SVC=fridge-dashboard
 src="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
