@@ -368,6 +368,7 @@ svg { flex: none; }
 .adc.pp .adi::before, .adc.pm .adi::before { content: ''; width: 14px; height: 14px; border-radius: 7px; margin-right: 10px; flex: none; }
 .adc.pp .adi::before { background: var(--pc); }
 .adc.pm .adi::before { width: var(--sw); border-radius: 2px; background: var(--st) no-repeat; } /* one bar per person, as on the month chips */
+.btn:focus { outline: none; } /* Chrome 61 (the frame) rings a tapped button with its own orange square */
 .kbonly { position: absolute; top: 8px; right: 8px; z-index: 1; opacity: 0; pointer-events: none; }
 .kbonly:focus { opacity: 1; }
 .screen > .kbonly + * { margin-top: 0; } /* it takes no room */
