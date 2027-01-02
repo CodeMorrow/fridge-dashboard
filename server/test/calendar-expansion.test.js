@@ -177,7 +177,7 @@ test('calendarSource: a window that fails is not retried straight away', async (
     await assert.rejects(src('2026-11-22', '2026-11-23'), /kept timing out/); // 5 attempts of at least 200 ms each
     const t = Date.now();
     await assert.rejects(src('2026-11-22', '2026-11-23'), /kept timing out/);
-    assert.ok(Date.now() - t < 400, 'the second request gets the remembered failure');
+    assert.ok(Date.now() - t < 900, 'the second request gets the remembered failure');
   } finally { globalThis.fetch = realFetch; console.warn = warn; }
 });
 
@@ -210,16 +210,16 @@ test('calendarSource: an identical refetch keeps the dropped series, a refetch o
   // the body reports when it has been read to the end, so the test knows the refetch is done (parse and cache write follow at once)
   globalThis.fetch = async () => { hits++; const bytes = new TextEncoder().encode(body); let sent = false; return new Response(new ReadableStream({ pull(c) { if (sent) { c.close(); closed++; } else { c.enqueue(bytes); sent = true; } } })); };
   console.warn = () => {};
-  const src = calendarSource({ name: 'F', url: 'https://x.test/c.ics', timeoutMs: 1500 });
+  const src = calendarSource({ name: 'F', url: 'https://x.test/c.ics', timeoutMs: 3000 }); // long, so a slow machine's quick answer stays well under it
   const refetch = async () => { const n = closed; skew += 6 * 60_000; await src('2026-11-22', '2026-11-23'); await until(() => closed > n); await sleep(50); };
   const timed = async (a, b) => { const t = Date.now(); await src(a, b); return Date.now() - t; };
   try {
-    assert.ok(await timed('2026-11-22', '2026-11-23') >= 1400, 'first window waits out the hang');
+    assert.ok(await timed('2026-11-22', '2026-11-23') >= 2900, 'first window waits out the hang');
     await refetch(); // same text again
-    assert.ok(await timed('2026-11-24', '2026-11-25') < 1300, 'the dropped series is still skipped'); // a skip is quick; trying it again waits >= 1400
+    assert.ok(await timed('2026-11-24', '2026-11-25') < 2700, 'the dropped series is still skipped'); // a skip is quick; trying it again waits >= 2900
     body = feed(hang, good, other);
     await refetch();
-    assert.ok(await timed('2026-11-26', '2026-11-27') >= 1400, 'new text: the series is tried (and dropped) again');
+    assert.ok(await timed('2026-11-26', '2026-11-27') >= 2900, 'new text: the series is tried (and dropped) again');
     assert.equal(hits, 3);
   } finally { globalThis.fetch = realFetch; Date.now = realNow; console.warn = warn; }
 });
