@@ -144,7 +144,7 @@ export function fitCards(root) {
 // final, since a second check-off ends the first's Undo).
 const DOUBLE_MS = 500;
 let checkedAt = 0;
-const tapCheck = (list, id) => { if (Date.now() - checkedAt < DOUBLE_MS) return; checkedAt = Date.now(); checkOff(list, id); };
+const tapCheck = (list, id) => { if (Math.abs(Date.now() - checkedAt) < DOUBLE_MS) return; checkedAt = Date.now(); checkOff(list, id); };
 
 function listCard(list, title) {
   const todos = list === 'todos', first = todos ? dated() : [];

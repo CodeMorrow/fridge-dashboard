@@ -104,6 +104,10 @@ try {
   await ev(`document.querySelector('.lcard .mini button').click(); document.querySelector('.lcard .mini button').click()`); // a double tap: the second lands on the row that slid up
   ok('home: a double tap checks off only the row that was tapped', (await ev(`/Checked off .Milk/.test((document.querySelector('.toast.undo') || {}).textContent || '')`)));
   ok('home: tapping Milk offers Undo and sends nothing yet', (await ev(`/Checked off .Milk/.test((document.querySelector('.toast.undo') || {}).textContent || '')`)) && (await byName('Milk')).checked === false);
+  await sleep(600); // past the double-tap wait: a second, deliberate check-off still works
+  await ev(`document.querySelector('.lcard .mini button').click()`);
+  ok('home: a check-off after the wait is taken', !(await ev(`/Checked off .Milk/.test(document.querySelector('.toast.undo').textContent)`)));
+  await ev(`document.querySelector('.toast.undo button').click()`); // put that one back
   await until(async () => (await byName('Milk')).checked, 10000, 'Milk checked on server');
   ok('home: tapping Milk checks it on the server', (await byName('Milk')).checked === true);
 
