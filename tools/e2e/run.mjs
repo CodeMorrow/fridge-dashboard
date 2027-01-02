@@ -899,6 +899,10 @@ try {
   await open('/?view=home');
   await ev(`document.querySelector('.hdr .warnp').click()`); await wait(`!!document.querySelector('.sheet .prob')`, 'problems sheet');
   ok('problems: the weather-alerts note says what to do', /Check a weather app\./.test(await ev(`document.querySelector('.sheet .prob').textContent`)));
+  await patchState((body) => { body.attention = ['Saved dinners were lost']; });
+  await open('/?view=home');
+  await ev(`document.querySelector('.hdr .warnp').click()`); await wait(`!!document.querySelector('.sheet .prob')`, 'problems sheet');
+  ok('problems: the lost-dinners note says a copy was kept', /A copy was kept/.test(await ev(`document.querySelector('.sheet .prob').textContent`)));
   await patchState((body) => { body.attention = ["Can't add or change events here", "The nightly backup didn't run"]; });
   await open('/?view=night&theme=dark');
   ok('problems: night shows every note under the date', (await ev(`[...document.querySelectorAll('.notes .stale')].map((x) => x.textContent).join('|')`)) === "Can't add or change events here|The nightly backup didn't run");
