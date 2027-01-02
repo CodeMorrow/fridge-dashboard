@@ -256,7 +256,7 @@ export function logoType(b) {
 }
 async function sendLogo(res, id) {
   let body;
-  try { body = await readFile(join(LOGOS, id + '.png')); } catch { return sendJson(res, 404, { error: 'not found' }); }
+  try { body = await readFile(join(LOGOS, id + '.png')); } catch { res.writeHead(404, { 'cache-control': 'max-age=3600' }); return res.end(); } // cached like a found one: redraws must not re-ask
   res.writeHead(200, { 'content-type': logoType(body), 'cache-control': 'max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': 'sandbox' });
   res.end(body);
 }

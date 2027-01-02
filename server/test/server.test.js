@@ -142,7 +142,8 @@ test('team logos: type from the file bytes, a missing or odd name is a 404', asy
     assert.equal(ok.headers.get('content-type'), 'image/webp');
     assert.equal(ok.headers.get('x-content-type-options'), 'nosniff');
   } finally { rmSync(f, { force: true }); }
-  assert.equal((await fetch(`${base}/team-logos/zz-test-logo.png`)).status, 404);
+  const gone = await fetch(`${base}/team-logos/zz-test-logo.png`);
+  assert.deepEqual([gone.status, gone.headers.get('cache-control')], [404, 'max-age=3600']);
   assert.equal((await fetch(`${base}/team-logos/..%2Fdisplays.png`)).status, 404);
 });
 

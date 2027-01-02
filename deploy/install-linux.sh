@@ -208,7 +208,7 @@ UNIT
 
 # Nightly backup at 03:30 (after the frame's 3 AM reload). Persistent: a run missed while powered off happens at next boot.
 mkdir -p "$BACKUP_DIR"
-chmod 700 "$BACKUP_DIR" || echo "WARNING: could not chmod $BACKUP_DIR (vfat/exfat drive?); archives are still mode 600"
+chmod 700 "$BACKUP_DIR" || echo "WARNING: could not chmod $BACKUP_DIR (vfat/exfat drive?); who can read the archives is set by the drive's mount options"
 cat > "/etc/systemd/system/$SVC-backup.service" <<UNIT
 [Unit]
 Description=Fridge dashboard nightly backup
