@@ -363,6 +363,10 @@ try {
   await ev(`[...document.querySelectorAll('.day')].find((d) => d.querySelector('.dn').textContent === 'Thu 22').querySelector('.evs').click()`); // its padding, not a button
   await wait(`document.querySelector('h1') && document.querySelector('h1').textContent === 'Thursday, October 22' && document.querySelectorAll('.tev').length > 0`, 'day view from the margin');
   ok('home: the margins of a day card open the day view too', true);
+  await open('/?view=home');
+  await ev(`document.querySelector('.day .evb.pp .n').click()`); // a finger lands on the text inside the button
+  await wait(`!!document.querySelector('.sheet') && !!document.querySelector('.week')`, 'event sheet, still on home');
+  ok('home: a tap on an event title opens the event, not the day', true);
   ok('day view: every event and button is a tap target (56 px)', (await ev(`[...document.querySelectorAll('.tev, .adc, .hdr .btn, .pillb')].every((e) => e.getBoundingClientRect().height >= 55.5)`)));
   ok('day view: event boxes stay inside the timeline', (await ev(`(() => { const t = document.querySelector('.tl').getBoundingClientRect(); return [...document.querySelectorAll('.tev')].every((e) => { const r = e.getBoundingClientRect(); return r.top >= t.top - 1 && r.bottom <= t.bottom + 1 && r.left >= t.left - 1 && r.right <= t.right + 1; }); })()`)));
   await ev(`(() => { const t = document.querySelector('.tev'); t.focus(); t.click(); })()`); await wait(`!!document.querySelector('.sheet .kv')`, 'event sheet from the day view');
