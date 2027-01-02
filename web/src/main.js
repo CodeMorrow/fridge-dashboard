@@ -12,7 +12,6 @@ import { wantDark, applyTheme, games } from './theme.js';
 import { seasonFor, SEASONS } from './season.js';
 import { SPRITE } from './weather-icons.js';
 import { home, fitCards } from './views/home.js';
-const fitText = () => { fitCards(app); fitDay(app); };
 import { night } from './views/night.js';
 import { month } from './views/month.js';
 import { forecast } from './views/forecast.js';
@@ -20,6 +19,8 @@ import { list } from './views/list.js';
 import { day, fitDay } from './views/day.js';
 import { keyboard } from './views/keyboard.js';
 import { eventSheet, editSheet, dinnerSheet } from './views/sheets.js';
+
+const fitText = () => { fitCards(app); fitDay(app); };
 
 // Dev/demo flags: ?layout=grouped|columns|agenda  ?display=id  ?now=ISO  ?theme=light|dark  ?game=husker|packer  ?season=christmas|newyear|thanksgiving|valentines|easter|mothers|memorial|fathers|july4|labor|halloween  ?view=home|night|month|forecast|list  ?list=groceries|todos
 const Q = new URLSearchParams(location.search);

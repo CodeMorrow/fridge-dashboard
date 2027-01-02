@@ -44,7 +44,8 @@ export function dayLayout(events, k) {
 const hourText = (m) => { const hr = (m / 60) % 24; return (hr % 12 || 12) + (hr < 12 ? ' AM' : ' PM'); };
 
 // Event text is free text, so it is fitted to its box once on screen: a tall box shows as much of the title as fits (all of it if it
-// can) above the time; a box with room for one row cuts the title and keeps the time. A narrow box drops the end time first.
+// can) above the time; a box with room for one row cuts the title and keeps the time. Only when it does not all fit does a narrow
+// box drop the end time, and a very narrow one the whole time (the timeline still shows it).
 const ROW_PX = 26; // .tev b and .mu line-height
 export function fitDay(root) {
   [].forEach.call(root.querySelectorAll('.tev'), (box) => {
@@ -52,8 +53,11 @@ export function fitDay(root) {
     const lines = Math.floor((box.clientHeight - 8 - ROW_PX) / ROW_PX); // 8: the box's padding
     box.classList.toggle('one', lines < 1);
     title.style.webkitLineClamp = Math.max(1, lines);
-    end.style.display = '';
-    if (time.offsetWidth > row.clientWidth * (lines < 1 ? 0.5 : 1)) end.style.display = 'none';
+    end.style.display = time.style.display = '';
+    const room = row.clientWidth * (lines < 1 ? 0.5 : 1); // one row: the time may take half, the title the rest
+    const crowded = () => time.offsetWidth > room && (lines >= 1 || title.scrollWidth > title.clientWidth);
+    if (crowded()) end.style.display = 'none';
+    if (lines < 1 && crowded()) time.style.display = 'none';
   });
 }
 

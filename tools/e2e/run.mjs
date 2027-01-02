@@ -1213,6 +1213,19 @@ try {
   ok('long text: on the Day view every title and time stays inside its box', boxes.every((b) => b.timeIn && b.titleIn), JSON.stringify(boxes));
   ok('long text: a tall box shows the whole title on several lines; a short box keeps one line and its time', boxes[1].whole && boxes[1].lines >= 2 && !boxes[1].one && boxes[0].one && boxes[0].lines === 1 && boxes[0].end, JSON.stringify(boxes.slice(0, 2)));
   ok('long text: a narrow box drops the end time, not the start', boxes.slice(3, 6).every((b) => !b.end), JSON.stringify(boxes.slice(3, 6)));
+  ok('long text: a cut one-row title ends in an ellipsis', await ev(`getComputedStyle(document.querySelector('.tev.one b')).textOverflow === 'ellipsis'`));
+  // short titles side by side keep their whole time; eight at once give the title the room
+  const side = async (titles) => {
+    await patchState((body) => { const list = body.calendar ? body.calendar.events : body.events; if (!list) return; list.splice(0, list.length, ...titles.map((title, i) => ({ id: 'n' + i, uid: 'n' + i, title, start: '2026-10-22T18:00:00-05:00', end: '2026-10-22T19:00:00-05:00', allDay: false, location: '', calendarName: 'Family' }))); }, '*api/*');
+    await open('/?view=month'); await ev(`document.querySelector('.cell[aria-label^="Thursday, October 22"]').click()`); await wait(`document.querySelectorAll('.tev').length === ${titles.length}`, 'side by side day'); await sleep(800);
+    return JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('.tev')].map((b) => { const t = b.querySelector('b'), m = b.querySelector('.mu'); return { title: t.getBoundingClientRect().width, whole: t.scrollWidth <= t.clientWidth, time: getComputedStyle(m).display !== 'none', end: getComputedStyle(m.querySelector('.end')).display !== 'none' }; }))`));
+  };
+  const three = await side(['Vet', 'Gym', 'Art']);
+  ok('long text: short titles in three columns keep the start and end time', three.every((b) => b.whole && b.time && b.end), JSON.stringify(three));
+  const eight = await side(Array(8).fill(LONG));
+  ok('long text: in very narrow boxes the title keeps the room and the time goes', eight.every((b) => b.title > 40 && !b.time), JSON.stringify(eight));
+  await patchState(longState, '*api/*');
+  await open('/?view=month'); await ev(`document.querySelector('.cell[aria-label^="Thursday, October 22"]').click()`); await wait(`document.querySelectorAll('.tev').length === 7`, 'long-title day again'); await sleep(800);
   await ev(`document.querySelector('.tev').click()`); await wait(`!!document.querySelector('.sheet h2')`, 'long sheet'); await sleep(800); await shoot('sheet');
   ok('long text: nothing spills off the event sheet', (await spill()) === '', await spill());
   await unpatch();
