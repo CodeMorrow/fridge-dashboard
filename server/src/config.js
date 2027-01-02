@@ -127,7 +127,7 @@ export const placeName = (raw) => {
 
 export const config = {
   port: num('PORT', 8080, 1, 65535),
-  host: process.env.HOST ?? '127.0.0.1',
+  host: process.env.HOST?.trim() || '127.0.0.1', // an empty HOST= would listen on every interface
   weatherLive: process.env.WEATHER === 'live',
   lat: coord('LAT', 90), // no default: where the family lives stays in .env, out of the public repo
   lon: coord('LON', 180),
