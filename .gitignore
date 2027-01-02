@@ -11,6 +11,8 @@ tools/frame/*.bin
 
 # local backups of personal data (never commit)
 backups/
+fridge-backup-*.tar.gz*
+server/data.before-restore-*/
 
 # the owner's team logo images (server/team-logos/<team id>.png): their own files
 server/team-logos/
