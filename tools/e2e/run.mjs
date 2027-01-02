@@ -1242,12 +1242,18 @@ try {
   ok('long text: a week card with room shows the whole title and dinner name', roomy.length === 2 && roomy.every((t) => t.whole && t.h > 50), JSON.stringify(roomy));
   await open('/?view=month'); await ev(`document.querySelector('.cell[aria-label^="Thursday, October 22"]').click()`); await wait(`!!document.querySelector('.adc')`, 'roomy all-day'); await sleep(800); await shoot('roomy-day');
   ok('long text: an all-day title uses the room left in the strip', await ev(`(() => { const t = document.querySelector('.adc .t'); return t.scrollWidth <= t.clientWidth && document.querySelector('.adc').offsetWidth > 420; })()`));
+  await only(ROOMY, (d) => { for (const k in d.week) delete d.week[k]; d.week['2026-10-23'] = 'W'.repeat(80); d.tonight = null; });
+  await open('/?view=home'); await sleep(500);
+  ok('long text: a dinner name that cannot fit is cut with an ellipsis, not mid-line', await ev(`(() => { const t = document.querySelector('.dinner .lab + div'), d = t.parentNode; return d.scrollHeight <= d.clientHeight + 1 && t.scrollHeight > t.clientHeight; })()`));
   await only(HUGE, () => {});
   await open('/?view=month'); await ev(`document.querySelector('.cell[aria-label^="Thursday, October 22"]').click()`); await wait(`!!document.querySelector('.adc')`, 'huge all-day');
   await ev(`document.querySelector('.adc').click()`); await wait(`!!document.querySelector('.sheet h2')`, 'huge sheet');
   const reach = () => ev(`(() => { const s = document.querySelector('.sheet').getBoundingClientRect(), b = [...document.querySelectorAll('.sheet .act')]; return b.length > 0 && b.every((x) => x.getBoundingClientRect().bottom <= s.bottom) && document.querySelector('.sheet h2').scrollHeight > document.querySelector('.sheet h2').clientHeight; })()`);
   await sleep(800); await shoot('huge-sheet');
   ok('long text: a huge title scrolls and the sheet keeps its buttons', await reach());
+  await clickText('Edit', '.sheet .act'); await wait(`(document.querySelector('.sheet h2') || {}).textContent === 'Edit event'`, 'edit sheet');
+  ok('the edit sheet keeps its close button at the right edge', await ev(`(() => { const s = document.querySelector('.sheet').getBoundingClientRect(), x = document.querySelector('.sheet h2').parentNode.lastElementChild.getBoundingClientRect(); return s.right - x.right < 40; })()`));
+  await clickText('Cancel', '.sheet .act'); await wait(`!!document.querySelector('.sheet .kv')`, 'back to the event sheet');
   await clickText('Delete', '.sheet .act'); await wait(`document.querySelector('.sheet h2').textContent.startsWith('Delete')`, 'huge delete question');
   ok('long text: the delete question keeps its buttons too', await reach());
   await unpatch();

@@ -131,7 +131,7 @@ export function fitCards(root) {
     const texts = [].slice.call(evs.parentNode.querySelectorAll('.evb .n, .dinner .lab + div'));
     texts.forEach((t) => { t.style.webkitLineClamp = ''; }); // a refit (fonts arrived) starts over
     if (dinner) dinner.classList.remove('one');
-    const over = () => evs.scrollHeight > evs.clientHeight + 1;
+    const over = () => [evs, dinner].some((el) => el && el.scrollHeight > el.clientHeight + 1); // a card with no events squeezes the dinner box instead
     while (over()) {
       const evb = [].slice.call(evs.querySelectorAll('.evb:not(.gtags)')).pop();
       if (!evb) break;
