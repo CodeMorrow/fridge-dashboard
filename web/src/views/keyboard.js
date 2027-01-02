@@ -82,7 +82,7 @@ export function keyboard() {
   const cancel = () => (P.onCancel ? P.onCancel() : back());
   const submit = () => {
     const t = text.trim();
-    if (!t) return;
+    if (!t) return toast('Type something first');
     if (P.onDone) return P.onDone(t);
     addItem(P.list, t, sid, P.list === 'todos' ? P.due : null);
     toast('Added ' + t + (secs.length ? ' to ' + storeName : ''));
