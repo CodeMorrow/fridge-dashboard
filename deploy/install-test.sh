@@ -28,18 +28,21 @@ mkdir -p $APP/server/team-logos $APP/server/data.before-restore-1
 touch $APP/server/data/keep $APP/server/team-logos/keep.png $APP/server/data.before-restore-1/keep $APP/server/stale.js
 "$work/good/deploy/install-linux.sh"
 healthy redeploy; kept redeploy
+[ "$(stat -c %a $APP/server/.env)" = 600 ] || fail ".env is not mode 600"
 [ ! -e $APP/server/stale.js ] || fail "stale code was not deleted"
 
 echo "--- a failed build leaves the running service alone"
 cp -a "$work/good" "$work/nobuild"; echo 'const (' >> "$work/nobuild/web/src/main.js"
 pid="$(systemctl show -p MainPID --value $SVC)"
-! "$work/nobuild/deploy/install-linux.sh" || fail "a broken build deployed"
+! "$work/nobuild/deploy/install-linux.sh" > "$work/out" 2>&1 || fail "a broken build deployed"
+cat "$work/out"; grep -q "error during build" "$work/out" || fail "failed, but not in the build"
 [ "$(systemctl show -p MainPID --value $SVC)" = "$pid" ] || fail "the service was restarted by a failed build"
 healthy "failed build"; kept "failed build"
 
 echo "--- a version that does not start is rolled back"
 cp -a "$work/good" "$work/nostart"; echo 'process.exit(1);' >> "$work/nostart/server/src/config.js"
-! "$work/nostart/deploy/install-linux.sh" || fail "a broken server deployed"
+! "$work/nostart/deploy/install-linux.sh" > "$work/out" 2>&1 || fail "a broken server deployed"
+cat "$work/out"; grep -q "was rolled back" "$work/out" || fail "failed, but not rolled back"
 healthy rollback; kept rollback
 ! grep -qx 'process.exit(1);' $APP/server/src/config.js || fail "the broken code is still in place"
 done_ok=1
