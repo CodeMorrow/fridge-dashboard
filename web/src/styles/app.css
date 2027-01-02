@@ -92,7 +92,7 @@ svg { flex: none; }
 .dinner { border-top: 1px solid var(--ln); padding: 8px 12px; min-height: 64px; box-sizing: border-box; overflow: hidden; } /* a long name must not spill out of the unclipped card */
 .dinner.add { display: block; width: 100%; font-size: 18px; font-weight: 700; color: var(--ac); }
 .day.game .dinner.add { color: var(--tx); } /* a team red on its pink tint is under 4.5:1 */
-.dinner div + div { font-size: 18px; font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word; } /* two lines; the day sheet shows it all */
+.dinner div + div { font-size: 18px; font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word; } /* two lines, more if the card has room (fitCards); the day sheet shows it all */
 .dinner.one div + div { -webkit-line-clamp: 1; } /* a card too full even after fitCards (home.js) */
 .lists { display: flex; flex: none; height: 196px; }
 .lists > * + * { margin-left: 16px; }
@@ -248,6 +248,7 @@ svg { flex: none; }
 .sbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .sheet > * + * { margin-top: 16px; }
 .sheet h2 { margin: 0; font-size: 32px; font-weight: 500; }
+.sheet > h2 { line-height: 42px; max-height: 168px; overflow-y: auto; flex: none; word-break: break-word; } /* a title on its own (not a header row's): a very long one scrolls after four lines, the buttons stay */
 /* the header menu (board 30): a panel under the ☰ button on a lighter backdrop */
 .scrim.anch { display: block; background: rgba(8, 14, 20, .35); }
 .sheet.menu { position: absolute; top: 92px; width: 324px; padding: 20px; border-radius: 24px; }
@@ -351,8 +352,12 @@ svg { flex: none; }
 .hrl { position: absolute; left: 0; right: 0; border-top: 1px solid var(--ln); }
 .hrl span { position: absolute; right: 100%; top: -10px; width: 76px; padding-right: 12px; text-align: right; font-size: 18px; line-height: 20px; color: var(--mu); }
 .tev { position: absolute; box-sizing: border-box; border: 2px solid var(--sf); border-radius: 10px; background: var(--soft); color: var(--tx); padding: 4px 12px; text-align: left; overflow: hidden; display: flex; align-items: flex-start; flex-wrap: wrap; }
-.tev b { font-size: 20px; margin-right: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tev .tvi { display: flex; flex-wrap: wrap; align-items: flex-start; width: 100%; }
+.tev b { font-size: 20px; line-height: 26px; margin-right: 12px; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; word-break: break-word; } /* fitDay (day.js) sets the line count */
 .tev .mu { font-size: 18px; line-height: 26px; white-space: nowrap; }
+.tev.one .tvi { flex-wrap: nowrap; }
+.tev.one b { display: block; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
+.tev.one .mu { flex: none; }
 .tev.pp { border-left: 6px solid var(--pc); }
 .tev.pm { background-image: var(--st); background-repeat: no-repeat; padding-left: calc(var(--sw) + 12px); }
 .tev.past { color: var(--mu); }

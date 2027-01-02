@@ -122,11 +122,17 @@ function dayCard(k, i, w, g, evs, kick, sp) {
 }
 
 // cardLines counts lines, but a two-line title or a long dinner name leaves less room than that: once the week is on screen, drop the
-// latest events of a card that overflows into its "+N more" (games stay, as in cardLines).
+// latest events of a card that overflows into its "+N more" (games stay, as in cardLines). Then any room left goes to cut titles and
+// the dinner name, a line at a time.
 export function fitCards(root) {
   [].forEach.call(root.querySelectorAll('.day .evs'), (evs) => {
     const more = evs.querySelector('.moreln');
-    while (evs.scrollHeight > evs.clientHeight + 1) {
+    const dinner = evs.parentNode.querySelector('.dinner');
+    const texts = [].slice.call(evs.parentNode.querySelectorAll('.evb .n, .dinner .lab + div'));
+    texts.forEach((t) => { t.style.webkitLineClamp = ''; }); // a refit (fonts arrived) starts over
+    if (dinner) dinner.classList.remove('one');
+    const over = () => [evs, dinner].some((el) => el && el.scrollHeight > el.clientHeight + 1); // a card with no events squeezes the dinner box instead
+    while (over()) {
       const evb = [].slice.call(evs.querySelectorAll('.evb:not(.gtags)')).pop();
       if (!evb) break;
       evb.remove();
@@ -135,8 +141,16 @@ export function fitCards(root) {
       more.style.display = '';
     }
     // only game tags left and "+N more" still under the dinner strip: that card's dinner name goes back to one line
-    const dinner = evs.parentNode.querySelector('.dinner');
-    if (dinner && evs.scrollHeight > evs.clientHeight + 1) dinner.classList.add('one');
+    if (dinner && over()) { dinner.classList.add('one'); return; }
+    for (let grew = true; grew;) {
+      grew = false;
+      texts.forEach((t) => {
+        if (!t.isConnected || t.scrollHeight <= t.clientHeight + 1) return;
+        const was = t.style.webkitLineClamp;
+        t.style.webkitLineClamp = (+was || 2) + 1; // 2: the stylesheet's
+        if (over()) t.style.webkitLineClamp = was; else grew = true;
+      });
+    }
   });
 }
 
