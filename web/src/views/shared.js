@@ -54,7 +54,8 @@ export const calDownText = () => calDown() && 'Calendar not loading' + (S.st.asO
 // Everything a person may need to know is wrong: stale data first, then the server's attention() notes (e.g. an expired Google sign-in,
 // a failed backup). There is no other alert, so none of them may hide behind another.
 export const problems = () => [calDownText(), missingText(), staleText()].concat(S.st.attention || []).filter(Boolean);
-export const attentionNotes = () => (S.st.attention || []).map((t) => h('div', { class: 'stale' }, t));
+// night only: it has no problem sheet, and a missed warning is the one note with something to do right away
+export const attentionNotes = () => (S.st.attention || []).map((t) => h('div', { class: 'stale' }, /^Weather alerts not loading/.test(t) ? t + ' \u00b7 check a weather app' : t));
 
 // Data this old (a source stale, or the mini offline) is likely wrong: home and night fade and say since when, rather than look current.
 // Old weather alone leaves the events and lists alone: only home's temperatures fade (weatherOld).

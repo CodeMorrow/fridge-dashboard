@@ -552,6 +552,11 @@ try {
   ok('home: a today card with no room left drops the dinner name to one line, so "+N more" stays readable', jam.games === 2 && /^\+\d+ more$/.test(jam.more) && jam.text <= jam.dinner && jam.name < 25, JSON.stringify(jam));
   await unpatch();
 
+  await patchState((body) => { body.attention = ['Weather alerts not loading']; });
+  await open('/?now=2026-10-21T07:30:00-05:00&view=night');
+  ok('night: the weather-alert note says to check a weather app', (await ev(`[...document.querySelectorAll('.notes .stale')].map((x) => x.textContent).join()`)) === 'Weather alerts not loading \u00b7 check a weather app');
+  await unpatch();
+
   // the night screen at its fullest: a long warning name, a watch, the trash reminder and two header notes
   for (const [what, onset] of [['in force', '2026-10-21T07:00:00-05:00'], ['starting tomorrow', '2026-10-22T11:00:00-05:00']]) {
     await patchState((body) => { if (!body.calendar) return; body.alerts = [{ event: 'Severe Thunderstorm Warning', onset, ends: '2026-10-22T12:45:00-05:00' }, { event: 'Tornado Watch', onset: '2026-10-21T07:00:00-05:00', ends: '2026-10-21T23:00:00-05:00' }];
